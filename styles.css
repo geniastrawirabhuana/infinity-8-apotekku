@@ -121,7 +121,7 @@ a { color: inherit; }
 .bottom-nav-link:hover, .bottom-nav-link:focus-visible { color: var(--color-primary); }
 .bottom-nav-link[aria-current="location"] { color: var(--color-white); background: var(--color-primary); box-shadow: 0 5px 12px rgb(203 13 40 / 20%); transform: translateY(-1px); }
 @media (min-width: 781px) {
-  body { background: #f1f1f1; }
+  body { background: linear-gradient(118deg, #8A0A1E, #CB0D28); background-attachment: fixed; }
 }
 @media (max-width: 780px) {
   .invitation-shell { box-shadow: none; }
