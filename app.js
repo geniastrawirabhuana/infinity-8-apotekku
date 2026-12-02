@@ -14,12 +14,23 @@ const invitationHeading = document.querySelector('#invitation-title');
 const gatedSections = [...document.querySelectorAll('main section:not(#cover)')];
 let invitationIsOpen = false;
 
-// Start at the cover on every page load. Keep the guest query intact while
-// removing a direct section hash that could otherwise bypass the opening gate.
+const parseInvitationRoute = (hash) => {
+  const match = hash.match(/^#\/undangan\/([A-Za-z\d._-]{1,4096})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/);
+  return match ? { token: match[1], sectionId: match[2] || null } : null;
+};
+const initialInvitationRoute = parseInvitationRoute(window.location.hash);
+const invitationToken = initialInvitationRoute?.token || '';
+const safeSearchParams = new URLSearchParams(window.location.search);
+safeSearchParams.delete('tamu');
+const safeSearch = safeSearchParams.toString();
+const safeHash = invitationToken ? window.location.hash : '';
+const safeInitialUrl = `${window.location.pathname}${safeSearch ? `?${safeSearch}` : ''}${safeHash}`;
+
+// A token route is retained for refresh and sharing; plain section hashes are
+// removed so they cannot bypass the opening gate. Legacy plaintext guest names
+// in query strings are discarded and never used for personalization.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-if (window.location.hash) {
-  history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
-}
+if (window.location.pathname + window.location.search + window.location.hash !== safeInitialUrl) history.replaceState(history.state, '', safeInitialUrl);
 window.scrollTo(0, 0);
 gatedSections.forEach((section) => { section.inert = true; });
 coverScrollCue.inert = true;
@@ -49,6 +60,7 @@ const navigationGroups = {
   success: 'rsvp',
   penutup: 'rsvp'
 };
+const sectionHashFor = (sectionId) => invitationToken ? `#/undangan/${invitationToken}/${sectionId}` : `#${sectionId}`;
 const setActiveNavigation = (sectionId) => {
   const activeSectionId = navigationGroups[sectionId] || sectionId;
   if (activeNavigationId === activeSectionId) return;
@@ -119,16 +131,32 @@ navigationLinks.forEach((link) => {
     const targetSection = document.getElementById(sectionId);
     if (!targetSection) return;
     event.preventDefault();
-    if (window.location.hash !== `#${sectionId}`) {
-      history.pushState(history.state, '', `${window.location.pathname}${window.location.search}#${sectionId}`);
+    const nextHash = sectionHashFor(sectionId);
+    if (window.location.hash !== nextHash) {
+      history.pushState(history.state, '', `${window.location.pathname}${window.location.search}${nextHash}`);
     }
     beginNavigationScroll(sectionId);
     targetSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
   });
 });
 
+document.addEventListener('click', (event) => {
+  if (!invitationIsOpen || !(event.target instanceof Element)) return;
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || link.closest('#site-nav')) return;
+  const sectionId = link.hash.slice(1);
+  const targetSection = document.getElementById(sectionId);
+  if (!targetSection) return;
+  event.preventDefault();
+  const nextHash = sectionHashFor(sectionId);
+  if (window.location.hash !== nextHash) history.pushState(history.state, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+  beginNavigationScroll(sectionId);
+  targetSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+});
+
 window.addEventListener('popstate', () => {
-  const sectionId = window.location.hash.slice(1);
+  const invitationRoute = parseInvitationRoute(window.location.hash);
+  const sectionId = invitationRoute ? (invitationRoute.sectionId || 'cover') : window.location.hash.slice(1);
   const targetSection = document.getElementById(sectionId);
   if (!targetSection || !invitationIsOpen) {
     syncActiveNavigation();
@@ -255,14 +283,37 @@ document.querySelectorAll('.video-card').forEach((card) => {
   });
 });
 
-const guestName = (() => {
-  const rawName = new URLSearchParams(window.location.search).get('tamu');
-  const cleanedName = (rawName || '').trim();
-  return Array.from(cleanedName).slice(0, 80).join('') || 'Tamu Undangan';
-})();
-document.querySelector('#guest-name').textContent = guestName;
-document.querySelector('#cover-guest-name').textContent = guestName;
-document.querySelector('#rsvp-name').value = guestName;
+const DEFAULT_GUEST_NAME = 'Tamu Undangan';
+const guestNameTargets = [document.querySelector('#guest-name'), document.querySelector('#cover-guest-name')];
+const rsvpNameInput = document.querySelector('#rsvp-name');
+let rsvpNameEdited = false;
+const setGuestName = (name) => {
+  guestNameTargets.forEach((target) => { target.textContent = name; });
+  if (!rsvpNameEdited) rsvpNameInput.value = name;
+};
+setGuestName(DEFAULT_GUEST_NAME);
+
+async function resolveGuestFromToken(token) {
+  try {
+    const response = await fetch('/api/invitations/resolve', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (result?.valid === true && typeof result.guest?.name === 'string') {
+      const name = result.guest.name.trim();
+      if (name && Array.from(name).length <= 80) setGuestName(name);
+    }
+  } catch {
+    // Network and invalid-token failures intentionally fall back to the public invite.
+  }
+}
+if (invitationToken) void resolveGuestFromToken(invitationToken);
 
 // No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
 const eventDate = Date.parse('2026-12-30T00:00:00+08:00');
@@ -323,6 +374,7 @@ attendance.addEventListener('change', () => {
 });
 
 nameInput.addEventListener('input', () => {
+  rsvpNameEdited = true;
   nameInput.setCustomValidity(nameInput.value.trim() ? '' : 'Masukkan nama tamu.');
 });
 

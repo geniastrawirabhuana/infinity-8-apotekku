@@ -1,0 +1,197 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { validateInvitationToken } = require('./lib/invitations');
+
+const ROOT = __dirname;
+const MAX_BODY_BYTES = 8192;
+const MIME_TYPES = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp'
+};
+const PUBLIC_ROOT_FILES = new Set(['index.html', 'styles.css', 'app.js']);
+const API_RESPONSE_INVALID = JSON.stringify({ valid: false, guest: null });
+
+function applySecurityHeaders(response) {
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('X-Frame-Options', 'DENY');
+  response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+}
+
+function sendJson(response, status, body) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store, max-age=0',
+    Pragma: 'no-cache',
+    Expires: '0'
+  });
+  response.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+function requestAddress(request) {
+  const forwarded = request.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.length < 512) {
+    const firstAddress = forwarded.split(',')[0].trim();
+    if (firstAddress) return firstAddress;
+  }
+  return request.socket.remoteAddress || 'unknown';
+}
+
+function createRateLimiter({ limit = 30, windowMs = 60_000, now = Date.now, maxClients = 10_000 } = {}) {
+  const clients = new Map();
+  return (address) => {
+    const timestamp = now();
+    let record = clients.get(address);
+    if (!record || timestamp - record.startedAt >= windowMs) record = { startedAt: timestamp, count: 0 };
+    record.count += 1;
+    clients.set(address, record);
+    if (clients.size > maxClients) {
+      for (const [key, value] of clients) {
+        if (timestamp - value.startedAt >= windowMs) clients.delete(key);
+      }
+      while (clients.size > maxClients) clients.delete(clients.keys().next().value);
+    }
+    return record.count <= limit;
+  };
+}
+
+function readJsonBody(request) {
+  return new Promise((resolve, reject) => {
+    const declaredLength = Number(request.headers['content-length'] || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      request.resume();
+      reject(Object.assign(new Error('Request body too large.'), { statusCode: 413 }));
+      return;
+    }
+    const chunks = [];
+    let size = 0;
+    let rejected = false;
+    request.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        rejected = true;
+        request.resume();
+        reject(Object.assign(new Error('Request body too large.'), { statusCode: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => {
+      if (rejected) return;
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(Object.assign(new Error('Invalid request.'), { statusCode: 400 }));
+      }
+    });
+    request.on('error', () => reject(Object.assign(new Error('Invalid request.'), { statusCode: 400 })));
+  });
+}
+
+function resolveStaticFile(pathname) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (decodedPath.includes('\0') || decodedPath.includes('\\')) return null;
+  const normalized = path.posix.normalize(`/${decodedPath}`).replace(/^\/+/, '');
+  if (normalized.startsWith('..') || normalized.split('/').some((part) => part.startsWith('.'))) return null;
+  if (PUBLIC_ROOT_FILES.has(normalized)) return path.join(ROOT, normalized);
+  if (!normalized.startsWith('assets/')) return null;
+  const resolved = path.resolve(ROOT, normalized);
+  if (!resolved.startsWith(`${path.resolve(ROOT, 'assets')}${path.sep}`)) return null;
+  return resolved;
+}
+
+function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', now = Date.now, rateLimit = {} } = {}) {
+  const allowRequest = createRateLimiter({ ...rateLimit, now });
+  return http.createServer(async (request, response) => {
+    applySecurityHeaders(response);
+    let pathname;
+    try {
+      pathname = new URL(request.url, 'http://localhost').pathname;
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
+
+    if (pathname === '/api/invitations/resolve') {
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendJson(response, 405, API_RESPONSE_INVALID);
+        return;
+      }
+      if (!allowRequest(requestAddress(request))) {
+        sendJson(response, 429, API_RESPONSE_INVALID);
+        request.resume();
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, API_RESPONSE_INVALID);
+        request.resume();
+        return;
+      }
+      let body;
+      try {
+        body = await readJsonBody(request);
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, API_RESPONSE_INVALID);
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.token !== 'string' || !body.token) {
+        sendJson(response, 400, API_RESPONSE_INVALID);
+        return;
+      }
+      const result = validateInvitationToken(body.token, secret, now());
+      sendJson(response, 200, result);
+      return;
+    }
+
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+      return;
+    }
+    const filename = pathname === '/' ? path.join(ROOT, 'index.html') : resolveStaticFile(pathname);
+    if (!filename) {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('Not found');
+      return;
+    }
+    let stat;
+    try {
+      stat = await fs.promises.stat(filename);
+      if (!stat.isFile()) throw new Error('Not a file.');
+    } catch {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('Not found');
+      return;
+    }
+    response.writeHead(200, {
+      'Content-Type': MIME_TYPES[path.extname(filename).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': stat.size,
+      'Cache-Control': path.basename(filename) === 'index.html' ? 'no-store' : 'public, max-age=300'
+    });
+    if (request.method === 'HEAD') response.end();
+    else fs.createReadStream(filename).pipe(response);
+  });
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  const server = createAppServer();
+  server.listen(port, '0.0.0.0', () => process.stdout.write(`INFINITY 8 invitation server listening on port ${port}\n`));
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => server.close(() => process.exit(0)));
+  }
+}
+
+module.exports = { createAppServer, MAX_BODY_BYTES };

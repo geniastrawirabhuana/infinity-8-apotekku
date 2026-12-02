@@ -1,0 +1,14 @@
+{
+  "name": "infinity-8-apotekku",
+  "version": "1.0.0",
+  "private": true,
+  "description": "INFINITY 8 ApotekKU static invitation with stateless encrypted guest links",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "invitations:generate": "node scripts/generate-invitations.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
