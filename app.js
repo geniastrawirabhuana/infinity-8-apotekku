@@ -7,6 +7,39 @@ const VIDEO_URLS = {
 };
 
 const navigation = document.querySelector('#site-nav');
+const openInvitationButton = document.querySelector('#open-invitation');
+const coverScrollCue = document.querySelector('.scroll-cue');
+const invitationSection = document.querySelector('#undangan');
+const invitationHeading = document.querySelector('#invitation-title');
+const gatedSections = [...document.querySelectorAll('main section:not(#cover)')];
+let invitationIsOpen = false;
+
+// Start at the cover on every page load. Keep the guest query intact while
+// removing a direct section hash that could otherwise bypass the opening gate.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (window.location.hash) {
+  history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
+}
+window.scrollTo(0, 0);
+gatedSections.forEach((section) => { section.inert = true; });
+coverScrollCue.inert = true;
+
+openInvitationButton.addEventListener('click', () => {
+  if (invitationIsOpen) return;
+  invitationIsOpen = true;
+  document.documentElement.classList.remove('invitation-gate-closed');
+  gatedSections.forEach((section) => { section.inert = false; });
+  coverScrollCue.inert = false;
+  navigation.inert = false;
+  navigation.hidden = false;
+
+  requestAnimationFrame(() => {
+    invitationSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+    invitationHeading.setAttribute('tabindex', '-1');
+    invitationHeading.focus({ preventScroll: true });
+  });
+});
+
 const navigationLinks = [...navigation.querySelectorAll('a[href^="#"]')];
 const navigationGroups = {
   undangan: 'cover',
@@ -153,6 +186,7 @@ const guestName = (() => {
   return Array.from(cleanedName).slice(0, 80).join('') || 'Tamu Undangan';
 })();
 document.querySelector('#guest-name').textContent = guestName;
+document.querySelector('#cover-guest-name').textContent = `Kepada Yth. ${guestName}`;
 document.querySelector('#rsvp-name').value = guestName;
 
 // No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
