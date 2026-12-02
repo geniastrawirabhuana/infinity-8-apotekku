@@ -1,0 +1,172 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const { randomBytes } = require('node:crypto');
+const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeGuestName, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
+const { createInvitationManagerServer } = require('../lib/invitation-manager-server');
+const { validateInvitationToken } = require('../lib/invitations');
+
+const TEST_SECRET = randomBytes(32).toString('hex');
+const TEST_NOW = Date.parse('2026-12-02T12:00:00+08:00');
+const TEST_BASE_URL = 'https://infinity-8-apotekku.up.railway.app';
+
+async function withServer(options, callback) {
+  const server = createInvitationManagerServer(options);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    return await callback({ server, origin });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function managerPost(origin, body, headers = {}) {
+  return fetch(`${origin}/api/generate`, {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+function requestWithHost(url, host) {
+  return new Promise((resolve, reject) => {
+    const request = http.request(url, { headers: { Host: host } }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response));
+    });
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+test('manager normalizes names visibly and validates empty, control, and overlong names', () => {
+  assert.deepEqual(normalizeGuestName('  PT Cafe\u0301  '), { name: 'PT Café', changed: true });
+  assert.equal(normalizeGuestName('会社名').name, '会社名');
+  assert.throws(() => normalizeGuestName('  '), /wajib diisi/);
+  assert.throws(() => normalizeGuestName('Nama\tPerusahaan'), /karakter kontrol/);
+  assert.throws(() => normalizeGuestName('界'.repeat(81)), /maksimal 80/);
+});
+
+test('manager assigns unique automatic IDs through G150 and blocks invitation 151', () => {
+  const ids = Array.from({ length: MAX_INVITATIONS }, (_, index) => `G${String(index + 1).padStart(3, '0')}`);
+  assert.equal(nextGuestId(new Set(ids.slice(0, 149))), 'G150');
+  assert.throws(() => nextGuestId(new Set(ids)), /Maksimal 150/);
+  const guests = validateGuestBatch(ids.map((guestId) => ({ guestId, guestName: 'Penerima' })));
+  assert.equal(guests.length, 150);
+  assert.throws(() => validateGuestBatch([...ids, { guestId: 'G151', guestName: 'Penerima' }]), /antara 1 dan 150/);
+  assert.doesNotThrow(() => validateGuestBatch([
+    { guestId: 'G001', guestName: 'Nama Duplikat' },
+    { guestId: 'G002', guestName: 'Nama Duplikat' }
+  ]));
+  assert.throws(() => validateGuestBatch([
+    { guestId: 'G001', guestName: 'A' },
+    { guestId: 'G001', guestName: 'B' }
+  ]), /duplikat/);
+});
+
+test('manager imports two-column and one-column CSV with quotes, commas, BOM, CRLF, and Unicode', () => {
+  const twoColumn = '\uFEFFguestId,guestName\r\nG021,"PT Sinar, ""Makmur"" — 東京"\r\n\r\n';
+  const twoPreview = previewImport(twoColumn);
+  assert.deepEqual(twoPreview.map(({ guestId, guestName }) => ({ guestId, guestName })), [
+    { guestId: 'G021', guestName: 'PT Sinar, "Makmur" — 東京' }
+  ]);
+  const oneColumn = 'Nama Perusahaan\nPT Pertama\nCV Kedua\n';
+  assert.deepEqual(previewImport(oneColumn).map((item) => item.guestId), ['G001', 'G002']);
+  assert.throws(() => previewImport('guestId,guestName\nG001,A\nG001,B'), /duplikat/);
+  assert.throws(() => previewImport('guestId,guestName\nG1,\n'), /wajib diisi/);
+  assert.throws(() => previewImport('Nama Perusahaan\nNama Baru', Array.from({ length: 150 }, (_, index) => ({ guestId: `G${index}` }))), /melebihi batas/);
+  assert.deepEqual(parseCsv('guestId,guestName\nG001,A\n'), [['guestId', 'guestName'], ['G001', 'A']]);
+});
+
+test('CSV export preserves Unicode, quotes fields, and neutralizes formula-like cells', () => {
+  const csv = exportCsv([
+    { guestId: 'G001', guestName: '=HYPERLINK("x")', invitationUrl: 'https://example.test/#/undangan/token', status: 'Token dibuat' },
+    { guestId: 'G002', guestName: '会社, "青葉"', invitationUrl: '', status: 'Menunggu token' }
+  ]);
+  assert.match(csv, /^\uFEFF"guestId","guestName","invitationUrl","status"/u);
+  assert.match(csv, /"'=HYPERLINK\(""x""\)"/u);
+  assert.match(csv, /会社, ""青葉""/u);
+  assert.match(csv, /invitationUrl/);
+});
+
+test('manager reports unavailable configuration without returning any secret and rejects generation', async () => {
+  await withServer({ secret: '', publicBaseUrl: TEST_BASE_URL, now: () => TEST_NOW }, async ({ origin }) => {
+    const page = await fetch(origin);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-security-policy'), /default-src 'self'/u);
+    assert.match(await page.text(), /Invitation Manager/u);
+    const coreScript = await fetch(`${origin}/manager-core.js`);
+    assert.equal(coreScript.status, 200);
+    assert.match(await coreScript.text(), /normalizeGuestName/u);
+    const statusResponse = await fetch(`${origin}/api/status`);
+    const status = await statusResponse.json();
+    assert.equal(status.canGenerate, false);
+    assert.equal(status.secretConfigured, false);
+    assert.equal('secret' in status, false);
+    const response = await managerPost(origin, { guests: [{ guestId: 'G001', guestName: 'PT Contoh' }] });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'Konfigurasi secret atau URL publik belum tersedia.' });
+  });
+});
+
+test('manager creates 150 unique opaque invitation URLs, validates them, and blocks the 151st', async () => {
+  await withServer({ secret: TEST_SECRET, publicBaseUrl: TEST_BASE_URL, now: () => TEST_NOW }, async ({ origin }) => {
+    const status = await (await fetch(`${origin}/api/status`)).json();
+    assert.equal(status.canGenerate, true);
+    const guests = Array.from({ length: 150 }, (_, index) => ({
+      guestId: `G${String(index + 1).padStart(3, '0')}`,
+      guestName: index === 0 ? '<b>株式会社 青葉</b>' : 'Perusahaan Sama'
+    }));
+    const response = await managerPost(origin, { guests });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const created = (await response.json()).invitations;
+    assert.equal(created.length, 150);
+    assert.equal(new Set(created.map((item) => item.invitationUrl)).size, 150);
+    for (const item of created) {
+      assert.match(item.invitationUrl, /^https:\/\/[^/]+\/#\/undangan\/v1\./u);
+      assert.equal(item.invitationUrl.includes(item.guestName), false);
+      const token = item.invitationUrl.split('/').at(-1);
+      const resolved = validateInvitationToken(token, TEST_SECRET, TEST_NOW);
+      assert.deepEqual(resolved, { valid: true, guest: { name: item.guestName } });
+    }
+    const overLimit = await managerPost(origin, { guests: [...guests, { guestId: 'G151', guestName: 'Nama 151' }] });
+    assert.equal(overLimit.status, 400);
+    const duplicate = await managerPost(origin, { guests: [guests[0], guests[0]] });
+    assert.equal(duplicate.status, 400);
+    const emptyName = await managerPost(origin, { guests: [{ guestId: 'G999', guestName: '  ' }] });
+    assert.equal(emptyName.status, 400);
+  });
+});
+
+test('manager enforces loopback Host and same-origin POST protections', async () => {
+  await withServer({ secret: TEST_SECRET, publicBaseUrl: TEST_BASE_URL, now: () => TEST_NOW }, async ({ origin }) => {
+    const wrongHost = await requestWithHost(`${origin}/api/status`, `localhost:${new URL(origin).port}`);
+    assert.equal(wrongHost.statusCode, 403);
+    const wrongOrigin = await managerPost(origin, { guests: [{ guestId: 'G001', guestName: 'A' }] }, { Origin: 'https://attacker.example' });
+    assert.equal(wrongOrigin.status, 403);
+  });
+});
+
+test('manager frontend keeps names and tokens only in memory and copies the selected row URL', async () => {
+  const source = await fs.readFile(require.resolve('../manager/manager.js'), 'utf8');
+  const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
+  const serverSource = await fs.readFile(require.resolve('../scripts/invitation-manager-server.js'), 'utf8');
+  const apiSource = await fs.readFile(require.resolve('../lib/invitation-manager-server.js'), 'utf8');
+  assert.match(source, /copyUrl\(item\.invitationUrl\)/u);
+  assert.match(source, /navigator\.clipboard\.writeText\(url\)/u);
+  assert.match(source, /textContent\s*=/u);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
+  assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);
+  assert.doesNotMatch(apiSource, /writeFile|appendFile|localStorage|sessionStorage|sqlite|mongodb|mysql|postgres/iu);
+  assert.match(serverSource, /server\.listen\(port, '127\.0\.0\.1'/u);
+  assert.doesNotMatch(serverSource, /0\.0\.0\.0/u);
+});

@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
+    "invitation-manager": "node scripts/invitation-manager-server.js",
     "invitations:generate": "node scripts/generate-invitations.js"
   },
   "engines": {

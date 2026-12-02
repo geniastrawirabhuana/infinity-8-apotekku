@@ -90,6 +90,7 @@ test('resolve API handles valid/invalid requests, no-store, rate limit, size cap
   assert.equal((await post(JSON.stringify({ token: 'x'.repeat(9000) }))).status, 413);
   assert.equal((await fetch(`${origin}/api/invitations/resolve`, { method: 'POST', body: 'token=abc' })).status, 415);
   assert.equal((await fetch(`${origin}/server.js`)).status, 404);
+  assert.equal((await fetch(`${origin}/manager/manager.js`)).status, 404);
   assert.equal((await fetch(`${origin}/`)).status, 200);
   assert.equal((await post(JSON.stringify({ token: 'rate-check' }))).status, 429);
 });

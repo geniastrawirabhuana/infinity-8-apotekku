@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>INFINITY 8 — Invitation Manager</title>
+  <link rel="stylesheet" href="/manager.css">
+  <script src="/manager-core.js" defer></script>
+  <script src="/manager.js" defer></script>
+</head>
+<body>
+  <main class="manager-shell">
+    <header class="page-header">
+      <p class="eyebrow">APOTEKKU · PANEL PANITIA</p>
+      <h1>INFINITY 8 <span>Invitation Manager</span></h1>
+      <p>Kelola hingga 150 undangan personal dari browser lokal ini.</p>
+    </header>
+
+    <aside class="session-notice" role="status">
+      <strong>Sesi sementara.</strong> Daftar nama dan token hanya berada di memori halaman. Ekspor hasil sebelum refresh atau menutup tab.
+    </aside>
+    <aside id="configuration-notice" class="configuration-notice" role="status" aria-live="polite">Memeriksa konfigurasi lokal…</aside>
+
+    <section class="panel" aria-labelledby="single-title">
+      <div class="panel-heading"><span class="step">01</span><div><h2 id="single-title">Tambah penerima</h2><p>ID dibuat otomatis, mulai dari G001.</p></div></div>
+      <form id="single-form" class="single-form">
+        <label for="single-name">Nama perusahaan atau penerima</label>
+        <div class="form-row"><input id="single-name" name="guestName" maxlength="240" autocomplete="off" placeholder="Masukkan nama penerima" required><button class="button button-primary" type="submit">Tambah Undangan</button></div>
+        <p id="single-preview" class="field-note" aria-live="polite">Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC.</p>
+        <p id="single-error" class="error-message" aria-live="polite"></p>
+      </form>
+
+      <details class="bulk-entry">
+        <summary>Tambah banyak nama sekaligus</summary>
+        <label for="bulk-names">Satu nama per baris</label>
+        <textarea id="bulk-names" rows="5" placeholder="PT Contoh Pertama&#10;CV Contoh Kedua"></textarea>
+        <div class="toolbar"><button id="preview-bulk" class="button button-secondary" type="button">Pratinjau Nama</button><span id="bulk-count" class="field-note"></span></div>
+        <div id="bulk-preview" class="preview-list" hidden></div>
+        <button id="add-bulk" class="button button-primary" type="button" disabled>Tambahkan Daftar</button>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="import-title">
+      <div class="panel-heading"><span class="step">02</span><div><h2 id="import-title">Impor CSV (opsional)</h2><p>Dapat berisi kolom <code>guestId,guestName</code> atau satu kolom nama. Tidak menerima file XLSX langsung.</p></div></div>
+      <label class="file-picker" for="import-file">Pilih file CSV UTF-8</label>
+      <input id="import-file" type="file" accept=".csv,text/csv">
+      <p class="field-note">Jika sumbernya Excel, ekspor dahulu sebagai CSV UTF-8. Pratinjau menampilkan normalisasi sebelum data ditambahkan.</p>
+      <div id="import-preview" class="preview-list" hidden></div>
+      <p id="import-error" class="error-message" aria-live="polite"></p>
+      <button id="add-import" class="button button-primary" type="button" disabled>Tambahkan Impor</button>
+    </section>
+
+    <section class="panel invitation-panel" aria-labelledby="list-title">
+      <div class="panel-heading list-heading"><span class="step">03</span><div><h2 id="list-title">Daftar undangan</h2><p>Token dibuat pada server lokal; tidak dikirim ke server publik.</p></div></div>
+      <div class="list-toolbar">
+        <p id="invite-count" class="count-label">0 / 150 undangan</p>
+        <label class="search-label" for="search-name">Cari nama<input id="search-name" type="search" autocomplete="off" placeholder="Cari penerima"></label>
+      </div>
+      <div class="action-toolbar">
+        <button id="generate-all" class="button button-primary" type="button" disabled>Generate Token</button>
+        <button id="export-csv" class="button button-secondary" type="button" disabled>Ekspor CSV</button>
+      </div>
+      <p id="generate-note" class="field-note" aria-live="polite">Menunggu konfigurasi lokal.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">ID</th><th scope="col">Nama Penerima</th><th scope="col">Status / Personal Invitation URL</th><th scope="col">Aksi</th></tr></thead>
+          <tbody id="invitation-rows"><tr class="empty-row"><td colspan="4">Belum ada undangan ditambahkan.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <p id="toast" class="toast" role="status" aria-live="polite"></p>
+  </main>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" method="dialog">
+      <h2 id="edit-title">Ubah nama penerima</h2>
+      <label for="edit-name">Nama perusahaan atau penerima</label>
+      <input id="edit-name" maxlength="240" required>
+      <p id="edit-warning" class="field-note"></p>
+      <p id="edit-error" class="error-message" aria-live="polite"></p>
+      <div class="dialog-actions"><button id="cancel-edit" class="button button-secondary" type="button">Batal</button><button class="button button-primary" type="submit">Simpan Perubahan</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
