@@ -42,12 +42,10 @@ if ('IntersectionObserver' in window) {
 }
 
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-const siteHeader = document.querySelector('.site-header');
 const coverSection = document.querySelector('#cover');
 const heroArtLayer = document.querySelector('.hero-art-layer');
 let scrollFrameQueued = false;
 const updateScrollVisuals = () => {
-  siteHeader.classList.toggle('is-compact', window.scrollY > 48);
   if (heroArtLayer) {
     const coverIsVisible = coverSection.getBoundingClientRect().bottom > 0;
     const parallax = !motionPreference.matches && coverIsVisible ? Math.min(window.scrollY * 0.08, 32) : 0;
@@ -63,7 +61,7 @@ window.addEventListener('scroll', () => {
 updateScrollVisuals();
 
 const revealItems = [
-  ...document.querySelectorAll('.site-header .brand, .cover-copy > *, .cover-art, .section-heading, .invitation-card, .event-card, .event-detail, .countdown-card, .video-card, .charity-copy, .timeline-item, .building-placeholder, .location-card, #rsvp .rsvp-wrap, .site-footer .brand-footer, .site-footer .footer-message, .site-footer .footer-meta, .site-footer small')
+  ...document.querySelectorAll('.cover-copy > *, .cover-art, .section-heading, .invitation-card, .event-card, .event-detail, .countdown-card, .video-card, .charity-copy, .timeline-item, .building-placeholder, .location-card, #rsvp .rsvp-wrap, .site-footer .brand-footer, .site-footer .footer-message, .site-footer .footer-meta, .site-footer small')
 ];
 
 revealItems.forEach((item) => {

@@ -66,24 +66,8 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid rgb(203 13 40 / 48%); outline-offset: 4px; }
 [hidden] { display: none !important; }
 
-.site-header {
-  position: sticky;
-  z-index: 20;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  min-height: 76px;
-  padding: 0 var(--page-gutter);
-  background: rgb(255 255 255 / 94%);
-  border-bottom: 1px solid rgb(231 225 226 / 82%);
-  backdrop-filter: blur(16px);
-  transition: min-height 320ms var(--ease-out), padding 320ms var(--ease-out), box-shadow 320ms ease, background-color 320ms ease;
-}
 .brand { display: inline-flex; align-items: center; text-decoration: none; }
-.header-brand { width: auto; height: 52px; flex: 0 0 auto; transition: width 320ms var(--ease-out), height 320ms var(--ease-out); }
-.brand-picture, .cover-logo, .footer-logo { display: block; }
-.header-brand img { width: auto; max-width: 100%; height: 48px; object-fit: contain; transition: width 320ms var(--ease-out), height 320ms var(--ease-out); }
+.cover-logo, .footer-logo { display: block; }
 .bottom-navigation {
   position: fixed;
   z-index: 30;
@@ -126,10 +110,6 @@ a { color: inherit; }
 @media (max-width: 780px) {
   .invitation-shell { box-shadow: none; }
 }
-.site-header.is-compact { min-height: 68px; box-shadow: 0 8px 24px rgb(22 22 26 / 7%); }
-.site-header.is-compact .header-brand { height: 44px; }
-.site-header.is-compact .header-brand img { height: 40px; }
-
 .section { position: relative; padding: var(--section-space) var(--page-gutter); scroll-margin-top: 88px; }
 .section > :not(.charity-composition), .footer-inner { width: min(100%, var(--content-width)); margin-right: auto; margin-left: auto; }
 .section-heading { max-width: 760px; margin: 0 auto var(--space-xl); text-align: center; }
