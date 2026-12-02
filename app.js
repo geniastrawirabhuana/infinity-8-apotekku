@@ -261,7 +261,7 @@ const guestName = (() => {
   return Array.from(cleanedName).slice(0, 80).join('') || 'Tamu Undangan';
 })();
 document.querySelector('#guest-name').textContent = guestName;
-document.querySelector('#cover-guest-name').textContent = `Kepada Yth. ${guestName}`;
+document.querySelector('#cover-guest-name').textContent = guestName;
 document.querySelector('#rsvp-name').value = guestName;
 
 // No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
