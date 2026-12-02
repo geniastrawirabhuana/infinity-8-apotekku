@@ -256,8 +256,11 @@ a { color: inherit; }
 .muted { margin: 0.6rem 0 0; color: var(--color-muted); font-size: var(--text-xs); }
 .event-section > .button { display: flex; width: fit-content; margin: 0 auto; }
 
-.gallery-section { background: #F5F1F1; }
-.video-grid { display: grid; gap: 1.4rem; }
+.gallery-section { background: #F5F1F1; container-type: inline-size; }
+.video-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+@container (min-width: 640px) {
+  .video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .video-card { min-width: 0; padding: 0 0 1.2rem; background: transparent; border-bottom: 1px solid #dcd4d5; cursor: pointer; transition: transform var(--motion-normal) var(--ease-out), border-color var(--motion-normal) ease; }
 .video-card:hover, .video-card:focus-visible, .video-card.is-active { border-color: var(--color-primary); transform: translateY(-4px); }
 .video-thumb { position: relative; display: grid; aspect-ratio: 16 / 9; place-items: center; overflow: hidden; background: linear-gradient(135deg, #e9dddd, #f7f3f2 48%, #e4d4d6); border-radius: var(--radius-md); isolation: isolate; }
