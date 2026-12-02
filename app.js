@@ -6,35 +6,29 @@ const VIDEO_URLS = {
   'Charity for Humanity': ''
 };
 
-const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#site-nav');
-
-menuButton.addEventListener('click', () => {
-  const isOpen = menuButton.getAttribute('aria-expanded') === 'true';
-  menuButton.setAttribute('aria-expanded', String(!isOpen));
-  menuButton.setAttribute('aria-label', isOpen ? 'Buka navigasi' : 'Tutup navigasi');
-  navigation.classList.toggle('open', !isOpen);
-});
-
-navigation.addEventListener('click', (event) => {
-  const link = event.target.closest('a');
-  if (link) {
-    setActiveNavigation(link.hash.slice(1));
-    navigation.classList.remove('open');
-    menuButton.setAttribute('aria-expanded', 'false');
-    menuButton.setAttribute('aria-label', 'Buka navigasi');
-  }
-});
-
 const navigationLinks = [...navigation.querySelectorAll('a[href^="#"]')];
-const navigableSections = [...document.querySelectorAll('main section[id], .site-footer[id]')]
-  .filter((section) => !section.hidden);
+const navigationGroups = {
+  undangan: 'cover',
+  rundown: 'informasi',
+  lokasi: 'informasi',
+  success: 'rsvp',
+  penutup: 'rsvp'
+};
 const setActiveNavigation = (sectionId) => {
+  const activeSectionId = navigationGroups[sectionId] || sectionId;
   navigationLinks.forEach((link) => {
-    if (link.hash === `#${sectionId}`) link.setAttribute('aria-current', 'location');
+    if (link.hash === `#${activeSectionId}`) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   });
 };
+
+navigation.addEventListener('click', (event) => {
+  const link = event.target.closest('a');
+  if (link) setActiveNavigation(link.hash.slice(1));
+});
+
+const navigableSections = [...document.querySelectorAll('main section[id], .site-footer[id]')];
 if ('IntersectionObserver' in window) {
   const navigationObserver = new IntersectionObserver((entries) => {
     const visibleSections = entries.filter((entry) => entry.isIntersecting);

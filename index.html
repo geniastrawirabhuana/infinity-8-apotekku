@@ -9,19 +9,16 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="invitation-shell">
   <header class="site-header">
-    <a class="brand header-brand" href="#cover" aria-label="INFINITY 8 — 8th Anniversary ApotekKU, ke halaman awal">
+    <a class="brand header-brand" href="#cover" aria-label="INFINITY 8 ApotekKU, ke halaman awal">
       <picture class="brand-picture">
-        <source media="(min-width: 1100px)" srcset="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_merah.svg" type="image/svg+xml">
-        <source media="(min-width: 1100px)" srcset="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_merah.png" type="image/png">
+        <source media="(min-width: 600px)" srcset="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_merah.svg" type="image/svg+xml">
+        <source media="(min-width: 600px)" srcset="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_merah.png" type="image/png">
         <source srcset="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.svg" type="image/svg+xml">
-        <img src="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.png" alt="INFINITY 8 · 8th Anniversary ApotekKU">
+        <img src="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.png" alt="INFINITY 8, 8th Anniversary ApotekKU">
       </picture>
     </a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Buka navigasi"><span></span><span></span><span></span></button>
-    <nav id="site-nav" class="site-nav" aria-label="Navigasi utama">
-      <a href="#cover">Awal</a><a href="#undangan">Undangan</a><a href="#informasi">Informasi</a><a href="#galeri">Galeri</a><a href="#charity">Charity</a><a href="#rundown">Rundown</a><a href="#lokasi">Lokasi</a><a href="#rsvp">RSVP</a><a href="#penutup">Penutup</a>
-    </nav>
   </header>
   <main>
     <section class="cover section" id="cover" aria-labelledby="cover-title">
@@ -116,6 +113,24 @@
     <p>Placeholder video — materi belum tersedia.</p>
   </dialog>
   <footer class="site-footer" id="penutup"><div class="footer-inner"><a class="brand brand-footer" href="#cover" aria-label="INFINITY 8 ApotekKU, ke halaman awal"><picture class="footer-logo"><source media="(max-width: 340px)" srcset="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_putih.svg" type="image/svg+xml"><source media="(max-width: 340px)" srcset="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_putih.png" type="image/png"><source srcset="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_putih.svg" type="image/svg+xml"><img src="assets/brand/infinity/02_Logo_Horizontal/Infinity_horizontal_putih.png" alt="INFINITY 8 · 8th Anniversary ApotekKU"></picture></a><div class="footer-message"><span>Charity for Humanity</span><span>Peduli Tanpa Henti</span><span>Terima kasih telah menjadi bagian dari perayaan ini.</span></div><div class="footer-meta"><span class="footer-contact">Kontak panitia: <span>akan diinformasikan</span></span><div class="socials" aria-label="Placeholder media sosial"><span>◎</span><span>in</span><span>f</span></div></div></div></footer>
+  <nav id="site-nav" class="bottom-navigation" aria-label="Navigasi utama">
+    <a class="bottom-nav-link" href="#cover" aria-label="Awal">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Awal</span>
+    </a>
+    <a class="bottom-nav-link" href="#informasi" aria-label="Acara">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Acara</span>
+    </a>
+    <a class="bottom-nav-link" href="#galeri" aria-label="Galeri">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg><span>Galeri</span>
+    </a>
+    <a class="bottom-nav-link" href="#charity" aria-label="Charity">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.5c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.5 4.5 0 0 1 12 6.2a4.5 4.5 0 0 1 8.8 2.3Z"/><path d="M8 12h3l1.3-2.2 2 4 1.2-1.8H18"/></svg><span>Charity</span>
+    </a>
+    <a class="bottom-nav-link" href="#rsvp" aria-label="RSVP">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3m-3 4 2 2 4-4"/></svg><span>RSVP</span>
+    </a>
+  </nav>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
