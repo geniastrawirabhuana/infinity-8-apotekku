@@ -33,6 +33,7 @@ openInvitationButton.addEventListener('click', () => {
   navigation.inert = false;
   navigation.hidden = false;
 
+  beginNavigationScroll('undangan');
   requestAnimationFrame(() => {
     invitationSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
     invitationHeading.setAttribute('tabindex', '-1');
@@ -50,29 +51,103 @@ const navigationGroups = {
 };
 const setActiveNavigation = (sectionId) => {
   const activeSectionId = navigationGroups[sectionId] || sectionId;
+  if (activeNavigationId === activeSectionId) return;
+  activeNavigationId = activeSectionId;
   navigationLinks.forEach((link) => {
     if (link.hash === `#${activeSectionId}`) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   });
 };
 
-navigation.addEventListener('click', (event) => {
-  const link = event.target.closest('a');
-  if (link) setActiveNavigation(link.hash.slice(1));
+const navigableSections = [...document.querySelectorAll('main section[id], .site-footer[id]')];
+let activeNavigationId = null;
+let navigationScrollInProgress = false;
+let navigationScrollTimer = 0;
+let navigationScrollFrame = 0;
+
+const resolveVisibleSectionId = () => {
+  const readingLine = window.innerHeight * 0.4;
+  let currentSection = navigableSections[0];
+  navigableSections.forEach((section) => {
+    if (section.hidden || section.getBoundingClientRect().top > readingLine) return;
+    currentSection = section;
+  });
+  return currentSection?.id || 'cover';
+};
+
+const syncActiveNavigation = () => setActiveNavigation(resolveVisibleSectionId());
+
+function finishNavigationScroll() {
+  if (!navigationScrollInProgress) return;
+  navigationScrollInProgress = false;
+  window.clearTimeout(navigationScrollTimer);
+  navigationScrollTimer = 0;
+  syncActiveNavigation();
+}
+
+function beginNavigationScroll(sectionId) {
+  navigationScrollInProgress = true;
+  setActiveNavigation(sectionId);
+  window.clearTimeout(navigationScrollTimer);
+  navigationScrollTimer = window.setTimeout(finishNavigationScroll, 8000);
+}
+
+const handleNavigationScroll = () => {
+  if (navigationScrollInProgress) {
+    window.clearTimeout(navigationScrollTimer);
+    navigationScrollTimer = window.setTimeout(finishNavigationScroll, 600);
+    return;
+  }
+  if (navigationScrollFrame) return;
+  navigationScrollFrame = window.requestAnimationFrame(() => {
+    navigationScrollFrame = 0;
+    syncActiveNavigation();
+  });
+};
+
+const interruptNavigationScroll = () => {
+  if (!navigationScrollInProgress) return;
+  navigationScrollInProgress = false;
+  window.clearTimeout(navigationScrollTimer);
+  navigationScrollTimer = 0;
+  syncActiveNavigation();
+};
+
+navigationLinks.forEach((link) => {
+  link.addEventListener('click', (event) => {
+    const sectionId = link.hash.slice(1);
+    const targetSection = document.getElementById(sectionId);
+    if (!targetSection) return;
+    event.preventDefault();
+    if (window.location.hash !== `#${sectionId}`) {
+      history.pushState(history.state, '', `${window.location.pathname}${window.location.search}#${sectionId}`);
+    }
+    beginNavigationScroll(sectionId);
+    targetSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+  });
 });
 
-const navigableSections = [...document.querySelectorAll('main section[id], .site-footer[id]')];
-if ('IntersectionObserver' in window) {
-  const navigationObserver = new IntersectionObserver((entries) => {
-    const visibleSections = entries.filter((entry) => entry.isIntersecting);
-    if (!visibleSections.length) return;
-    visibleSections.sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
-    setActiveNavigation(visibleSections[0].target.id);
-  }, { rootMargin: '-18% 0px -62% 0px', threshold: 0 });
-  navigableSections.forEach((section) => navigationObserver.observe(section));
-} else {
-  setActiveNavigation('cover');
-}
+window.addEventListener('popstate', () => {
+  const sectionId = window.location.hash.slice(1);
+  const targetSection = document.getElementById(sectionId);
+  if (!targetSection || !invitationIsOpen) {
+    syncActiveNavigation();
+    return;
+  }
+  beginNavigationScroll(sectionId);
+  targetSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+});
+
+setActiveNavigation('cover');
+window.addEventListener('scroll', handleNavigationScroll, { passive: true });
+window.addEventListener('wheel', interruptNavigationScroll, { passive: true });
+window.addEventListener('touchstart', interruptNavigationScroll, { passive: true });
+window.addEventListener('pointerdown', interruptNavigationScroll, { passive: true });
+window.addEventListener('keydown', (event) => {
+  if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Spacebar'].includes(event.key)) {
+    interruptNavigationScroll();
+  }
+});
 
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const coverSection = document.querySelector('#cover');
@@ -277,6 +352,7 @@ function setSuccessState(title, message, whatsappUrl = '') {
   if (whatsappUrl) whatsappLink.href = whatsappUrl;
   successState.hidden = false;
   successState.classList.add('is-visible');
+  beginNavigationScroll('success');
   successState.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -319,5 +395,6 @@ document.querySelector('#back-home').addEventListener('click', () => {
   noGuestsOption.hidden = !guestCount.disabled;
   noGuestsOption.disabled = !guestCount.disabled;
   guestCount.setCustomValidity('');
+  beginNavigationScroll('cover');
   document.querySelector('#cover').scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth' });
 });
