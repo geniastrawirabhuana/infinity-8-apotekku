@@ -1,6 +1,6 @@
 # Invitation token operations
 
-The site remains stateless: invite tokens are AES-256-GCM authenticated ciphertext, and neither the website nor the generator uses a database or browser storage. A token carries a guest ID and name, its issue time, and the fixed expiry `2026-12-31 00:00 Asia/Makassar` (`2026-12-30T16:00:00Z`). Expired links resolve to the general invitation.
+The site remains stateless: invite tokens are AES-256-GCM authenticated ciphertext, and neither the website nor the generator uses a database or browser storage. New links use compact V2 tokens with a length-prefixed UTF-8 payload and fixed-width millisecond timestamps. Existing V1 JSON tokens remain resolvable with the same secret. A token carries a guest ID and name, its issue time, and the fixed expiry `2026-12-31 00:00 Asia/Makassar` (`2026-12-30T16:00:00Z`). Expired links resolve to the general invitation.
 
 ## Configure local development
 
@@ -36,6 +36,6 @@ The generator writes `output/invitations.csv`. That directory and the source gue
 
 ## Railway
 
-Run the Node service with `npm start`. Set `INVITATION_TOKEN_SECRET` as a sealed Railway service variable using a fresh production key. Set `PUBLIC_BASE_URL` to the final HTTPS public origin for the generator operator; it is not required by the web server. Never put either variable in frontend code. The server can serve the public site if the signing secret is absent, but token resolution then returns the generic invitation and token generation is unavailable; configure the production variable before deployment.
+Run the Node service with `npm start`. Keep the existing production `INVITATION_TOKEN_SECRET` configured as a sealed Railway service variable; never rotate it as part of the V2 rollout. The local generator and Invitation Manager must use that same key through the approved protected local secret file. Set `PUBLIC_BASE_URL` to the final HTTPS public origin for the generator operator; it is not required by the web server. Never put either variable in frontend code. The server can serve the public site if the signing secret is absent, but token resolution then returns the generic invitation and token generation is unavailable.
 
 The app has no persistent state. Its in-memory rate limiter resets on restart and is a basic abuse guard, not a durable quota. Stateless links cannot be individually revoked before the fixed expiry; forwarded links remain usable and do not prove the visitor's identity. RSVP stays in the browser and opens WhatsApp only after the visitor chooses to send it.

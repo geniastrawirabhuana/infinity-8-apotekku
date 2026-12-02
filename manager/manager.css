@@ -75,7 +75,7 @@ td:first-child { width: 78px; white-space: nowrap; font-variant-numeric: tabular
 .name-cell { min-width: 160px; font-weight: 650; overflow-wrap: anywhere; }
 .status-cell { min-width: 260px; }
 .status-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: .78rem; }
-.invitation-url { display: block; max-width: 430px; color: var(--red-dark); font: .76rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+.invitation-url { display: block; max-width: 430px; overflow: hidden; color: var(--red-dark); font: .76rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 150px; }
 .row-button { min-height: 36px; padding: 6px 9px; color: var(--ink); border: 1px solid var(--line); border-radius: 7px; background: #fff; font-size: .78rem; font-weight: 650; }
 .row-button:hover:not(:disabled) { color: var(--red-dark); border-color: var(--red); }

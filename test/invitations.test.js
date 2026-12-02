@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { randomBytes } = require('node:crypto');
 const { createAppServer } = require('../server');
-const { EVENT_EXPIRY_MS, issueInvitation, sealPayload, validateInvitationToken } = require('../lib/invitations');
+const { EVENT_EXPIRY_MS, issueInvitation, issueInvitationV1, sealCompactPayload, sealPayload, validateInvitationToken } = require('../lib/invitations');
 const { invitationBaseUrl, parseCsv } = require('../scripts/generate-invitations');
 
 const SECRET = randomBytes(32).toString('hex');
@@ -24,25 +24,51 @@ test('each issuance uses a fresh random IV and produces a unique opaque URL toke
   const first = issueInvitation(guest, SECRET, NOW);
   const second = issueInvitation(guest, SECRET, NOW);
   assert.notEqual(first, second);
-  assert.notEqual(first.split('.')[1], second.split('.')[1]);
+  assert.match(first, /^v2\.[A-Za-z\d_-]+$/u);
+  assert.notEqual(first.split('.')[1].slice(0, 16), second.split('.')[1].slice(0, 16));
 });
 
-test('malformed, tampered, random, empty, and unknown-version tokens are rejected', () => {
+test('V1 links remain valid with the same secret while newly issued links use V2', () => {
+  const oldToken = issueInvitationV1(guest, SECRET, NOW);
+  const compactToken = issueInvitation(guest, SECRET, NOW);
+  assert.match(oldToken, /^v1\./u);
+  assert.match(compactToken, /^v2\./u);
+  assert.deepEqual(validateInvitationToken(oldToken, SECRET, NOW), { valid: true, guest: { name: guest.guestName } });
+  assert.deepEqual(validateInvitationToken(compactToken, SECRET, NOW), { valid: true, guest: { name: guest.guestName } });
+});
+
+test('V2 tampering, malformed payloads, invalid authentication tags, and unknown versions are rejected', () => {
   const token = validToken();
-  const parts = token.split('.');
-  const altered = `${parts[0]}.${parts[1]}.${parts[2].slice(0, -1)}${parts[2].endsWith('A') ? 'B' : 'A'}.${parts[3]}`;
+  const [version, encoded] = token.split('.');
+  const packed = Buffer.from(encoded, 'base64url');
+  const changedCiphertext = Buffer.from(packed);
+  changedCiphertext[12] ^= 1;
+  const changedTag = Buffer.from(packed);
+  changedTag[changedTag.length - 1] ^= 1;
   assert.equal(validateInvitationToken('', SECRET, NOW).valid, false);
   assert.equal(validateInvitationToken('random-token', SECRET, NOW).valid, false);
   assert.equal(validateInvitationToken(`${token}.extra`, SECRET, NOW).valid, false);
-  assert.equal(validateInvitationToken(altered, SECRET, NOW).valid, false);
-  assert.equal(validateInvitationToken('v2.' + parts.slice(1).join('.'), SECRET, NOW).valid, false);
+  assert.equal(validateInvitationToken(`${version}.${changedCiphertext.toString('base64url')}`, SECRET, NOW).valid, false);
+  assert.equal(validateInvitationToken(`${version}.${changedTag.toString('base64url')}`, SECRET, NOW).valid, false);
+  assert.equal(validateInvitationToken('v2.abcd', SECRET, NOW).valid, false);
+  assert.equal(validateInvitationToken(`v99.${encoded}`, SECRET, NOW).valid, false);
+  assert.equal(validateInvitationToken(sealCompactPayload(Buffer.alloc(18, 0), SECRET), SECRET, NOW).valid, false);
+  const invalidUtf8 = Buffer.alloc(20);
+  invalidUtf8[0] = 2;
+  invalidUtf8.writeUInt16BE(1, 1);
+  invalidUtf8.writeUInt16BE(1, 3);
+  invalidUtf8[18] = 0xff;
+  invalidUtf8[19] = 0xff;
+  assert.equal(validateInvitationToken(sealCompactPayload(invalidUtf8, SECRET), SECRET, NOW).valid, false);
 });
 
 test('expired token and expiry policy mismatch are rejected', () => {
   const expiredToken = sealPayload({ version: 1, guestId: 'G-OLD', guestName: 'Guest', issuedAt: NOW, expiresAt: NOW + 1000 }, SECRET);
   const correctExpiryButExpired = sealPayload({ version: 1, guestId: 'G-OLD', guestName: 'Guest', issuedAt: NOW, expiresAt: EVENT_EXPIRY_MS }, SECRET);
+  const expiredV2 = sealCompactPayload({ version: 2, guestId: 'G-OLD', guestName: 'Guest', issuedAt: NOW, expiresAt: EVENT_EXPIRY_MS }, SECRET);
   assert.equal(validateInvitationToken(expiredToken, SECRET, NOW).valid, false);
   assert.equal(validateInvitationToken(correctExpiryButExpired, SECRET, EVENT_EXPIRY_MS).valid, false);
+  assert.equal(validateInvitationToken(expiredV2, SECRET, EVENT_EXPIRY_MS).valid, false);
 });
 
 test('unknown payload versions, malformed JSON, invalid timestamps and claims are rejected', () => {

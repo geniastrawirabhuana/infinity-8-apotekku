@@ -335,6 +335,7 @@
         link.className = 'invitation-url';
         link.href = item.invitationUrl;
         link.textContent = item.invitationUrl;
+        link.title = item.invitationUrl;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         statusCell.append(link);

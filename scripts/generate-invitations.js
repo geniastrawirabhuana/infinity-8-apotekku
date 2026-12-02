@@ -107,6 +107,7 @@ async function main() {
     if (!guestId || seenIds.has(guestId)) throw new Error('Guest IDs must be non-empty and unique.');
     seenIds.add(guestId);
     const token = issueInvitation({ guestId, guestName }, secret, now);
+    if (!token.startsWith('v2.')) throw new Error('Token generator returned an unsupported format.');
     if (seenTokens.has(token)) throw new Error('Token collision detected; generation stopped.');
     seenTokens.add(token);
     output.push([guestId, guestName, `${baseUrl}/#/undangan/${token}`]);

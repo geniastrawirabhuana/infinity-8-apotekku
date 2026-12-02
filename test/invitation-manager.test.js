@@ -7,11 +7,11 @@ const http = require('node:http');
 const { randomBytes } = require('node:crypto');
 const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeGuestName, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
 const { createInvitationManagerServer } = require('../lib/invitation-manager-server');
-const { validateInvitationToken } = require('../lib/invitations');
+const { issueInvitationV1, validateInvitationToken } = require('../lib/invitations');
 
 const TEST_SECRET = randomBytes(32).toString('hex');
 const TEST_NOW = Date.parse('2026-12-02T12:00:00+08:00');
-const TEST_BASE_URL = 'https://infinity-8-apotekku.up.railway.app';
+const TEST_BASE_URL = 'https://infinity-8-apotekku-web-production.up.railway.app';
 
 async function withServer(options, callback) {
   const server = createInvitationManagerServer(options);
@@ -132,12 +132,30 @@ test('manager creates 150 unique opaque invitation URLs, validates them, and blo
     assert.equal(created.length, 150);
     assert.equal(new Set(created.map((item) => item.invitationUrl)).size, 150);
     for (const item of created) {
-      assert.match(item.invitationUrl, /^https:\/\/[^/]+\/#\/undangan\/v1\./u);
+      assert.match(item.invitationUrl, /^https:\/\/[^/]+\/#\/undangan\/v2\./u);
       assert.equal(item.invitationUrl.includes(item.guestName), false);
       const token = item.invitationUrl.split('/').at(-1);
       const resolved = validateInvitationToken(token, TEST_SECRET, TEST_NOW);
       assert.deepEqual(resolved, { valid: true, guest: { name: item.guestName } });
     }
+    const lengthPairs = created.map((item, index) => ({
+      v1: `${TEST_BASE_URL}/#/undangan/${issueInvitationV1(guests[index], TEST_SECRET, TEST_NOW)}`.length,
+      v2: item.invitationUrl.length
+    }));
+    const summarize = (values) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return {
+        average: values.reduce((sum, value) => sum + value, 0) / values.length,
+        median: sorted[Math.floor(sorted.length / 2)],
+        maximum: sorted.at(-1)
+      };
+    };
+    const v1Stats = summarize(lengthPairs.map((pair) => pair.v1));
+    const v2Stats = summarize(lengthPairs.map((pair) => pair.v2));
+    assert.ok(lengthPairs.every((pair) => pair.v2 < pair.v1));
+    assert.ok(v2Stats.average < v1Stats.average);
+    assert.ok(v2Stats.median < v1Stats.median);
+    assert.ok(v2Stats.maximum < v1Stats.maximum);
     const overLimit = await managerPost(origin, { guests: [...guests, { guestId: 'G151', guestName: 'Nama 151' }] });
     assert.equal(overLimit.status, 400);
     const duplicate = await managerPost(origin, { guests: [guests[0], guests[0]] });
