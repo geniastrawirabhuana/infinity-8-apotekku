@@ -1,0 +1,44 @@
+LOGO INFINITY - HUT KE-8 APOTEKKU
+Paket aset logo
+
+ISI FOLDER
+01_Logo_Vertikal     Logo utama (simbol di atas, tulisan di bawah)
+02_Logo_Horizontal   Simbol di kiri, tulisan di kanan (spanduk, backdrop lebar, kop surat)
+03_Simbol            Simbol tanpa tulisan
+04_Ikon_Sederhana    Simbol tanpa ornamen, untuk ukuran kecil (avatar, stempel, ID card)
+05_Media_Sosial      Avatar 1080 x 1080 px, aman untuk potongan lingkaran
+06_Panduan           Panduan pemakaian logo (PDF dan PNG)
+
+VARIAN WARNA (ada di folder 01 sampai 04)
+merah        Untuk latar putih atau terang
+latar-gelap  Untuk latar hitam atau gelap (ornamen diisi putih, tulisan putih)
+putih        Satu warna putih, untuk latar merah atau foto ramai
+hitam        Satu warna hitam, untuk dokumen hitam-putih dan stempel
+gradasi      Gradasi merah, untuk latar putih atau terang (layar, LED, cetak digital)
+latar-gelap-gradasi  Gradasi merah untuk latar gelap (ornamen dan tulisan putih)
+Catatan: versi gradasi tersedia untuk logo vertikal, horizontal, simbol, dan ikon.
+Untuk sablon, bordir, stempel, atau cetak murah, pakai versi polos (merah/putih/hitam).
+
+FORMAT
+SVG  Vektor master. Pakai ini untuk desain dan cetak besar (backdrop, LED, spanduk).
+PDF  Vektor untuk vendor cetak.
+PNG  Latar transparan, untuk presentasi, dokumen, dan media sosial.
+
+WARNA
+Merah Infinity  #CB0D28  (RGB 203 13 40)
+Latar gelap     #16161A
+Hitam           #111111
+Gradasi merah   #EA3440 (kiri atas) ke #CB0D28 (tengah) ke #8A0A1E (kanan bawah)
+Nilai CMYK belum ditetapkan. Minta vendor mencocokkan warna lewat proof cetak.
+
+HURUF
+INFINITY                  Rubik ExtraBold
+8TH APOTEKKU ANNIVERSARY  Rubik SemiBold, jarak huruf lebar
+Rubik gratis untuk komersial (SIL Open Font License), unduh di Google Fonts.
+Di semua file logo, teks sudah berupa kurva, jadi tidak perlu instal font untuk memakai logo.
+
+ATURAN SINGKAT
+- Jangan menarik, memiringkan, atau mengubah proporsi logo.
+- Jangan memakai logo merah di atas latar merah. Pakai versi putih.
+- Logo lengkap minimal lebar 35 mm (cetak) atau 300 px (layar). Di bawah itu, pakai ikon sederhana.
+- Sisakan ruang kosong di sekeliling logo minimal setinggi huruf I pada INFINITY.
