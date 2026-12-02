@@ -36,7 +36,7 @@
         <h1 id="cover-title" class="cover-tagline">Peduli Tanpa Henti</h1>
         <a class="button button-primary" href="#undangan">Buka Undangan <span aria-hidden="true">→</span></a>
       </div>
-      <div class="cover-art" aria-label="Placeholder visual utama"><div class="art-frame"><span class="placeholder-icon" aria-hidden="true">＋</span><span class="skeleton sk-art-label"></span></div><div class="art-caption"><span class="skeleton sk-caption"></span></div></div>
+      <div class="cover-art" role="img" aria-label="Simbol Infinity resmi dalam komposisi cincin merah muda"><div class="hero-art-light" aria-hidden="true"></div><div class="hero-art-layer" aria-hidden="true"><span class="hero-ring hero-ring-outer"></span><span class="hero-ring hero-ring-inner"></span><span class="hero-orbit hero-orbit-one"></span><img class="hero-infinity" src="assets/brand/infinity/03_Simbol/Infinity_simbol_merah.svg" alt=""></div></div>
       <a class="scroll-cue" href="#undangan"><span class="scroll-dot"></span> GULIR UNTUK MELIHAT <span aria-hidden="true">↓</span></a>
     </section>
 
@@ -59,7 +59,7 @@
           <div class="event-detail"><span class="detail-icon">◷</span><div><span class="skeleton sk-detail" aria-label="Waktu belum dikonfirmasi"></span><span class="detail-caption">Waktu akan diinformasikan</span></div></div>
           <div class="event-detail"><span class="detail-icon">⌖</span><div><span class="skeleton sk-detail" aria-label="Lokasi belum dikonfirmasi"></span><span class="detail-caption">Lokasi akan diinformasikan</span></div></div>
         </article>
-        <article class="countdown-card"><span class="card-label">MENUJU ACARA</span><div class="countdown countdown-days"><div><b id="countdown-days">--</b><span>HARI</span></div></div><p class="muted">Hitungan menuju 30 Desember 2026</p></article>
+        <article class="countdown-card"><span class="card-label">MENUJU ACARA</span><div class="countdown countdown-days"><div><b id="countdown-days">--</b><span id="countdown-clock" aria-label="Jam, menit, dan detik tersisa">-- JAM · -- MENIT · -- DETIK</span></div></div><p class="muted">Hitungan menuju 30 Desember 2026 · WITA</p></article>
       </div>
       <a class="button button-outline" href="#rundown">Lihat Rundown <span aria-hidden="true">→</span></a>
     </section>
@@ -89,7 +89,7 @@
     </section>
 
     <section class="section location-section" id="lokasi" aria-labelledby="location-title"><div class="section-heading"><span class="section-index">06 / LOKASI</span><h2 id="location-title">Lokasi Acara</h2><p>Informasi tempat akan dikonfirmasi.</p></div>
-      <div class="location-grid"><div class="building-placeholder" aria-label="Placeholder foto tempat"><span class="placeholder-icon">＋</span><span class="skeleton sk-art-label"></span></div><article class="location-card"><span class="card-label">TEMPAT ACARA</span><span class="skeleton sk-detail" aria-label="Nama tempat belum dikonfirmasi"></span><span class="skeleton sk-address" aria-label="Alamat belum dikonfirmasi"></span><div class="map-placeholder" aria-label="Placeholder peta"><span class="map-grid"></span><span class="map-pin">⌖</span><span class="map-label">PLACEHOLDER PETA</span></div><button class="button button-outline" type="button" disabled>Petunjuk Arah <span>↗</span></button></article></div>
+      <div class="location-grid"><div class="building-placeholder" aria-label="Placeholder foto tempat"><span class="placeholder-icon">＋</span><span class="skeleton sk-art-label"></span></div><article class="location-card"><span class="card-label">TEMPAT ACARA</span><span class="skeleton sk-detail" aria-label="Nama tempat belum dikonfirmasi"></span><span class="skeleton sk-address" aria-label="Alamat belum dikonfirmasi"></span><div class="map-placeholder" aria-label="Placeholder peta"><span class="map-grid"></span><span class="map-pin">⌖</span><span class="map-label">PLACEHOLDER PETA</span></div><button class="button button-outline" id="location-directions" type="button" disabled>Petunjuk Arah <span>↗</span></button></article></div>
     </section>
 
     <section class="section rsvp-section" id="rsvp" aria-labelledby="rsvp-title"><div class="section-heading"><span class="section-index">07 / RSVP</span><h2 id="rsvp-title">Konfirmasi Kehadiran</h2><p>Isi konfirmasi Anda. Pesan hanya akan disiapkan untuk WhatsApp.</p></div>
@@ -111,6 +111,7 @@
   <dialog class="video-modal" id="video-modal" aria-labelledby="video-modal-title">
     <div class="video-modal-head"><span class="section-index">PRATINJAU VIDEO</span><button class="modal-close" id="video-modal-close" type="button" aria-label="Tutup pratinjau">×</button></div>
     <div class="video-modal-preview" aria-hidden="true"><span class="play-button">▶</span></div>
+    <video id="video-modal-player" controls playsinline hidden></video>
     <h2 id="video-modal-title">Video</h2>
     <p>Placeholder video — materi belum tersedia.</p>
   </dialog>

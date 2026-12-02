@@ -1,4 +1,10 @@
 const WHATSAPP_ADMIN_NUMBER = '';
+const EVENT_LOCATION_URL = '';
+const VIDEO_URLS = {
+  'Our Journey': '',
+  'Management Message': '',
+  'Charity for Humanity': ''
+};
 
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#site-nav');
@@ -11,14 +17,57 @@ menuButton.addEventListener('click', () => {
 });
 
 navigation.addEventListener('click', (event) => {
-  if (event.target.closest('a')) {
+  const link = event.target.closest('a');
+  if (link) {
+    setActiveNavigation(link.hash.slice(1));
     navigation.classList.remove('open');
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.setAttribute('aria-label', 'Buka navigasi');
   }
 });
 
+const navigationLinks = [...navigation.querySelectorAll('a[href^="#"]')];
+const navigableSections = [...document.querySelectorAll('main section[id], .site-footer[id]')]
+  .filter((section) => !section.hidden);
+const setActiveNavigation = (sectionId) => {
+  navigationLinks.forEach((link) => {
+    if (link.hash === `#${sectionId}`) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+};
+if ('IntersectionObserver' in window) {
+  const navigationObserver = new IntersectionObserver((entries) => {
+    const visibleSections = entries.filter((entry) => entry.isIntersecting);
+    if (!visibleSections.length) return;
+    visibleSections.sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
+    setActiveNavigation(visibleSections[0].target.id);
+  }, { rootMargin: '-18% 0px -62% 0px', threshold: 0 });
+  navigableSections.forEach((section) => navigationObserver.observe(section));
+} else {
+  setActiveNavigation('cover');
+}
+
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const siteHeader = document.querySelector('.site-header');
+const coverSection = document.querySelector('#cover');
+const heroArtLayer = document.querySelector('.hero-art-layer');
+let scrollFrameQueued = false;
+const updateScrollVisuals = () => {
+  siteHeader.classList.toggle('is-compact', window.scrollY > 48);
+  if (heroArtLayer) {
+    const coverIsVisible = coverSection.getBoundingClientRect().bottom > 0;
+    const parallax = !motionPreference.matches && coverIsVisible ? Math.min(window.scrollY * 0.08, 32) : 0;
+    heroArtLayer.style.setProperty('--hero-parallax', `${parallax}px`);
+  }
+  scrollFrameQueued = false;
+};
+window.addEventListener('scroll', () => {
+  if (scrollFrameQueued) return;
+  scrollFrameQueued = true;
+  window.requestAnimationFrame(updateScrollVisuals);
+}, { passive: true });
+updateScrollVisuals();
+
 const revealItems = [
   ...document.querySelectorAll('.site-header .brand, .cover-copy > *, .cover-art, .section-heading, .invitation-card, .event-card, .event-detail, .countdown-card, .video-card, .charity-copy, .timeline-item, .building-placeholder, .location-card, #rsvp .rsvp-wrap, .site-footer .brand-footer, .site-footer .footer-message, .site-footer .footer-meta, .site-footer small')
 ];
@@ -54,19 +103,44 @@ motionPreference.addEventListener?.('change', (event) => {
 
 const videoModal = document.querySelector('#video-modal');
 const videoModalTitle = document.querySelector('#video-modal-title');
+const videoModalPlayer = document.querySelector('#video-modal-player');
+const videoModalPreview = videoModal.querySelector('.video-modal-preview');
 const closeVideoModal = () => {
   if (videoModal.open) videoModal.close();
 };
 document.querySelector('#video-modal-close').addEventListener('click', closeVideoModal);
+videoModal.addEventListener('close', () => {
+  videoModalPlayer.pause();
+  videoModalPlayer.removeAttribute('src');
+  videoModalPlayer.load();
+  videoModalPlayer.hidden = true;
+  videoModalPreview.hidden = false;
+  document.querySelectorAll('.video-card.is-active').forEach((card) => {
+    card.classList.remove('is-active');
+    card.setAttribute('aria-pressed', 'false');
+  });
+});
 videoModal.addEventListener('click', (event) => {
   if (event.target === videoModal) closeVideoModal();
 });
 
 document.querySelectorAll('.video-card').forEach((card) => {
   const activate = () => {
-    const selected = card.classList.toggle('is-active');
-    card.setAttribute('aria-pressed', String(selected));
-    videoModalTitle.textContent = card.querySelector('h3').textContent;
+    document.querySelectorAll('.video-card').forEach((otherCard) => {
+      if (otherCard === card) return;
+      otherCard.classList.remove('is-active');
+      otherCard.setAttribute('aria-pressed', 'false');
+    });
+    card.setAttribute('aria-pressed', 'true');
+    const title = card.querySelector('h3').textContent;
+    videoModalTitle.textContent = title;
+    const videoUrl = VIDEO_URLS[title]?.trim() || '';
+    videoModalPlayer.pause();
+    videoModalPlayer.removeAttribute('src');
+    videoModalPlayer.load();
+    videoModalPlayer.hidden = !videoUrl;
+    videoModalPreview.hidden = Boolean(videoUrl);
+    if (videoUrl) videoModalPlayer.src = videoUrl;
     if (!videoModal.open) videoModal.showModal();
   };
   card.setAttribute('role', 'button');
@@ -89,11 +163,36 @@ const guestName = (() => {
 document.querySelector('#guest-name').textContent = guestName;
 document.querySelector('#rsvp-name').value = guestName;
 
-const eventDate = Date.UTC(2026, 11, 30);
-const today = new Date();
-const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-const daysUntilEvent = Math.max(0, Math.ceil((eventDate - todayDate) / 86_400_000));
-document.querySelector('#countdown-days').textContent = String(daysUntilEvent).padStart(2, '0');
+// No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
+const eventDate = Date.parse('2026-12-30T00:00:00+08:00');
+const countdownDays = document.querySelector('#countdown-days');
+const countdownClock = document.querySelector('#countdown-clock');
+const updateCountdown = () => {
+  const remainingSeconds = Math.max(0, Math.floor((eventDate - Date.now()) / 1000));
+  const days = Math.floor(remainingSeconds / 86_400);
+  const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((remainingSeconds % 3_600) / 60);
+  const seconds = remainingSeconds % 60;
+  countdownDays.textContent = String(days).padStart(2, '0');
+  countdownClock.textContent = `${String(hours).padStart(2, '0')} JAM · ${String(minutes).padStart(2, '0')} MENIT · ${String(seconds).padStart(2, '0')} DETIK`;
+};
+updateCountdown();
+window.setInterval(updateCountdown, 1000);
+
+const locationDirections = document.querySelector('#location-directions');
+const isValidMapsUrl = (() => {
+  if (!EVENT_LOCATION_URL.trim()) return false;
+  try {
+    const url = new URL(EVENT_LOCATION_URL);
+    return url.protocol === 'https:' && (url.hostname === 'maps.google.com' || url.hostname === 'www.google.com' || url.hostname === 'google.com');
+  } catch {
+    return false;
+  }
+})();
+locationDirections.disabled = !isValidMapsUrl;
+locationDirections.addEventListener('click', () => {
+  if (isValidMapsUrl) window.open(EVENT_LOCATION_URL, '_blank', 'noopener,noreferrer');
+});
 
 const form = document.querySelector('#rsvp-form');
 const attendance = document.querySelector('#attendance');
