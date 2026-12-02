@@ -75,6 +75,11 @@ test('resolve API handles valid/invalid requests, no-store, rate limit, size cap
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const origin = `http://127.0.0.1:${server.address().port}`;
+  const health = await fetch(`${origin}/healthz`);
+  assert.equal(health.status, 200);
+  assert.equal(await health.text(), 'ok');
+  assert.match(health.headers.get('cache-control'), /no-store/);
+  assert.equal((await fetch(`${origin}/healthz`, { method: 'POST' })).status, 405);
   const post = (body) => fetch(`${origin}/api/invitations/resolve`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body
   });

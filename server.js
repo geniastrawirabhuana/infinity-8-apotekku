@@ -126,6 +126,21 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       return;
     }
 
+    if (pathname === '/healthz') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+      response.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Length': 2,
+        'Cache-Control': 'no-store, max-age=0'
+      });
+      if (request.method === 'HEAD') response.end();
+      else response.end('ok');
+      return;
+    }
+
     if (pathname === '/api/invitations/resolve') {
       if (request.method !== 'POST') {
         response.setHeader('Allow', 'POST');
