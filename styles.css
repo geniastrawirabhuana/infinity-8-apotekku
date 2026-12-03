@@ -189,6 +189,19 @@ a {
   transform: translateY(-1px);
 }
 
+.bottom-nav-link:active {
+  transform: translateY(1px) scale(.97);
+}
+
+.bottom-navigation:not([hidden]) {
+  animation: floating-nav-enter 360ms var(--ease-out) both;
+}
+
+@keyframes floating-nav-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (min-width: 781px) {
   html {
     scrollbar-gutter: auto;
@@ -1279,11 +1292,15 @@ form .button {
 
 .video-modal::backdrop {
   background: rgb(17 17 17 / 68%);
-  backdrop-filter: blur(6px);
+  backdrop-filter: none;
 }
 
 .video-modal[open] {
   animation: modal-in var(--motion-normal) var(--ease-cinematic) both;
+}
+
+.video-modal[open].is-closing {
+  animation: modal-out 180ms ease-in both;
 }
 
 .video-modal-head {
@@ -1340,6 +1357,13 @@ form .button {
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(.99);
   }
 }
 
@@ -1436,24 +1460,41 @@ form .button {
 /* Cinematic reveal foundation: elements animate once when they enter view. */
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 24px, 0);
-  transition: opacity var(--motion-slow) var(--ease-out), transform var(--motion-cinematic) var(--ease-cinematic);
+  transform: translate3d(0, 16px, 0);
+  transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-cinematic);
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
 
 .reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  will-change: auto;
 }
 
 .cover-copy>.reveal-up {
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 12px, 0);
+}
+
+.cover-copy>.cover-logo.reveal-up {
+  transform: translate3d(0, 12px, 0) scale(.97);
 }
 
 .cover-copy>.reveal-up.is-visible {
   transform: translate3d(0, 0, 0);
+}
+
+.cover-copy>.cover-logo.reveal-up.is-visible {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.video-card.reveal .video-thumb {
+  opacity: .65;
+  transform: translateY(6px);
+  transition: opacity 420ms var(--ease-out), transform 420ms var(--ease-out);
+}
+
+.video-card.reveal.is-visible .video-thumb {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .cover-art.reveal {
@@ -1675,6 +1716,7 @@ form .button {
 
 .section-ornament-corners::before,
 .section-ornament-corners::after {
+  --ornament-opacity: .28;
   position: absolute;
   width: min(170px, 42vw);
   aspect-ratio: 1402 / 1122;
@@ -1682,7 +1724,7 @@ form .button {
   background-position: center;
   background-size: contain;
   content: "";
-  opacity: .28;
+  opacity: var(--ornament-opacity);
 }
 
 .section-ornament-corners::before {
@@ -1696,6 +1738,16 @@ form .button {
   bottom: 0;
   background-image: url("assets/ornaments/1.svg");
   transform: scaleY(-1);
+}
+
+.motion-enhanced .cover .section-ornament-corners::before,
+.motion-enhanced .cover .section-ornament-corners::after {
+  animation: cover-ornament-enter 520ms var(--ease-out) both;
+}
+
+@keyframes cover-ornament-enter {
+  from { opacity: 0; }
+  to { opacity: var(--ornament-opacity); }
 }
 
 .event-section::before,
@@ -1760,7 +1812,7 @@ form .button {
   .section-ornament-corners::before,
   .section-ornament-corners::after {
     width: min(116px, 30vw);
-    opacity: .24;
+    --ornament-opacity: .24;
   }
 
   .event-section::before,
@@ -1786,6 +1838,15 @@ body {
   width: min(100%, 600px);
   align-self: center;
   margin-inline: auto;
+  transition: opacity 480ms var(--ease-out);
+}
+
+.cover.is-opening .cover-copy {
+  opacity: .72;
+}
+
+.cover-copy .button.is-opening {
+  transform: scale(.97);
 }
 
 .desktop-ornament-panels,

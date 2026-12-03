@@ -13,6 +13,7 @@ const invitationSection = document.querySelector('#undangan');
 const invitationHeading = document.querySelector('#invitation-title');
 const gatedSections = [...document.querySelectorAll('main section:not(#cover)')];
 let invitationIsOpen = false;
+let invitationOpening = false;
 
 const parseInvitationRoute = (hash) => {
   const match = hash.match(/^#\/undangan\/([A-Za-z\d._-]{1,4096})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/);
@@ -36,20 +37,28 @@ gatedSections.forEach((section) => { section.inert = true; });
 coverScrollCue.inert = true;
 
 openInvitationButton.addEventListener('click', () => {
-  if (invitationIsOpen) return;
-  invitationIsOpen = true;
-  document.documentElement.classList.remove('invitation-gate-closed');
-  gatedSections.forEach((section) => { section.inert = false; });
-  coverScrollCue.inert = false;
-  navigation.inert = false;
-  navigation.hidden = false;
+  if (invitationIsOpen || invitationOpening) return;
+  invitationOpening = true;
+  openInvitationButton.classList.add('is-opening');
+  document.querySelector('#cover').classList.add('is-opening');
+  window.setTimeout(() => {
+    invitationIsOpen = true;
+    invitationOpening = false;
+    openInvitationButton.classList.remove('is-opening');
+    document.querySelector('#cover').classList.remove('is-opening');
+    document.documentElement.classList.remove('invitation-gate-closed');
+    gatedSections.forEach((section) => { section.inert = false; });
+    coverScrollCue.inert = false;
+    navigation.inert = false;
+    navigation.hidden = false;
 
-  beginNavigationScroll('undangan');
-  requestAnimationFrame(() => {
-    invitationSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
-    invitationHeading.setAttribute('tabindex', '-1');
-    invitationHeading.focus({ preventScroll: true });
-  });
+    beginNavigationScroll('undangan');
+    requestAnimationFrame(() => {
+      invitationSection.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+      invitationHeading.setAttribute('tabindex', '-1');
+      invitationHeading.focus({ preventScroll: true });
+    });
+  }, motionPreference.matches ? 0 : 480);
 });
 
 const navigationLinks = [...navigation.querySelectorAll('a[href^="#"]')];
@@ -204,8 +213,14 @@ revealItems.forEach((item) => {
   item.classList.add('reveal');
   if (item.matches('.cover-copy > *')) item.classList.add('reveal-up');
   const siblingIndex = [...item.parentElement.children].indexOf(item);
-  item.style.setProperty('--reveal-delay', `${Math.min(siblingIndex * 75, 375)}ms`);
+  const delay = item.matches('.cover-copy > *')
+    ? 160 + siblingIndex * 140
+    : item.matches('.timeline-item')
+      ? Math.min(siblingIndex * 60, 300)
+      : Math.min(siblingIndex * 55, 220);
+  item.style.setProperty('--reveal-delay', `${delay}ms`);
 });
+document.documentElement.classList.add('motion-enhanced');
 
 const revealSections = [...document.querySelectorAll('.section, .site-footer')];
 if (motionPreference.matches || !('IntersectionObserver' in window)) {
@@ -233,11 +248,29 @@ const videoModal = document.querySelector('#video-modal');
 const videoModalTitle = document.querySelector('#video-modal-title');
 const videoModalPlayer = document.querySelector('#video-modal-player');
 const videoModalPreview = videoModal.querySelector('.video-modal-preview');
+let modalCloseTimer = 0;
 const closeVideoModal = () => {
-  if (videoModal.open) videoModal.close();
+  if (!videoModal.open || modalCloseTimer) return;
+  videoModalPlayer.pause();
+  if (motionPreference.matches) {
+    videoModal.close();
+    return;
+  }
+  videoModal.classList.add('is-closing');
+  modalCloseTimer = window.setTimeout(() => {
+    modalCloseTimer = 0;
+    videoModal.close();
+  }, 180);
 };
 document.querySelector('#video-modal-close').addEventListener('click', closeVideoModal);
+videoModal.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeVideoModal();
+});
 videoModal.addEventListener('close', () => {
+  window.clearTimeout(modalCloseTimer);
+  modalCloseTimer = 0;
+  videoModal.classList.remove('is-closing');
   videoModalPlayer.pause();
   videoModalPlayer.removeAttribute('src');
   videoModalPlayer.load();
@@ -269,6 +302,7 @@ document.querySelectorAll('.video-card').forEach((card) => {
     videoModalPlayer.hidden = !videoUrl;
     videoModalPreview.hidden = Boolean(videoUrl);
     if (videoUrl) videoModalPlayer.src = videoUrl;
+    videoModal.classList.remove('is-closing');
     if (!videoModal.open) videoModal.showModal();
   };
   card.setAttribute('role', 'button');
@@ -322,17 +356,39 @@ const countdownHours = document.querySelector('#countdown-hours');
 const countdownMinutes = document.querySelector('#countdown-minutes');
 const countdownSeconds = document.querySelector('#countdown-seconds');
 const countdownClock = document.querySelector('#countdown-clock');
+const countdownAnimations = new WeakMap();
+let countdownIsVisible = false;
+if ('IntersectionObserver' in window) {
+  const countdownVisibility = new IntersectionObserver(([entry]) => {
+    countdownIsVisible = entry.isIntersecting;
+  });
+  countdownVisibility.observe(document.querySelector('.countdown-card'));
+} else {
+  countdownIsVisible = true;
+}
+const updateCountdownNumber = (element, value) => {
+  if (element.textContent === value) return;
+  const wasInitialized = element.textContent !== '--';
+  element.textContent = value;
+  if (!wasInitialized || motionPreference.matches || !countdownIsVisible || document.visibilityState !== 'visible' || typeof element.animate !== 'function') return;
+  countdownAnimations.get(element)?.cancel();
+  countdownAnimations.set(element, element.animate([
+    { opacity: .55, transform: 'translateY(5px)' },
+    { opacity: 1, transform: 'translateY(0)' }
+  ], { duration: 240, easing: 'ease-out' }));
+};
 const updateCountdown = () => {
   const remainingSeconds = Math.max(0, Math.floor((eventDate - Date.now()) / 1000));
   const days = Math.floor(remainingSeconds / 86_400);
   const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
   const seconds = remainingSeconds % 60;
-  countdownDays.textContent = String(days).padStart(2, '0');
-  countdownHours.textContent = String(hours).padStart(2, '0');
-  countdownMinutes.textContent = String(minutes).padStart(2, '0');
-  countdownSeconds.textContent = String(seconds).padStart(2, '0');
-  countdownClock.textContent = `${String(hours).padStart(2, '0')} JAM · ${String(minutes).padStart(2, '0')} MENIT · ${String(seconds).padStart(2, '0')} DETIK`;
+  updateCountdownNumber(countdownDays, String(days).padStart(2, '0'));
+  updateCountdownNumber(countdownHours, String(hours).padStart(2, '0'));
+  updateCountdownNumber(countdownMinutes, String(minutes).padStart(2, '0'));
+  updateCountdownNumber(countdownSeconds, String(seconds).padStart(2, '0'));
+  const clockText = `${String(hours).padStart(2, '0')} JAM · ${String(minutes).padStart(2, '0')} MENIT · ${String(seconds).padStart(2, '0')} DETIK`;
+  if (countdownClock.textContent !== clockText) countdownClock.textContent = clockText;
 };
 updateCountdown();
 window.setInterval(updateCountdown, 1000);
