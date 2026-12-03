@@ -422,3 +422,63 @@ form .button { justify-self: start; }
   .reveal, .reveal.is-visible, .cover-art, .cover-art.reveal, .cover-art.reveal.is-visible, .hero-art-layer, .hero-infinity, .cover-art::before, .video-card, .timeline-point, .map-placeholder, .button, .socials span, .event-card, .countdown-card, .location-card, .success-icon, input, select, textarea, .video-modal[open] { animation: none !important; transform: none !important; opacity: 1 !important; clip-path: none !important; will-change: auto !important; }
   .timeline::before { transform: scaleY(1); transition: none; }
 }
+
+/* Original Patra Punggel ornament layers. Kept behind content and outside interactive surfaces. */
+.invitation-shell { position: relative; z-index: 1; isolation: isolate; background-color: #FFFDF9; }
+.section { isolation: isolate; }
+.section::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image:
+    url("assets/patra-punggel.svg"),
+    url("assets/patra-punggel.svg");
+  background-repeat: no-repeat;
+  background-position: left top, right bottom;
+  background-size: min(148px, 38vw) auto, min(148px, 38vw) auto;
+  content: "";
+  opacity: .25;
+  pointer-events: none;
+}
+.section > * { position: relative; z-index: 1; }
+.section > .scroll-cue { position: absolute; z-index: 1; }
+.charity-section > .charity-composition { position: absolute; z-index: -1; }
+.site-footer { isolation: isolate; }
+.site-footer::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: url("assets/patra-punggel.svg") no-repeat right bottom / min(190px, 48vw) auto;
+  content: "";
+  opacity: .15;
+  pointer-events: none;
+}
+.footer-inner { z-index: 1; }
+
+@media (min-width: 781px) {
+  body::before, body::after {
+    position: fixed;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    width: max(0px, calc((100vw - 780px) / 2));
+    background-image: url("assets/patra-punggel.svg");
+    background-repeat: repeat-y;
+    background-size: min(100%, 250px) 500px;
+    content: "";
+    opacity: .34;
+    pointer-events: none;
+  }
+  body::before { left: 0; background-position: right top; }
+  body::after { right: 0; background-position: left top; transform: scaleX(-1); }
+}
+
+@media (max-width: 780px) {
+  .invitation-shell { background-color: #FFFDF9; }
+  .section::after {
+    background-position: left top, right bottom;
+    background-size: min(112px, 31vw) auto, min(112px, 31vw) auto;
+    opacity: .25;
+  }
+  .site-footer::after { background-position: right bottom; background-size: min(132px, 36vw) auto; }
+}
