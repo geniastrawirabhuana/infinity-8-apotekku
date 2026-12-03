@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 590" fill="none">
+  <defs>
+    <linearGradient id="gold" x1=".08" y1=".08" x2=".92" y2=".92"><stop stop-color="#E6CD91"/><stop offset=".45" stop-color="#B99552"/><stop offset="1" stop-color="#80551F"/></linearGradient>
+    <linearGradient id="maroon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#CB0D28"/><stop offset="1" stop-color="#650819"/></linearGradient>
+  </defs>
+  <!-- Flame crown rising from Bedawang Nala's head. -->
+  <g stroke="#633A18" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M218 227c-64-70-47-139 12-197 0 43 19 69 47 91 1-55 35-94 94-117-23 52-19 92 13 126 35-53 82-73 143-58-49 38-70 82-62 135l-67 83-141 10Z" fill="url(#maroon)" stroke-width="10"/>
+    <path d="M238 207c-34-43-29-83 7-122 6 35 23 59 50 72-1-45 21-78 66-99-16 41-8 75 23 101 24-36 57-51 98-43-34 28-46 59-38 96l-67 64-101 4Z" fill="url(#gold)" stroke-width="6"/>
+    <path d="M277 168c23 9 43 8 61-4m-16-36c20 6 37 2 52-10m32 51c21-9 39-10 58-3" stroke="#7D4C20" stroke-width="5"/>
+  </g>
+  <!-- Turtle head and neck, in side profile. -->
+  <path d="M285 274c-53-30-111-28-171 5-37 21-62 54-72 100 27-20 55-28 86-23-30 18-50 44-61 78 38-27 73-33 106-17 34 17 71 12 110-14l67-62Z" fill="url(#gold)" stroke="#633A18" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M87 327c27-20 55-29 84-26-20 11-32 25-39 43 24-15 48-18 73-8-25 12-42 29-51 53-20-14-42-21-67-20" stroke="#754D22" stroke-width="5" stroke-linecap="round"/>
+  <path d="M153 334c18-18 44-23 70-10-5 28-25 44-57 45-19-7-24-18-13-35Z" fill="#FFF1CF" stroke="#633A18" stroke-width="6"/>
+  <ellipse cx="184" cy="346" rx="11" ry="17" fill="#850A20"/>
+  <circle cx="188" cy="340" r="4" fill="#FFFDF9"/>
+  <path d="M72 378c19-10 38-12 58-5-14 6-25 15-32 27" stroke="#633A18" stroke-width="6" stroke-linecap="round"/>
+  <!-- Massive domed shell with carved scutes. -->
+  <path d="M282 323c45-112 151-174 303-170 136 4 230 65 274 181l-16 76-555-4Z" fill="#850A20" stroke="#4C2E19" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M313 333c43-95 133-145 271-145 124 0 210 53 255 158l-15 40-527-3Z" fill="url(#gold)" stroke="#633A18" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M421 222c25 46 30 88 17 126m111-158c-12 52-10 101 7 145m107-124c-32 40-47 83-45 129m-211-99c39-9 72-27 100-54 28 29 61 46 99 52 16-38 44-65 83-83 18 40 47 66 88 77" stroke="#754D22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M364 319c30-29 66-43 109-42m-95 73c29-27 61-39 97-37m87-37c27 27 60 42 99 44m-84-7c26 25 57 39 93 42m-179-20c18 24 27 49 26 77m105-81c-9 30-8 58 3 84" stroke="#E6CD91" stroke-width="4" stroke-linecap="round"/>
+  <!-- Four carved legs with claws. -->
+  <path d="M345 380c-55 17-89 50-101 101 29-11 54-10 78 4-1 18 8 30 27 35 19-13 36-37 51-72l-8-59Z" fill="url(#gold)" stroke="#633A18" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M745 382c55 16 90 49 104 99-29-10-54-9-78 6 2 18-7 30-26 35-20-13-37-36-53-71l7-60Z" fill="url(#gold)" stroke="#633A18" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m308 493-24 18 32 1m53-20-17 21 30-4m465-17 23 18-32 1m-52-21 16 21-30-4" stroke="#633A18" stroke-width="5" stroke-linecap="round"/>
+  <!-- Two naga coil around the turtle; their heads and scale marks remain legible. -->
+  <path d="M258 244c-30-76 36-123 119-97 46 14 63 60 111 64 59 5 82-56 146-51 83 7 104 96 50 142-42 36-105 18-146-6-54-31-88-48-130-20-50 34-50 96 4 127 45 26 105 19 153-7 49-27 100-60 156-38 62 24 68 102 12 131-55 28-108 3-166-18-73-27-132-11-199 18-75 33-154 36-202-13-49-50-22-131 45-147 39-9 75 4 110 27" stroke="#4F2B19" stroke-width="38" stroke-linecap="round"/>
+  <path d="M258 244c-30-76 36-123 119-97 46 14 63 60 111 64 59 5 82-56 146-51 83 7 104 96 50 142-42 36-105 18-146-6-54-31-88-48-130-20-50 34-50 96 4 127 45 26 105 19 153-7 49-27 100-60 156-38 62 24 68 102 12 131-55 28-108 3-166-18-73-27-132-11-199 18-75 33-154 36-202-13-49-50-22-131 45-147 39-9 75 4 110 27" stroke="url(#gold)" stroke-width="25" stroke-linecap="round"/>
+  <g stroke="#70451D" stroke-width="4" stroke-linecap="round">
+    <path d="m299 170 12 30m28-26 8 34m49-14-11 29m141 20 24-19m16 44 31-10m-126 22 26-15m42 35 31 4m29 47 30-13m18 43 29 0m-224 11 24 21m65-9 26 18m-12-45 28 14m-197 51-3 27m-43-22-13 23m98-44 1 28m269-70 23 17m12 37 28 11"/>
+  </g>
+  <!-- Naga heads with crests, nostrils and open jaw. -->
+  <g stroke="#4F2B19" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M608 167c35-48 91-61 151-37-24 10-40 25-49 46 32-12 65-9 99 10-41 5-66 24-76 56-10 28-34 42-72 42-31-18-49-43-53-75Z" fill="url(#gold)"/>
+    <path d="M679 230c35 2 62 14 82 36-35-4-61 1-80 17-15-16-24-33-26-51Z" fill="#850A20"/>
+    <path d="M700 201c15-11 30-11 44 0-13 10-27 10-41 0Z" fill="#16161A"/>
+    <circle cx="718" cy="198" r="5" fill="#FFFDF9" stroke="none"/>
+    <path d="M675 173c-4-26 3-47 22-64 12 24 11 44-3 63m22-4c6-29 22-48 50-57 1 29-10 49-34 63" fill="#CB0D28"/>
+    <path d="M282 391c-56-20-110-4-158 47 27-7 49-5 67 7-30 15-50 38-61 69 36-21 68-24 95-7 30 18 65 15 105-9 24-24 31-51 21-80Z" fill="url(#gold)"/>
+    <path d="M207 423c-31 9-55 28-72 55 31-11 59-12 83-2 12-21 31-37 56-47Z" fill="#850A20"/>
+    <path d="M195 419c-11-16-26-23-45-20 9 16 22 24 40 25m-14 9c-22-9-43-6-63 9 24 8 43 5 60-5" fill="#CB0D28"/>
+    <path d="M214 431c14-11 29-11 43-1-13 10-27 11-41 2Z" fill="#16161A"/>
+    <circle cx="229" cy="429" r="4" fill="#FFFDF9" stroke="none"/>
+  </g>
+  <!-- Engraved relief accents: scute borders, fine scale rows and carved flame veins. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#F0D79D" stroke-width="3" opacity=".92">
+      <path d="M350 319c34-67 99-107 190-119 92 12 156 53 194 122m-370 21c40-59 99-89 176-91 77 2 136 33 180 92"/>
+      <path d="M430 254c17 29 22 58 16 87m106-130c-10 37-9 73 3 106m106-89c-22 31-34 64-35 99"/>
+      <path d="M321 189c19 15 41 20 66 14m-26-50c21 12 43 14 67 5m118-25c-14 20-15 41-3 63m-299 233c24-14 48-18 72-12m414 10c-22-13-45-16-69-10"/>
+    </g>
+    <g stroke="#70451D" stroke-width="3" opacity=".88">
+      <path d="M302 184c14 7 29 9 45 5m-28 15c15 7 30 8 45 4m-36 17c14 6 27 7 41 3m234-70c-4 13-3 25 3 37m19-40c-2 14 1 27 9 39m19-38c0 13 5 24 14 34"/>
+      <path d="M335 418c19-13 40-19 63-17m-48 36c17-9 34-12 51-10m222-23c-18-12-37-17-57-15m44 38c-17-8-33-11-50-9"/>
+      <path d="M434 271c17-13 34-21 54-24m-44 49c15-11 31-17 48-18m49-48c17 10 35 15 54 16m-47 12c15 10 32 15 50 16m-90 71c14 12 22 26 25 43m79-49c-6 17-6 33-1 49"/>
+    </g>
+    <g stroke="#F0D79D" stroke-width="2.5" opacity=".9">
+      <path d="M185 367c20-15 42-22 67-21m-73 36c21-11 42-15 63-12m-70 28c19-7 38-8 57-3"/>
+      <path d="M620 183c15-10 32-15 50-14m-37 31c14-7 28-9 43-6m-419 268c16-9 33-12 51-10m411-6c-15-8-31-11-48-9"/>
+    </g>
+  </g>
+  <!-- Small raised shell boss with a restrained lotus-like carving. -->
+  <g stroke="#633A18" stroke-linejoin="round">
+    <path d="M548 261c16 9 25 21 26 37-12 12-27 18-45 18-17-1-31-7-43-19 2-16 11-28 27-36l17 17Z" fill="#A87937" stroke-width="3"/>
+    <path d="M531 286c-9-10-10-20-3-31 9 8 12 18 8 30 8-10 18-13 30-8-8 11-19 15-35 9Z" fill="#E4C982" stroke-width="2.5"/>
+    <circle cx="532" cy="291" r="4" fill="#850A20" stroke-width="2"/>
+  </g>
+</svg>

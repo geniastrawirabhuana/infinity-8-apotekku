@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 430" fill="none">
+  <defs>
+    <linearGradient id="gold" x1=".12" y1=".08" x2=".92" y2=".9"><stop stop-color="#E2C783"/><stop offset=".5" stop-color="#B99552"/><stop offset="1" stop-color="#8A612C"/></linearGradient>
+    <g id="leaf" stroke="#765322" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0C-28-12-40-35-29-64C-11-60 0-44 1-26C9-48 29-63 53-65C50-42 35-23 10-11C32-18 53-12 67 7C49 21 27 20 7 8C21 25 19 46 3 64C-11 45-13 25-6 8C-20 23-39 27-56 20C-49 3-32-5-13-4Z" fill="url(#gold)"/>
+      <path d="M0 3C9-17 21-34 46-55M2 5C23-1 42 1 59 11M0 7C-2 25 0 42 4 55M-4 3C-23 5-39 12-50 20" stroke="#F1DFAE" stroke-width="2.1"/>
+      <path d="M8-5c10-10 20-18 31-23M9 2c13-2 25-1 36 4M-1 13c-1 11 1 21 5 30" stroke="#87602E" stroke-width="1.25"/>
+    </g>
+    <g id="curl" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 0C-26-20-27-53-7-72C14-92 43-77 39-55C36-39 17-35 9-46C3-54 8-65 18-65" stroke="#765322" stroke-width="15"/>
+      <path d="M0-4C-22-23-23-52-5-68C13-85 36-73 33-56" stroke="url(#gold)" stroke-width="9"/>
+      <path d="M-3-9C-17-26-17-49-2-62C10-74 26-69 28-58" stroke="#F1DFAE" stroke-width="2.2"/>
+    </g>
+    <g id="flower" stroke-linejoin="round">
+      <g fill="url(#gold)" stroke="#765322" stroke-width="2.2">
+        <path d="M0 5C-20-5-24-23-10-43C2-34 5-21 2-12C8-29 22-39 40-39C40-20 30-6 13 0C30-8 47-3 56 12C42 25 25 26 10 16C26 29 26 45 14 58C-3 48-9 35-4 20C-12 39-29 45-45 36C-35 19-20 12-6 12C-25 12-38 0-39-18C-21-24-7-15-1 0C-9-17-2-33 12-43C23-28 19-11 4 0Z"/>
+      </g>
+      <g fill="#D9B96D" stroke="#8A622F" stroke-width="1.5">
+        <path d="M0 3C-12-3-14-15-5-27C2-20 3-12 1-6C6-17 15-23 26-23C26-12 19-4 8 0C19-4 29 0 34 9C25 17 15 17 5 11C15 21 15 31 7 39C-4 33-8 24-5 14C-11 26-21 30-31 24C-25 14-16 8-6 8C-18 8-26 0-25-10C-15-13-7-8-2 1C-6-10-2-19 7-25C14-15 10-6 2 0Z"/>
+      </g>
+      <path d="M-7-5C-12-15-9-25-4-34M5-8C14-17 23-21 34-23M10 5C22 4 32 8 42 14M3 15C10 26 12 35 10 45M-8 15C-15 25-24 29-33 26M-14 4C-25 6-32 0-35-9M-5-13C-7-22-2-30 7-37" stroke="#F1DFAE" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>
+      <path d="M-5-1C-10-10-8-19-3-26M7 1C15-5 21-7 28-7M5 9C11 15 12 22 9 28M-7 10C-13 16-19 18-24 16" stroke="#8A612C" stroke-width="1.25" stroke-linecap="round" opacity=".85"/>
+      <circle r="8" fill="#850A20" stroke="#F1DFAE" stroke-width="3"/><circle r="3" fill="#E2C783"/>
+    </g>
+    <g id="branch">
+      <!-- Broad, continuous vine with a terminal inward scroll -->
+      <path d="M0 0C-25 36-59 65-102 80C-146 96-181 77-171 49C-164 29-141 25-129 40C-120 52-130 65-141 61M-82 70C-116 40-129 8-113-20C-97-47-68-48-59-27C-52-10-67 1-79-8C-87-14-84-24-76-29M-143 56C-195 72-238 64-259 37C-278 13-269-13-249-14C-231-15-223 3-233 13C-241 21-252 17-254 8" stroke="#765322" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0-5C-25 31-59 60-102 75C-146 91-181 72-171 44C-164 24-141 20-129 35C-120 47-130 60-141 56M-82 65C-116 35-129 3-113-25C-97-52-68-53-59-32C-52-15-67-4-79-13C-87-19-84-29-76-34M-143 51C-195 67-238 59-259 32C-278 8-269-18-249-19C-231-20-223-2-233 8C-241 16-252 12-254 3" stroke="url(#gold)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-5-7C-33 29-65 53-105 67C-141 80-164 69-163 51M-88 57C-112 29-119 2-105-22M-150 41C-191 54-229 47-249 25" stroke="#F1DFAE" stroke-width="2.3" stroke-linecap="round"/>
+      <use href="#leaf" transform="translate(-43 37) rotate(-35) scale(.68)"/>
+      <use href="#leaf" transform="translate(-91 67) rotate(-112) scale(.62)"/>
+      <use href="#leaf" transform="translate(-122 10) rotate(-12) scale(.58)"/>
+      <use href="#leaf" transform="translate(-172 59) rotate(-145) scale(.54)"/>
+      <use href="#leaf" transform="translate(-211 47) rotate(-32) scale(.48)"/>
+      <use href="#curl" transform="translate(-251 -14) rotate(-48) scale(.7)"/>
+    </g>
+  </defs>
+  <g transform="translate(360 187)">
+    <path d="M0 75C-8 127-40 169-83 189M0 75C8 127 40 169 83 189" stroke="#765322" stroke-width="16" stroke-linecap="round"/>
+    <path d="M0 71C-8 123-40 165-83 185M0 71C8 123 40 165 83 185" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
+    <path d="M-2 89C-8 127-35 158-70 178M2 89C8 127 35 158 70 178" stroke="#F1DFAE" stroke-width="2"/>
+    <use href="#branch" transform="translate(-13 74) rotate(-8)"/>
+    <use href="#branch" transform="translate(13 74) scale(-1 1) rotate(-8)"/>
+    <use href="#flower" transform="translate(0 0) scale(1.08)"/>
+    <path d="M-1-42C-7-62-13-80-2-96C6-107 22-108 29-98C37-86 28-75 19-79C12-82 14-90 20-91M-1-63C-17-68-25-81-23-96C-10-93-3-83 0-70M8-82C19-87 27-97 27-108C15-107 8-99 6-89" stroke="#765322" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-1-46C-7-65-13-82-2-98C6-109 22-110 29-100C37-88 28-77 19-81C12-84 14-92 20-93M-1-66C-17-71-25-84-23-99C-10-96-3-86 0-73M8-85C19-90 27-100 27-111C15-110 8-102 6-92" stroke="url(#gold)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-3-51C-10-69-12-83-4-95M2-71C-9-75-15-84-15-93M12-88C19-92 23-98 23-104" stroke="#F1DFAE" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M-15-72C-31-78-38-91-34-105C-21-101-14-91-12-77M13-93C23-103 36-104 47-96C39-85 28-82 17-87" fill="url(#gold)" stroke="#765322" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M-15-72C-24-81-29-90-31-99M15-92C26-98 34-98 41-95" stroke="#F1DFAE" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+</svg>

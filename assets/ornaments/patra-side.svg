@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 920" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E2C783"/><stop offset=".52" stop-color="#B99552"/><stop offset="1" stop-color="#8A612C"/></linearGradient>
+    <g id="leaf" stroke="#765322" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0C-24-10-34-31-25-56C-9-52 1-38 2-22C9-42 26-55 48-57C45-37 31-21 9-10C29-16 48-11 60 6C44 19 24 18 6 7C18 23 17 41 3 56C-9 40-11 22-5 7C-18 20-34 24-49 18C-43 3-28-5-11-4Z" fill="url(#gold)"/>
+      <path d="M0 2C8-15 19-30 42-48M2 4C21-1 37 1 53 9M0 6C-2 22 0 36 4 49M-4 3C-20 5-34 11-44 18" stroke="#F1DFAE" stroke-width="1.8"/>
+    </g>
+    <g id="rosette" stroke-linejoin="round">
+      <g fill="url(#gold)" stroke="#765322" stroke-width="1.9">
+        <path d="M0 2C-15-4-18-18-8-33C2-26 4-16 2-9C8-22 19-29 32-29C32-14 23-4 11 0C24-6 37-2 44 9C33 20 20 20 8 12C20 23 20 35 11 45C-2 37-7 27-4 15C-11 30-23 34-35 27C-28 14-17 8-6 8C-20 8-29-1-29-14C-15-18-5-11 0 0C-6-13-1-25 10-32C18-21 15-9 3 0Z"/>
+      </g>
+      <g fill="#D9B96D" stroke="#8A622F" stroke-width="1.2">
+        <path d="M0 1C-9-3-11-12-4-21C1-16 2-10 1-5C5-13 11-17 19-17C19-9 14-3 6 0C14-3 21 0 24 7C18 13 11 13 4 8C12 15 12 22 6 28C-2 24-5 18-3 10C-7 19-15 22-22 17C-17 10-11 6-5 6C-13 6-19 1-18-7C-11-9-5-5-1 1C-4-7-1-13 5-17C10-10 7-4 1 0Z"/>
+      </g>
+      <circle r="6" fill="#850A20" stroke="#F1DFAE" stroke-width="2.4"/><circle r="2.5" fill="#E2C783"/>
+    </g>
+    <g id="curl" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 0C-20-16-21-42-6-57C10-73 33-61 30-43C27-31 12-28 6-37C1-43 5-52 13-52" stroke="#765322" stroke-width="12"/>
+      <path d="M0-4C-16-20-17-42-4-54C10-67 27-58 25-44" stroke="url(#gold)" stroke-width="7"/>
+      <path d="M-2-8C-12-22-12-39-1-49" stroke="#F1DFAE" stroke-width="1.7"/>
+    </g>
+  </defs>
+  <!-- One undulating carved stem; alternating leaf sprays keep the column open and legible. -->
+  <path d="M130-10C91 36 91 83 130 126C169 169 169 216 130 259C91 302 91 349 130 392C169 435 169 482 130 525C91 568 91 615 130 658C169 701 169 748 130 791C91 834 91 881 130 930" stroke="#765322" stroke-width="17" stroke-linecap="round"/>
+  <path d="M130-10C91 36 91 83 130 126C169 169 169 216 130 259C91 302 91 349 130 392C169 435 169 482 130 525C91 568 91 615 130 658C169 701 169 748 130 791C91 834 91 881 130 930" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M128 4C100 44 101 80 134 119M132 272C105 311 105 347 137 386M128 540C100 579 101 615 134 653M132 807C105 845 105 881 137 919" stroke="#F1DFAE" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Long side scrolls curl inward at the crown of each leaf spray. -->
+  <path d="M123 131C83 98 42 99 30 130C20 157 43 178 62 163C75 153 66 137 55 139M137 394C177 361 218 362 230 393C240 420 217 441 198 426C185 416 194 400 205 402M123 660C83 627 42 628 30 659C20 686 43 707 62 692C75 682 66 666 55 668M137 793C177 760 218 761 230 792C240 819 217 840 198 825C185 815 194 799 205 801" stroke="#765322" stroke-width="12" stroke-linecap="round"/>
+  <path d="M123 126C83 93 42 94 30 125C20 152 43 173 62 158C75 148 66 132 55 134M137 389C177 356 218 357 230 388C240 415 217 436 198 421C185 411 194 395 205 397M123 655C83 622 42 623 30 654C20 681 43 702 62 687C75 677 66 661 55 663M137 788C177 755 218 756 230 787C240 814 217 835 198 820C185 810 194 794 205 796" stroke="url(#gold)" stroke-width="7.5" stroke-linecap="round"/>
+  <use href="#rosette" transform="translate(130 259) scale(1.05)"/><use href="#rosette" transform="translate(130 525) scale(1.05)"/>
+  <use href="#leaf" transform="translate(106 91) rotate(-83) scale(.64)"/><use href="#leaf" transform="translate(154 225) scale(-.64 .64) rotate(-83)"/>
+  <use href="#leaf" transform="translate(105 359) rotate(87) scale(.68)"/><use href="#leaf" transform="translate(155 491) scale(-.68 .68) rotate(87)"/>
+  <use href="#leaf" transform="translate(106 625) rotate(-83) scale(.64)"/><use href="#leaf" transform="translate(154 757) scale(-.64 .64) rotate(-83)"/>
+  <use href="#leaf" transform="translate(48 130) rotate(-40) scale(.5)"/><use href="#leaf" transform="translate(212 393) scale(-.5 .5) rotate(-40)"/>
+  <use href="#leaf" transform="translate(48 659) rotate(-40) scale(.5)"/><use href="#leaf" transform="translate(212 792) scale(-.5 .5) rotate(-40)"/>
+  <use href="#curl" transform="translate(30 130) rotate(-92) scale(.62)"/><use href="#curl" transform="translate(230 393) scale(-.62 .62) rotate(-92)"/>
+  <use href="#curl" transform="translate(30 659) rotate(-92) scale(.62)"/><use href="#curl" transform="translate(230 792) scale(-.62 .62) rotate(-92)"/>
+  <use href="#rosette" transform="translate(130 28) scale(.68)"/><use href="#rosette" transform="translate(130 892) scale(.68)"/>
+</svg>

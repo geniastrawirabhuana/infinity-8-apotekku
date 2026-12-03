@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 180" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E4C982"/><stop offset=".5" stop-color="#B99552"/><stop offset="1" stop-color="#80551F"/></linearGradient>
+  </defs>
+  <path d="M38 91h341m242 0h341" stroke="#B99552" stroke-width="3"/>
+  <path d="M40 101h328m264 0h328" stroke="#850A20" stroke-width="2"/>
+  <g stroke="#633A18" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Centered turtle-shell shield with carved scutes. -->
+    <path d="M389 111c12-57 49-87 111-91 62 4 99 34 111 91-28 30-65 46-111 49-46-3-83-19-111-49Z" fill="#850A20" stroke-width="6"/>
+    <path d="M408 108c13-42 43-64 92-68 49 4 79 26 92 68-24 22-55 34-92 37-37-3-68-15-92-37Z" fill="url(#gold)" stroke-width="4"/>
+    <path d="M500 42v98m-87-35 45-16 42-47 42 47 45 16m-147 10 50-17 50 17m-50-73v41" stroke="#754D22" stroke-width="3"/>
+    <path d="M444 111c13-21 30-34 56-40 26 6 43 19 56 40-15 14-34 22-56 24-22-2-41-10-56-24Z" stroke="#FFF0C5" stroke-width="2"/>
+    <!-- Paired stylized naga profiles emerge from the carved vine. -->
+    <path d="M48 78c54-52 105-51 153 3 39 43 76 45 113 8 30-30 53-34 79-15-26-4-47 10-60 39-27 57-80 65-130 20-50-46-101-55-155-27Z" fill="url(#gold)" stroke-width="4"/>
+    <path d="M952 78c-54-52-105-51-153 3-39 43-76 45-113 8-30-30-53-34-79-15 26-4 47 10 60 39 27 57 80 65 130 20 50-46 101-55 155-27Z" fill="url(#gold)" stroke-width="4"/>
+    <path d="M49 78c-13-21-11-41 7-59 19 13 27 31 24 52 21-18 43-21 66-8-21 18-44 25-69 22Z" fill="#CB0D28" stroke-width="4"/>
+    <path d="M951 78c13-21 11-41-7-59-19 13-27 31-24 52-21-18-43-21-66-8 21 18 44 25 69 22Z" fill="#CB0D28" stroke-width="4"/>
+    <ellipse cx="76" cy="52" rx="5" ry="7" fill="#16161A"/><ellipse cx="924" cy="52" rx="5" ry="7" fill="#16161A"/>
+    <path d="M117 77c20 3 35 12 46 28m-99-26c20 7 35 18 46 34m770-36c-20 3-35 12-46 28m99-26c-20 7-35 18-46 34" stroke="#70451D" stroke-width="3"/>
+  </g>
+  <g fill="url(#gold)" stroke="#633A18" stroke-width="3">
+    <path d="M500 8c-14 17-16 31 0 43 16-12 14-26 0-43Z"/>
+    <path d="M500 137c-10 10-13 21 0 34 13-13 10-24 0-34Z"/>
+    <path d="M375 91c13-19 27-24 43-14-8 17-21 23-43 14Zm250 0c-13-19-27-24-43-14 8 17 21 23 43 14Z"/>
+  </g>
+  <circle cx="500" cy="90" r="8" fill="#CB0D28" stroke="#633A18" stroke-width="3"/>
+  <!-- Fine scroll engraving softens the mirrored naga and center boss. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#F0D79D" stroke-width="2.5" opacity=".95">
+      <path d="M105 72c25-22 51-26 78-11 21 12 36 30 58 35 20 5 37-3 52-22m-184 4c21-13 41-14 60-3 20 12 34 28 54 34m22-5c18-1 31-10 41-26"/>
+      <path d="M895 72c-25-22-51-26-78-11-21 12-36 30-58 35-20 5-37-3-52-22m184 4c-21-13-41-14-60-3-20 12-34 28-54 34m-22-5c-18-1-31-10-41-26"/>
+      <path d="M444 106c14-20 33-34 56-42 23 8 42 22 56 42m-106 8c14 10 31 16 50 18 19-2 36-8 50-18"/>
+    </g>
+    <g stroke="#70451D" stroke-width="2" opacity=".9">
+      <path d="M132 68c17-8 32-6 46 5m-27 0c13-3 24 1 33 9m-11 8c13 3 23 10 30 21m665-43c-17-8-32-6-46 5m27 0c-13-3-24 1-33 9m11 8c-13 3-23 10-30 21"/>
+      <path d="M472 95c9-15 18-26 28-34m0 34c-9-15-18-26-28-34m28 36c9-15 18-26 28-34m-28 66c-10-7-18-16-24-27m24 27c10-7 18-16 24-27"/>
+    </g>
+  </g>
+  <g fill="#E4C982" stroke="#70451D" stroke-width="1.5">
+    <circle cx="244" cy="88" r="3"/><circle cx="756" cy="88" r="3"/>
+    <circle cx="500" cy="72" r="3"/><circle cx="500" cy="111" r="3"/>
+  </g>
+</svg>

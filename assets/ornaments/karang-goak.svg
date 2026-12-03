@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520" fill="none">
+  <defs>
+    <linearGradient id="stoneGold" x1=".14" y1=".1" x2=".86" y2=".9"><stop stop-color="#E8D39A"/><stop offset=".43" stop-color="#B99552"/><stop offset="1" stop-color="#82551F"/></linearGradient>
+    <linearGradient id="warmIvory" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF5DB"/><stop offset="1" stop-color="#D7AA61"/></linearGradient>
+  </defs>
+  <!-- Backing relief: a compact sweep of pepatran curls, not a second bird. -->
+  <g stroke="#70471F" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M103 353c-43-29-63-70-58-124 22 22 48 33 77 34-35-48-34-96 3-144 10 42 31 69 65 82-4-63 23-110 82-140-12 48-3 88 28 120 22-48 61-75 118-79-34 39-46 78-34 119 31-30 70-39 117-27-39 24-60 58-63 103-3 54-26 101-70 139-42 37-93 57-153 58-47 1-88-12-123-39 44-1 77-19 99-55-34 9-64 3-91-27Z" fill="#850A20" stroke-width="7"/>
+    <path d="M94 339c-24-22-37-50-38-83 21 17 44 25 70 23-28-34-31-70-8-106 12 31 32 51 61 60-9-49 8-87 51-115-4 39 8 69 36 91 18-41 49-63 93-68-26 33-32 65-18 99 25-26 57-36 96-30-31 22-46 51-43 87 3 42-14 80-49 112-38 34-83 50-136 48-41-2-76-15-104-41 38-2 67-17 86-46-34 7-65-3-97-31Z" fill="url(#stoneGold)" stroke-width="4"/>
+    <!-- Raised leaf ridges are arranged as a collar behind the head. -->
+    <path d="M133 322c-20-33-18-64 6-94 14 27 17 52 8 76 24-30 53-40 88-31-19 31-47 49-85 53m-8 20c-8-33 1-59 27-78 7 28 3 50-13 68 31-20 59-20 86 0-27 23-59 31-98 22m26-95c-5-41 11-72 49-91 5 37-6 67-34 90 38-14 72-8 102 17-39 18-78 18-117 2" fill="url(#warmIvory)" stroke-width="4"/>
+  </g>
+  <!-- Crow head and neck, a single clear profile facing right. -->
+  <path d="M190 324c-30-38-39-82-26-131 13-48 49-81 108-98 49-31 108-25 152 13 34 29 48 68 43 116-5 52-34 91-87 117-48 25-99 28-153 8Z" fill="#5B3718" opacity=".34" transform="translate(7 8)"/>
+  <path d="M183 317c-30-38-39-82-26-131 13-48 49-81 108-98 49-31 108-25 152 13 34 29 48 68 43 116-5 52-34 91-87 117-48 25-99 28-153 8Z" fill="url(#stoneGold)" stroke="#633F1A" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Layered crown feathers curl back into the ornamental crest. -->
+  <g stroke="#70471F" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M206 169c-11-40 3-75 43-103 5 36 0 64-18 85 31-25 64-32 99-19-23 29-55 45-95 47m-4-3c6-49 34-82 83-98-7 39-25 68-57 88 42-12 78-4 108 25-43 18-84 16-124-2" fill="url(#stoneGold)" stroke-width="5"/>
+    <path d="M218 154c7-24 20-45 40-62m-17 69c18-22 39-37 65-45m-55 63c23-13 47-20 73-19" stroke="#F3DCA2" stroke-width="3"/>
+  </g>
+  <!-- Eye framed by a carved brow and cheek plate. -->
+  <path d="M321 188c36-35 82-41 124-16-11 39-38 65-80 75-35-8-50-27-44-59Z" fill="url(#warmIvory)" stroke="#633F1A" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M326 193c31-24 66-28 102-12-25 1-44 11-58 30 27-9 52-5 76 10-39 0-68 13-88 41-27-12-38-35-32-69Z" fill="url(#stoneGold)" stroke="#70471F" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="382" cy="220" rx="22" ry="28" fill="#850A20" stroke="#633F1A" stroke-width="5"/>
+  <ellipse cx="387" cy="219" rx="8" ry="15" fill="#16161A"/>
+  <circle cx="393" cy="210" r="5" fill="#FFFDF9"/>
+  <path d="M302 194c35-38 83-51 139-34-22 1-42 9-59 23 31-8 58-3 82 14-42-6-74 6-97 37-26-6-48-19-65-40Z" fill="url(#stoneGold)" stroke="#70471F" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M330 286c-18 24-40 42-69 55 37 10 71 3 101-21 17 8 37 12 59 11-30-24-60-39-91-45Z" fill="#8A612C" stroke="#633F1A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M344 294c-18 17-36 29-55 37m70-30c-15 17-30 28-48 34" stroke="#E7CD91" stroke-width="3" stroke-linecap="round"/>
+  <!-- Hooked beak with a dark carved underside and a restrained red inlay. -->
+  <path d="M427 177c51-32 111-29 177 7-34 1-58 10-73 26 34 1 61 14 80 39-42-11-74-6-96 16-15 16-37 24-67 25 27-20 39-41 36-63-3-20 11-37 43-51Z" fill="#850A20" stroke="#633F1A" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M459 198c35-16 69-16 104 1-26 1-47 10-63 26 22-4 42 2 59 18-29-5-52 2-69 21-14 15-31 22-53 22 19-16 28-33 26-49-2-15 4-28 18-39Z" fill="url(#stoneGold)" stroke="#70471F" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M467 215c21-8 42-9 62-2m-51 20c17-5 33-4 48 3" stroke="#F4DEA8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M459 182c10-7 20-10 31-10" stroke="#16161A" stroke-width="5" stroke-linecap="round"/>
+  <!-- Fine incisions distinguish feather relief from a flat cartoon silhouette. -->
+  <g stroke="#70471F" stroke-width="3" stroke-linecap="round" opacity=".92">
+    <path d="M181 248c23-15 47-22 72-19m-77 43c23-12 46-16 68-10m-50 35c22-7 43-6 62 2m103 82c27 4 52-1 76-16m-132 19c27 9 53 10 79 3m-149-67c28-14 54-18 80-11"/>
+  </g>
+  <g fill="#B99552" stroke="#70471F" stroke-width="3" stroke-linejoin="round">
+    <path d="M139 291c-26-16-40-39-40-72 26 14 41 35 43 64 12-29 34-45 66-46-12 33-34 54-67 63Z"/>
+    <path d="M153 349c-26 1-48 14-65 40 29 6 53-3 72-28-8 31 1 57 26 77 10-35 5-67-15-96Z"/>
+  </g>
+  <!-- Fine repoussé work: feather channels, a curled crown tip, and a cheek rosette. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#F0D79D" stroke-width="3" opacity=".9">
+      <path d="M220 139c22-27 51-44 87-50m-69 67c28-24 59-36 95-37m-94 53c29-18 59-25 91-22"/>
+      <path d="M197 257c28-24 59-35 94-31m-76 56c28-16 54-21 80-16m-54 41c21-9 41-11 62-7"/>
+      <path d="M477 210c24-9 48-10 73-3m-55 23c21-5 41-3 61 6m-63 17c17-2 31 1 44 8"/>
+    </g>
+    <g stroke="#70471F" stroke-width="2.5" opacity=".84">
+      <path d="M243 163c19-18 39-30 62-37m-49 54c23-13 45-20 68-21m-122 94c21-15 43-22 67-22m-52 47c18-9 37-12 56-9"/>
+      <path d="M476 203c19-7 38-8 57-4m-48 23c17-3 33-1 48 5m-48 13c13 0 24 3 34 8"/>
+      <path d="M291 123c6-17 17-29 33-36 2 17-4 31-18 41 18-5 33-1 45 12-19 7-37 4-53-8"/>
+      <path d="M350 313c18-10 37-13 57-8-10 5-18 12-23 21 15-5 29-3 42 5-20 5-34 15-42 31-19-10-30-26-34-49"/>
+    </g>
+  </g>
+  <g fill="#E8D39A" stroke="#70471F" stroke-width="2">
+    <circle cx="288" cy="181" r="5"/><circle cx="299" cy="175" r="3"/><circle cx="277" cy="188" r="3"/>
+  </g>
+</svg>

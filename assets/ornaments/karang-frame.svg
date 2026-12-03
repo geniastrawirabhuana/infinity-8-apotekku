@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1000" fill="none">
+  <defs>
+    <linearGradient id="gold" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#E4C982"/><stop offset=".5" stop-color="#B99552"/><stop offset="1" stop-color="#80551F"/></linearGradient>
+    <g id="goak-head" stroke="#633A18" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M8 113C-14 73 0 35 43 8c-5 29 4 49 26 62 6-35 27-58 65-69-17 35-15 63 5 85 24-28 55-37 94-26-31 20-45 45-41 77 37-14 69-7 96 20-39-2-65 11-79 40-11 22-32 35-64 38-41-11-75-37-96-77Z" fill="#850A20" stroke-width="7"/>
+      <path d="M25 111c-6-28 5-52 31-70 2 25 14 42 36 51 0-30 16-50 46-62-12 31-6 55 16 71 19-22 44-29 74-21-26 16-36 37-31 63 25-10 48-6 68 12-32 0-52 12-62 36-8 18-25 29-51 32-51-13-92-51-127-112Z" fill="url(#gold)" stroke-width="4"/>
+      <path d="M149 94c33-25 70-28 109-8-22 8-36 21-42 40 27-7 52-2 76 14-36 4-58 19-67 47-7 19-22 29-48 32l-39-27-30-39Z" fill="#B99552" stroke-width="5"/>
+      <path d="M211 116c26-7 52-4 76 9-24 3-41 13-52 30 21 1 38 9 52 22-28-5-48 0-60 15-11 15-29 23-52 25 20-18 28-36 23-52-4-19 1-35 13-49Z" fill="#850A20" stroke-width="3"/>
+      <path d="M236 147c17-2 30 2 42 10-17 2-29 8-37 18" fill="none" stroke="#E4C982" stroke-width="3"/>
+      <path d="M117 96c22-20 51-25 82-13-18 1-33 8-45 20 22-5 41-1 57 11-29-4-49 5-63 26-15-7-25-20-31-44Z" fill="#FFF4D7" stroke-width="4"/>
+      <ellipse cx="160" cy="112" rx="13" ry="17" fill="#850A20" stroke-width="3"/><ellipse cx="164" cy="110" rx="5" ry="9" fill="#16161A" stroke="none"/><circle cx="167" cy="105" r="2.6" fill="#FFFDF9" stroke="none"/>
+      <path d="M45 165c24-27 51-39 83-37-26 11-42 27-50 51 29-20 57-25 85-15-31 8-51 26-59 55 31-17 60-16 87 2-34-3-59 11-74 42-23-33-47-61-72-83Z" fill="url(#gold)" stroke-width="3"/>
+      <path d="M40 145c20-11 39-15 60-12m-48 40c21-12 40-15 60-9m-44 39c20-10 38-11 57-5" fill="none" stroke-width="3"/>
+    </g>
+  </defs>
+  <!-- Twin carved rails with a continuous pepatran vine between them. -->
+  <path d="M20 34h18v932H20m302-932h18v932h-18" stroke="#850A20" stroke-width="9"/>
+  <path d="M30 28h8v944h-8m284-944h8v944h-8" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M49 85c93 69-73 128 8 205 75 71-63 135 7 206 73 74-69 137 7 210 81 78-66 137 5 211" stroke="#633A18" stroke-width="22" stroke-linecap="round"/>
+  <path d="M49 85c93 69-73 128 8 205 75 71-63 135 7 206 73 74-69 137 7 210 81 78-66 137 5 211" stroke="url(#gold)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M311 85c-93 69 73 128-8 205-75 71 63 135-7 206-73 74 69 137-7 210-81 78 66 137-5 211" stroke="#633A18" stroke-width="22" stroke-linecap="round"/>
+  <path d="M311 85c-93 69 73 128-8 205-75 71 63 135-7 206-73 74 69 137-7 210-81 78 66 137-5 211" stroke="url(#gold)" stroke-width="14" stroke-linecap="round"/>
+  <g fill="url(#gold)" stroke="#633A18" stroke-width="4" stroke-linejoin="round">
+    <path d="M82 143c-33-5-52-26-54-62 31 9 50 28 56 58 8-34 29-53 64-57-8 35-28 57-61 65Z"/>
+    <path d="M278 337c33-5 52-26 54-62-31 9-50 28-56 58-8-34-29-53-64-57 8 35 28 57 61 65Z"/>
+    <path d="M78 536c-33-5-52-26-54-62 31 9 50 28 56 58 8-34 29-53 64-57-8 35-28 57-61 65Z"/>
+    <path d="M282 736c33-5 52-26 54-62-31 9-50 28-56 58-8-34-29-53-64-57 8 35 28 57 61 65Z"/>
+    <path d="M78 886c-33-5-52-26-54-62 31 9 50 28 56 58 8-34 29-53 64-57-8 35-28 57-61 65Z"/>
+  </g>
+  <g transform="translate(7 9) scale(.58)"><use href="#goak-head"/></g>
+  <g transform="translate(353 991) rotate(180) scale(.58)"><use href="#goak-head"/></g>
+  <!-- Narrow engraved leaf lobes grow from the rails, keeping the frame airy. -->
+  <g stroke="#70471F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <g fill="url(#gold)">
+      <path d="M58 238c-20-24-20-49-1-76 17 21 22 43 12 67 18-20 39-27 63-19-15 25-37 37-67 34Z"/>
+      <path d="M301 432c20-24 20-49 1-76-17 21-22 43-12 67-18-20-39-27-63-19 15 25 37 37 67 34Z"/>
+      <path d="M62 639c-20-23-20-48-2-74 17 21 21 42 11 65 18-19 39-25 62-17-14 24-36 35-65 33Z"/>
+      <path d="M298 833c20-23 20-48 2-74-17 21-21 42-11 65-18-19-39-25-62-17 14 24 36 35 65 33Z"/>
+    </g>
+    <g fill="none" stroke="#F0D79D" stroke-width="2.2">
+      <path d="M61 222c9 15 13 31 11 48m-3-38c-7 10-12 19-15 29m238 154c-9 15-13 31-11 48m3-38c7 10 12 19 15 29"/>
+      <path d="M64 624c8 14 11 29 9 44m-3-34c-7 9-11 17-14 26m230 152c-8 14-11 29-9 44m3-34c7 9 11 17 14 26"/>
+      <path d="M47 316c17 9 24 22 20 39-4 16-1 29 10 40m232 54c-17 9-24 22-20 39 4 16 1 29-10 40"/>
+    </g>
+  </g>
+  <g fill="#E4C982" opacity=".9">
+    <circle cx="38" cy="190" r="3"/><circle cx="322" cy="386" r="3"/>
+    <circle cx="38" cy="591" r="3"/><circle cx="322" cy="785" r="3"/>
+  </g>
+</svg>

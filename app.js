@@ -108,12 +108,17 @@ const handleNavigationScroll = () => {
   if (navigationScrollInProgress) {
     window.clearTimeout(navigationScrollTimer);
     navigationScrollTimer = window.setTimeout(finishNavigationScroll, 600);
+    if (!scrollFrameQueued) {
+      scrollFrameQueued = true;
+      window.requestAnimationFrame(updateScrollVisuals);
+    }
     return;
   }
   if (navigationScrollFrame) return;
   navigationScrollFrame = window.requestAnimationFrame(() => {
     navigationScrollFrame = 0;
     syncActiveNavigation();
+    updateScrollVisuals();
   });
 };
 
@@ -167,7 +172,6 @@ window.addEventListener('popstate', () => {
 });
 
 setActiveNavigation('cover');
-window.addEventListener('scroll', handleNavigationScroll, { passive: true });
 window.addEventListener('wheel', interruptNavigationScroll, { passive: true });
 window.addEventListener('touchstart', interruptNavigationScroll, { passive: true });
 window.addEventListener('pointerdown', interruptNavigationScroll, { passive: true });
@@ -189,11 +193,7 @@ const updateScrollVisuals = () => {
   }
   scrollFrameQueued = false;
 };
-window.addEventListener('scroll', () => {
-  if (scrollFrameQueued) return;
-  scrollFrameQueued = true;
-  window.requestAnimationFrame(updateScrollVisuals);
-}, { passive: true });
+window.addEventListener('scroll', handleNavigationScroll, { passive: true });
 updateScrollVisuals();
 
 const revealItems = [
@@ -318,6 +318,9 @@ if (invitationToken) void resolveGuestFromToken(invitationToken);
 // No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
 const eventDate = Date.parse('2026-12-30T00:00:00+08:00');
 const countdownDays = document.querySelector('#countdown-days');
+const countdownHours = document.querySelector('#countdown-hours');
+const countdownMinutes = document.querySelector('#countdown-minutes');
+const countdownSeconds = document.querySelector('#countdown-seconds');
 const countdownClock = document.querySelector('#countdown-clock');
 const updateCountdown = () => {
   const remainingSeconds = Math.max(0, Math.floor((eventDate - Date.now()) / 1000));
@@ -326,6 +329,9 @@ const updateCountdown = () => {
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
   const seconds = remainingSeconds % 60;
   countdownDays.textContent = String(days).padStart(2, '0');
+  countdownHours.textContent = String(hours).padStart(2, '0');
+  countdownMinutes.textContent = String(minutes).padStart(2, '0');
+  countdownSeconds.textContent = String(seconds).padStart(2, '0');
   countdownClock.textContent = `${String(hours).padStart(2, '0')} JAM · ${String(minutes).padStart(2, '0')} MENIT · ${String(seconds).padStart(2, '0')} DETIK`;
 };
 updateCountdown();
