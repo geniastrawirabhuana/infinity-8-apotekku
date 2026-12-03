@@ -14,9 +14,23 @@
     <header class="page-header">
       <p class="eyebrow">APOTEKKU · PANEL PANITIA</p>
       <h1>INFINITY 8 <span>Invitation Manager</span></h1>
-      <p>Kelola hingga 150 undangan personal dari browser lokal ini.</p>
+      <p>Kelola hingga 150 undangan personal.</p>
+      <button id="logout-button" class="button button-secondary logout-button" type="button" hidden>Keluar</button>
     </header>
 
+    <section id="login-panel" class="panel login-panel" aria-labelledby="login-title" hidden>
+      <div class="panel-heading"><span class="step">01</span><div><h2 id="login-title">Login panitia</h2><p>Masuk untuk mengelola undangan personal.</p></div></div>
+      <form id="login-form" class="login-form">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" autocomplete="username" maxlength="128" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <p id="login-error" class="error-message" role="status" aria-live="polite"></p>
+        <button class="button button-primary" type="submit">Masuk</button>
+      </form>
+    </section>
+
+    <div id="manager-content" hidden>
     <aside class="session-notice" role="status">
       <strong>Sesi sementara.</strong> Daftar nama dan token hanya berada di memori halaman. Ekspor hasil sebelum refresh atau menutup tab.
     </aside>
@@ -70,6 +84,7 @@
       </div>
     </section>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
+    </div>
   </main>
 
   <dialog id="edit-dialog" aria-labelledby="edit-title">

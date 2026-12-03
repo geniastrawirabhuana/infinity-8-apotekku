@@ -11,6 +11,7 @@
   let editId = null;
   let isGenerating = false;
   let toastTimer = 0;
+  let csrfToken = '';
 
   const $ = (selector) => document.querySelector(selector);
   const singleForm = $('#single-form');
@@ -28,6 +29,102 @@
   const editName = $('#edit-name');
   const editWarning = $('#edit-warning');
   const editError = $('#edit-error');
+  const loginPanel = $('#login-panel');
+  const managerContent = $('#manager-content');
+  const loginForm = $('#login-form');
+  const loginError = $('#login-error');
+
+  async function showAuthenticatedManager(token) {
+    csrfToken = token;
+    loginPanel.hidden = true;
+    managerContent.hidden = false;
+    $('#logout-button').hidden = false;
+    await loadConfig();
+  }
+
+  function showLogin(message = '') {
+    csrfToken = '';
+    managerContent.hidden = true;
+    loginPanel.hidden = false;
+    $('#logout-button').hidden = true;
+    loginError.textContent = message;
+  }
+
+  async function initializeAuthentication() {
+    try {
+      const response = await fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' });
+      if (response.status === 401) {
+        showLogin();
+        return;
+      }
+      if (response.ok) {
+        const body = await response.json();
+        if (body.authenticated === true && typeof body.csrfToken === 'string') {
+          await showAuthenticatedManager(body.csrfToken);
+          return;
+        }
+        showLogin('Sesi tidak dapat diverifikasi. Silakan masuk kembali.');
+        return;
+      }
+      if (response.status !== 404 && response.status !== 405) {
+        showLogin('Panel tidak dapat dimuat. Muat ulang halaman atau hubungi administrator.');
+        return;
+      }
+    } catch {
+      showLogin('Panel tidak dapat dihubungi. Periksa koneksi lalu muat ulang halaman.');
+      return;
+    }
+    loginPanel.hidden = true;
+    managerContent.hidden = false;
+    $('#logout-button').hidden = true;
+    await loadConfig();
+  }
+
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = loginForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    loginError.textContent = '';
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: $('#login-username').value, password: $('#login-password').value })
+      });
+      const body = await response.json();
+      if (!response.ok || body.authenticated !== true || typeof body.csrfToken !== 'string') {
+        loginError.textContent = body.error || 'Kredensial tidak valid.';
+        return;
+      }
+      loginForm.reset();
+      await showAuthenticatedManager(body.csrfToken);
+    } catch {
+      loginError.textContent = 'Login tidak dapat diproses. Coba lagi nanti.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#logout-button').addEventListener('click', async () => {
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'X-CSRF-Token': csrfToken }
+      });
+      if (!response.ok && response.status !== 401) {
+        showToast('Keluar belum berhasil. Periksa koneksi lalu coba lagi.');
+        return;
+      }
+      loginForm.reset();
+      showLogin('Anda telah keluar.');
+    } catch {
+      showToast('Keluar belum berhasil. Periksa koneksi lalu coba lagi.');
+    }
+  });
 
   const showToast = (message) => {
     const toast = $('#toast');
@@ -435,11 +532,13 @@
     isGenerating = true;
     updateActions();
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
       const response = await fetch('/api/generate', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ guests })
       });
       const body = await response.json();
@@ -493,5 +592,5 @@
 
   $('#search-name').addEventListener('input', renderInvitations);
   renderInvitations();
-  loadConfig();
+  initializeAuthentication();
 })();
