@@ -4,7 +4,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createEventPool } = require('../lib/event-db');
 
-async function main({ migrationsDir = path.join(__dirname, '..', 'db', 'migrations'), pool = createEventPool() } = {}) {
+async function main({ migrationsDir = path.join(__dirname, '..', 'db', 'migrations'),
+  pool = createEventPool(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL) } = {}) {
   if (!pool) throw new Error('DATABASE_URL is required.');
   let client;
   let locked = false;
