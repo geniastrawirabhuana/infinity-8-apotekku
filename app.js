@@ -493,15 +493,30 @@ async function loadGuestbookConfig() {
 }
 if ('IntersectionObserver' in window) {
   const rsvpConfigObserver = new IntersectionObserver(([entry]) => {
+    guestbookSectionVisible = entry.isIntersecting;
     if (!entry.isIntersecting) return;
     void loadGuestbookConfig();
     if (!guestbookStarted) { guestbookStarted = true; void loadGuestbook(); }
+    void refreshGuestbookLatest();
+    scheduleGuestbookPoll();
   });
   rsvpConfigObserver.observe(document.querySelector('#rsvp'));
 } else { void loadGuestbookConfig(); guestbookStarted = true; void loadGuestbook(); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void loadGuestbookConfig(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    void loadGuestbookConfig();
+    if (guestbookSectionVisible) { void refreshGuestbookLatest(); scheduleGuestbookPoll(); }
+  } else if (guestbookPollTimer) {
+    window.clearTimeout(guestbookPollTimer);
+    guestbookPollTimer = 0;
+  }
+});
 
 const guestbookTimeFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Makassar' });
+let guestbookSectionVisible = false;
+let guestbookPollTimer = 0;
+let guestbookPollBackoff = 20_000;
+let guestbookPollInFlight = false;
 
 function createMessageCard(item) {
   const article = document.createElement('article');
@@ -560,6 +575,29 @@ async function loadGuestbook(reset = false) {
     guestbookLoading.hidden = true;
     guestbookMore.disabled = false;
   }
+}
+async function refreshGuestbookLatest() {
+  if (guestbookPollInFlight || guestbookBusy || !guestbookSectionVisible || document.visibilityState !== 'visible') return;
+  guestbookPollInFlight = true;
+  try {
+    const response = await fetch(new URL('/api/guestbook/messages', location.origin), { cache: 'no-store' });
+    if (!response.ok) throw new Error('unavailable');
+    const page = await response.json();
+    const fresh = page.messages.filter((item) => !guestbookSeen.has(item.id));
+    if (fresh.length) {
+      const cards = document.createDocumentFragment();
+      fresh.slice().reverse().forEach((item) => { guestbookSeen.add(item.id); cards.prepend(createMessageCard(item)); });
+      guestbookList.prepend(cards);
+    }
+    guestbookTotal.textContent = `${page.total} ucapan`;
+    guestbookPollBackoff = 20_000;
+  } catch { guestbookPollBackoff = Math.min(120_000, Math.round(guestbookPollBackoff * 1.5)); }
+  finally { guestbookPollInFlight = false; scheduleGuestbookPoll(); }
+}
+function scheduleGuestbookPoll() {
+  if (guestbookPollTimer) window.clearTimeout(guestbookPollTimer);
+  if (!guestbookSectionVisible || document.visibilityState !== 'visible') return;
+  guestbookPollTimer = window.setTimeout(() => { guestbookPollTimer = 0; void refreshGuestbookLatest(); }, guestbookPollBackoff);
 }
 guestbookMore.addEventListener('click', () => { void loadGuestbook(); });
 guestbookList.addEventListener('scroll', () => {
