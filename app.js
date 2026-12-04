@@ -501,12 +501,12 @@ async function loadGuestbookConfig() {
     messageInput.disabled = !config.guestbookEnabled;
     messageCounter.textContent = `0 / ${messageInput.maxLength} karakter`;
     rsvpSubmit.disabled = false;
-    rsvpStatus.textContent = '';
-    if (!config.guestbookEnabled && messageInput.value) rsvpStatus.textContent = 'Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.';
+    setRsvpStatus('');
+    if (!config.guestbookEnabled && messageInput.value) setRsvpStatus('Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.', 'loading');
   } catch {
     rsvpReady = false;
     rsvpSubmit.disabled = true;
-    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Silakan coba lagi nanti atau hubungi panitia.';
+    setRsvpStatus('Konfirmasi belum dapat disimpan. Silakan coba lagi nanti atau hubungi panitia.', 'error');
   }
 }
 void loadGuestbookConfig();
@@ -630,15 +630,20 @@ guestbookList.addEventListener('scroll', () => {
   if (guestbookList.scrollTop + guestbookList.clientHeight >= guestbookList.scrollHeight - 120) void loadGuestbook();
 }, { passive: true });
 
+function setRsvpStatus(message, state = '') {
+  rsvpStatus.className = state ? `is-${state}` : '';
+  rsvpStatus.textContent = message;
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!rsvpReady) {
-    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Silakan coba lagi nanti.';
+    setRsvpStatus('Konfirmasi belum dapat disimpan. Silakan coba lagi nanti.', 'error');
     return;
   }
   if (!form.reportValidity()) return;
   rsvpSubmit.disabled = true;
-  rsvpStatus.textContent = 'Menyimpan konfirmasi…';
+  setRsvpStatus('Menyimpan konfirmasi…', 'loading');
   try {
     const response = await fetch('/api/rsvp', {
       method: 'POST', cache: 'no-store', credentials: 'same-origin', referrerPolicy: 'no-referrer',
@@ -650,20 +655,20 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json();
     if (!response.ok || !result.saved) {
-      rsvpStatus.textContent = result.error || 'Konfirmasi belum tersimpan. Silakan coba lagi.';
+      setRsvpStatus(result.error || 'Konfirmasi belum tersimpan. Silakan coba lagi.', 'error');
       return;
     }
     idempotencyKey = createClientUuid();
     messageInput.value = '';
     messageInput.dispatchEvent(new Event('input'));
-    rsvpStatus.textContent = result.publication === 'published'
+    setRsvpStatus(result.publication === 'published'
       ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan dan ucapan Anda telah ditampilkan.'
       : result.publication === 'pending'
         ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan. Ucapan Anda akan ditampilkan setelah mendapat persetujuan panitia.'
-        : 'Terima kasih! Konfirmasi kehadiran Anda telah berhasil disimpan.';
+        : 'Terima kasih! Konfirmasi kehadiran Anda telah berhasil disimpan.', 'success');
     if (result.publication === 'published') void loadGuestbook(true);
   } catch {
-    rsvpStatus.textContent = 'Konfirmasi belum tersimpan. Silakan coba lagi atau hubungi panitia.';
+    setRsvpStatus('Konfirmasi belum tersimpan. Silakan coba lagi atau hubungi panitia.', 'error');
   } finally {
     rsvpSubmit.disabled = false;
   }
