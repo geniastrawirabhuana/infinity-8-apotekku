@@ -57,7 +57,7 @@
 
   async function initializeAuthentication() {
     try {
-      const response = await fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' });
+      const response = await fetch(Core.adminPath('/api/auth/session'), { cache: 'no-store', credentials: 'same-origin' });
       if (response.status === 401) {
         showLogin();
         return;
@@ -91,7 +91,7 @@
     button.disabled = true;
     loginError.textContent = '';
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(Core.adminPath('/api/auth/login'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -114,7 +114,7 @@
 
   $('#logout-button').addEventListener('click', async () => {
     try {
-      const response = await fetch('/api/auth/logout', {
+      const response = await fetch(Core.adminPath('/api/auth/logout'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -163,7 +163,7 @@
 
   async function loadConfig() {
     try {
-      const response = await fetch('/api/status', { cache: 'no-store', credentials: 'same-origin' });
+      const response = await fetch(Core.adminPath('/api/status'), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Status lokal tidak tersedia.');
       const status = await response.json();
       serverAvailable = true;
@@ -558,7 +558,7 @@
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      const response = await fetch('/api/generate', {
+      const response = await fetch(Core.adminPath('/api/generate'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',

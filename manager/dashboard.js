@@ -10,9 +10,10 @@
   let auditPage = 1;
   let guestPage = 1;
   let registryCsv = '';
+  const adminPath = (value) => window.InvitationManagerCore.adminPath(value);
 
   async function api(path, options = {}) {
-    const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...options,
+    const response = await fetch(adminPath(path), { credentials: 'same-origin', cache: 'no-store', ...options,
       headers: { ...(options.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}), ...options.headers } });
     if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Permintaan gagal.');
     return response.json();
@@ -240,7 +241,7 @@
     try {
       const params = new URLSearchParams({ type: button.dataset.export });
       if (button.dataset.status) params.set('status', button.dataset.status);
-      const response = await fetch(`/api/admin/export?${params}`, { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(adminPath(`/api/admin/export?${params}`), { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) throw new Error('Export gagal.');
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);

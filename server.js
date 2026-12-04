@@ -1,6 +1,8 @@
 'use strict';
 
 const http = require('node:http');
+const https = require('node:https');
+const { URL } = require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
 const { validateInvitationToken } = require('./lib/invitations');
@@ -20,6 +22,31 @@ const MIME_TYPES = {
 };
 const PUBLIC_ROOT_FILES = new Set(['index.html', 'styles.css', 'app.js']);
 const API_RESPONSE_INVALID = JSON.stringify({ valid: false, guest: null });
+
+function proxyAdminRequest(request, response) {
+  const targetBase = process.env.ADMIN_PROXY_URL || '';
+  if (!targetBase) return false;
+  let target;
+  try { target = new URL(targetBase); } catch { return false; }
+  const incoming = new URL(request.url, 'http://localhost');
+  if (incoming.pathname !== '/admin' && !incoming.pathname.startsWith('/admin/')) return false;
+  const suffix = incoming.pathname.slice('/admin'.length) || '/';
+  const targetPath = `${suffix}${incoming.search}`;
+  const headers = { ...request.headers, host: target.host, 'x-forwarded-host': request.headers.host || '' };
+  const transport = target.protocol === 'https:' ? https : http;
+  const proxy = transport.request({ protocol: target.protocol, hostname: target.hostname, port: target.port || undefined, method: request.method, path: targetPath, headers }, (upstream) => {
+    const outHeaders = { ...upstream.headers };
+    if (Array.isArray(outHeaders['set-cookie'])) {
+      outHeaders['set-cookie'] = outHeaders['set-cookie'].map((value) => value.replace(/Path=\//giu, 'Path=/admin/'));
+    }
+    if (outHeaders.location && outHeaders.location.startsWith('/')) outHeaders.location = `/admin${outHeaders.location}`;
+    response.writeHead(upstream.statusCode || 502, outHeaders);
+    upstream.pipe(response);
+  });
+  proxy.on('error', () => { if (!response.headersSent) response.writeHead(502, { 'Cache-Control': 'no-store' }); response.end('Admin service unavailable'); });
+  request.pipe(proxy);
+  return true;
+}
 
 function applySecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -117,6 +144,7 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
   const allowRsvp = createRateLimiter({ limit: 12, windowMs: 60_000, now });
   return http.createServer(async (request, response) => {
     applySecurityHeaders(response);
+    if (proxyAdminRequest(request, response)) return;
     let pathname;
     try {
       pathname = new URL(request.url, 'http://localhost').pathname;
