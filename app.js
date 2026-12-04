@@ -460,7 +460,7 @@ messageInput.addEventListener('input', () => {
 async function loadMyRsvp() {
   if (!invitationToken || !resolvedGuest) return;
   try {
-    const response = await fetch('/api/rsvp/me', { headers: { Authorization: `Bearer ${invitationToken}` }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const response = await fetch('/api/rsvp/me', { headers: { Authorization: `Bearer ${invitationToken}`, 'X-RSVP-Submission-Id': submissionId }, cache: 'no-store', referrerPolicy: 'no-referrer' });
     if (!response.ok) return;
     const state = await response.json();
     attendance.value = state.attendance === 'attending' ? 'Hadir' : state.attendance === 'not_attending' ? 'Tidak Hadir' : '';

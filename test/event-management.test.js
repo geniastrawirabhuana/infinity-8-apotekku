@@ -12,6 +12,27 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 const now = Date.UTC(2026, 11, 3, 12);
 const secret = crypto.randomBytes(32).toString('hex');
 
+test('universal RSVP isolates submissions sharing one personal invitation', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
+  const pool = createEventPool(databaseUrl);
+  try {
+    await pool.query('TRUNCATE direct_rsvp_idempotency, rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    const token = issueInvitation({ guestId: 'SHARED01', guestName: 'Undangan Bersama' }, secret, now);
+    const guest = await pool.query('INSERT INTO guests (guest_id, guest_name, token_digest) VALUES ($1, $2, $3) RETURNING id', ['SHARED01', 'Undangan Bersama', tokenDigest(token)]);
+    const submissionA = crypto.randomUUID();
+    const submissionB = crypto.randomUUID();
+    const retryKey = crypto.randomUUID();
+    assert.equal((await submitRsvp(pool, { token, submissionId: submissionA, name: 'Tamu A', attendance: 'attending', guestCount: 1, message: '', idempotencyKey: retryKey }, secret, now)).saved, true);
+    assert.equal((await submitRsvp(pool, { token, submissionId: submissionB, name: 'Tamu B', attendance: 'not_attending', guestCount: 0, message: '', idempotencyKey: crypto.randomUUID() }, secret, now)).saved, true);
+    assert.equal((await submitRsvp(pool, { token, submissionId: submissionA, name: 'Nama Berbeda', attendance: 'attending', guestCount: 1, message: '', idempotencyKey: retryKey }, secret, now)).statusCode, 409);
+    assert.equal((await myRsvp(pool, token, secret, now, submissionA)).attendance, 'attending');
+    assert.equal((await myRsvp(pool, token, secret, now, submissionB)).attendance, 'not_attending');
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM rsvp_responses WHERE guest_ref = $1', [guest.rows[0].id])).rows[0].count, 2);
+  } finally {
+    await pool.query('TRUNCATE direct_rsvp_idempotency, rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    await pool.end();
+  }
+});
+
 test('WO-044 database RSVP, publication, moderation, pagination and persistence', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
   const pool = createEventPool(databaseUrl);
   try {

@@ -1,9 +1,10 @@
 -- Run as the migration role after all versioned migrations have completed.
 -- Rerunning GRANT statements is safe.
 GRANT SELECT ON guests, guest_token_claims, event_settings, rsvp_responses,
-  rsvp_idempotency, public_guestbook_messages TO infinity8_web;
-GRANT INSERT ON rsvp_responses, guestbook_messages, rsvp_idempotency TO infinity8_web;
+  rsvp_idempotency, direct_rsvp_idempotency, public_guestbook_messages TO infinity8_web;
+GRANT INSERT ON rsvp_responses, guestbook_messages, rsvp_idempotency, direct_rsvp_idempotency TO infinity8_web;
 GRANT UPDATE ON rsvp_responses TO infinity8_web;
+GRANT SELECT ON guestbook_messages TO infinity8_web;
 GRANT EXECUTE ON FUNCTION count_active_guest_messages(uuid) TO infinity8_web;
 
 GRANT SELECT ON guests, guest_token_claims, event_settings, rsvp_responses,

@@ -235,9 +235,10 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         } else if (pathname === '/api/rsvp/me') {
           const auth = String(request.headers.authorization || '');
           const token = /^Bearer ([A-Za-z\d._-]{1,4096})$/.exec(auth)?.[1];
-          if (!token) sendJson(response, 401, { error: 'Undangan tidak valid.' });
+          const submissionId = String(request.headers['x-rsvp-submission-id'] || '');
+          if (!token || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(submissionId)) sendJson(response, 401, { error: 'Undangan tidak valid.' });
           else {
-            const result = await myRsvp(pool, token, secret, now());
+            const result = await myRsvp(pool, token, secret, now(), submissionId);
             sendJson(response, result.statusCode || 200, result);
           }
         } else {
