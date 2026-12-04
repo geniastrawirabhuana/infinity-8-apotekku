@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
+const { createAppServer } = require('../server');
 const { clientAddress, isPrivatePeer } = require('../lib/client-address');
 
 test('Railway client IP is used only for an explicitly trusted private proxy peer', () => {
@@ -27,5 +29,40 @@ test('Railway client IP is used only for an explicitly trusted private proxy pee
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
+  }
+});
+
+test('single-domain admin proxy preserves public host and strips spoofed forwarded headers', async () => {
+  const previous = process.env.ADMIN_PROXY_URL;
+  const upstream = http.createServer((request, response) => {
+    assert.equal(request.headers.host, 'invite.example.test');
+    assert.equal(request.headers['x-forwarded-host'], 'invite.example.test');
+    assert.equal(request.headers['x-forwarded-proto'], 'https');
+    response.writeHead(200, { 'Content-Type': 'text/plain', 'Set-Cookie': 'sid=ok; Path=/; HttpOnly' });
+    response.end('admin');
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const port = upstream.address().port;
+  process.env.ADMIN_PROXY_URL = `http://127.0.0.1:${port}`;
+  const app = createAppServer({ pool: null });
+  await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
+  const appPort = app.address().port;
+  try {
+    const redirect = await new Promise((resolve, reject) => {
+      const request = http.request({ host: '127.0.0.1', port: appPort, path: '/admin', headers: { host: 'invite.example.test', 'x-forwarded-proto': 'http' } }, (response) => resolve(response));
+      request.on('error', reject); request.end();
+    });
+    assert.equal(redirect.statusCode, 308);
+    assert.equal(redirect.headers.location, '/admin/');
+    const proxied = await new Promise((resolve, reject) => {
+      const request = http.request({ host: '127.0.0.1', port: appPort, path: '/admin/', headers: { host: 'invite.example.test', 'x-forwarded-host': 'attacker.test', 'x-forwarded-proto': 'http' } }, (response) => resolve(response));
+      request.on('error', reject); request.end();
+    });
+    assert.equal(proxied.statusCode, 200);
+    assert.match(proxied.headers['set-cookie'][0], /Path=\/admin\//u);
+  } finally {
+    await new Promise((resolve) => app.close(resolve));
+    await new Promise((resolve) => upstream.close(resolve));
+    if (previous === undefined) delete process.env.ADMIN_PROXY_URL; else process.env.ADMIN_PROXY_URL = previous;
   }
 });

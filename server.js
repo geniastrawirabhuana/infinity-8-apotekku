@@ -30,9 +30,22 @@ function proxyAdminRequest(request, response) {
   try { target = new URL(targetBase); } catch { return false; }
   const incoming = new URL(request.url, 'http://localhost');
   if (incoming.pathname !== '/admin' && !incoming.pathname.startsWith('/admin/')) return false;
+  if (incoming.pathname === '/admin') {
+    response.writeHead(308, { Location: `/admin/${incoming.search}`, 'Cache-Control': 'no-store' });
+    response.end();
+    return true;
+  }
   const suffix = incoming.pathname.slice('/admin'.length) || '/';
   const targetPath = `${suffix}${incoming.search}`;
-  const headers = { ...request.headers, host: target.host, 'x-forwarded-host': request.headers.host || '' };
+  const headers = { ...request.headers };
+  delete headers.host;
+  delete headers['x-forwarded-host'];
+  delete headers['x-forwarded-proto'];
+  delete headers['x-forwarded-port'];
+  headers.host = request.headers.host || '';
+  headers['x-forwarded-host'] = request.headers.host || '';
+  headers['x-forwarded-proto'] = 'https';
+  headers['x-forwarded-port'] = '443';
   const transport = target.protocol === 'https:' ? https : http;
   const proxy = transport.request({ protocol: target.protocol, hostname: target.hostname, port: target.port || undefined, method: request.method, path: targetPath, headers }, (upstream) => {
     const outHeaders = { ...upstream.headers };
