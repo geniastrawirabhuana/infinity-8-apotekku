@@ -94,6 +94,17 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
       assert.equal(publicPayload.content.event.visible, true);
       assert.equal(Object.hasOwn(publicPayload, 'draft'), false);
     } finally { await new Promise((resolve) => publicServer.close(resolve)); }
+    const scheduleOnly = { rundown: websiteDraft.rundown.map((item) => ({ ...item, title: `${item.title} updated` })) };
+    assert.deepEqual(await (await request('/api/admin/website-content', 'PUT', { content: scheduleOnly }, cookie, csrf)).json(), { saved: true });
+    const preserved = await (await request('/api/admin/website-content', 'GET', undefined, cookie)).json();
+    assert.deepEqual(preserved.draft.location, websiteDraft.location);
+    assert.deepEqual(preserved.draft.gallery, websiteDraft.gallery);
+    assert.deepEqual(preserved.draft.cover, websiteDraft.cover);
+    assert.deepEqual(await (await request('/api/admin/website-content/publish', 'POST', {}, cookie, csrf)).json(), { published: true });
+    const publishedPreserved = (await pool.query("SELECT published->'location' AS location, published->'gallery' AS gallery, published->'cover' AS cover FROM website_content_state WHERE singleton = true")).rows[0];
+    assert.deepEqual(publishedPreserved.location, websiteDraft.location);
+    assert.deepEqual(publishedPreserved.gallery, websiteDraft.gallery);
+    assert.deepEqual(publishedPreserved.cover, websiteDraft.cover);
     const publishedTagline = websiteDraft.event.tagline;
     websiteDraft.event.tagline = 'Draft only';
     await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
