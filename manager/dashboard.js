@@ -10,6 +10,7 @@
   let auditPage = 1;
   let guestPage = 1;
   let registryCsv = '';
+  let websiteDraft = null;
   const adminPath = (value) => window.InvitationManagerCore.adminPath(value);
 
   async function api(path, options = {}) {
@@ -140,6 +141,210 @@
     } catch (error) { $('#settings-status').textContent = error.message; }
   }
 
+  async function loadWebsiteContent() {
+    const status = $('#website-content-status');
+    status.textContent = 'Memuat draft website…';
+    try {
+      const state = await api('/api/admin/website-content');
+      websiteDraft = state.draft;
+      const form = $('#website-content-form');
+      form.querySelectorAll('[data-content-path]').forEach((input) => {
+        const value = readPath(websiteDraft, input.dataset.contentPath);
+        if (input.type === 'checkbox') input.checked = value === true;
+        else if (input.dataset.contentPath === 'event.countdownTarget') input.value = String(value || '').replace(/:00\+08:00$/u, '').replace(/\+08:00$/u, '');
+        else input.value = value == null ? '' : String(value);
+      });
+      renderRundownEditor(websiteDraft.rundown || []);
+      updateOverrideAgendaOptions(websiteDraft.rundown || [], websiteDraft.rundownOverride?.agendaId || '');
+      renderGalleryEditor(websiteDraft.gallery || []);
+      renderFooterLinks(websiteDraft.footer?.links || []);
+      status.textContent = state.published_at ? `Versi publik terakhir: ${date(state.published_at)}.` : 'Belum ada konten website yang dipublikasikan.';
+    } catch (error) { status.textContent = error.message; }
+  }
+
+  function readPath(root, path) { return path.split('.').reduce((value, key) => value?.[key], root); }
+  function writePath(root, path, value) {
+    const keys = path.split('.');
+    const leaf = keys.pop();
+    const target = keys.reduce((object, key) => object[key] ||= {}, root);
+    target[leaf] = value;
+  }
+  function editorField(labelText, key, value, type = 'text', maxLength = 500) {
+    const label = document.createElement('label'); label.textContent = labelText;
+    const input = type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+    if (type !== 'textarea') input.type = type;
+    input.dataset.editorKey = key; input.maxLength = maxLength;
+    if (type === 'checkbox') input.checked = value === true;
+    else input.value = value == null ? '' : String(value);
+    label.append(input); return label;
+  }
+  function renderRundownEditor(items) {
+    const box = $('#website-rundown-editor'); box.replaceChildren();
+    items.forEach((item, index) => {
+      const card = document.createElement('fieldset'); card.className = 'content-editor-row';
+      const legend = document.createElement('legend'); legend.textContent = `Agenda ${index + 1} · ${item.id || 'ID baru'}`;
+      const grid = document.createElement('div'); grid.className = 'form-grid';
+      const id = document.createElement('input'); id.type = 'hidden'; id.dataset.editorKey = 'id'; id.value = item.id || `agenda-${crypto.randomUUID()}`; grid.append(id);
+      grid.append(editorField('Mulai', 'start', item.start, 'time'), editorField('Selesai', 'end', item.end, 'time'),
+        editorField('Nama kegiatan', 'title', item.title, 'text', 180), editorField('Deskripsi', 'description', item.description, 'textarea'),
+        editorField('Ikon (opsional)', 'icon', item.icon, 'text', 24), editorField('Tampilkan agenda', 'visible', item.visible !== false, 'checkbox'));
+      const actions = document.createElement('div'); actions.className = 'toolbar';
+      for (const [label, action, disabled] of [['Naik', 'up', index === 0], ['Turun', 'down', index === items.length - 1], ['Hapus agenda', 'remove', false]]) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'button button-secondary'; button.dataset.rowAction = action; button.dataset.rowIndex = String(index); button.textContent = label; button.disabled = disabled; actions.append(button);
+      }
+      card.append(legend, grid, actions); box.append(card);
+    });
+    const selected = $('[data-content-path="rundownOverride.agendaId"]').value;
+    updateOverrideAgendaOptions(items, selected);
+  }
+  function updateOverrideAgendaOptions(items, selected = '') {
+    const select = $('[data-content-path="rundownOverride.agendaId"]');
+    const options = [new Option('Pilih agenda', ''), ...items.filter((item) => item.visible !== false).map((item) => new Option(`${item.start} · ${item.title || item.id}`, item.id))];
+    select.replaceChildren(...options);
+    select.value = selected;
+  }
+  function renderGalleryEditor(items) {
+    const box = $('#website-gallery-editor'); box.replaceChildren();
+    items.forEach((item, index) => {
+      const card = document.createElement('fieldset'); card.className = 'content-editor-row';
+      const legend = document.createElement('legend'); legend.textContent = `Video ${index + 1}`;
+      const grid = document.createElement('div'); grid.className = 'form-grid';
+      grid.append(editorField('Judul', 'title', item.title, 'text', 120), editorField('Deskripsi', 'description', item.description, 'textarea'),
+        editorField('URL video', 'videoUrl', item.videoUrl, 'url', 2048), editorField('URL gambar', 'imageUrl', item.imageUrl, 'url', 2048),
+        editorField('Thumbnail', 'thumbnail', item.thumbnail, 'url', 2048), editorField('Tampilkan video', 'visible', item.visible !== false, 'checkbox'));
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button button-secondary'; remove.dataset.rowAction = 'remove-gallery'; remove.dataset.rowIndex = String(index); remove.textContent = 'Hapus video';
+      card.append(legend, grid, remove); box.append(card);
+    });
+  }
+  function renderFooterLinks(items) {
+    const box = $('#website-footer-links-editor'); box.replaceChildren();
+    items.forEach((item, index) => {
+      const row = document.createElement('fieldset'); row.className = 'content-editor-row';
+      const legend = document.createElement('legend'); legend.textContent = `Tautan ${index + 1}`;
+      const grid = document.createElement('div'); grid.className = 'form-grid';
+      grid.append(editorField('Nama tautan', 'label', item.label, 'text', 60), editorField('URL HTTPS', 'url', item.url, 'url', 2048));
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button button-secondary'; remove.dataset.rowAction = 'remove-footer'; remove.dataset.rowIndex = String(index); remove.textContent = 'Hapus tautan';
+      row.append(legend, grid, remove); box.append(row);
+    });
+  }
+  function readWebsiteDraft() {
+    const content = structuredClone(websiteDraft || {});
+    $('#website-content-form').querySelectorAll('[data-content-path]').forEach((input) => {
+      let value = input.type === 'checkbox' ? input.checked : input.value.trim();
+      if (input.dataset.contentPath === 'event.countdownTarget' && value) value = `${value}:00+08:00`;
+      writePath(content, input.dataset.contentPath, value);
+    });
+    content.rundown = [...$('#website-rundown-editor').querySelectorAll('.content-editor-row')].map((card) => {
+      const item = {};
+      card.querySelectorAll('[data-editor-key]').forEach((input) => { item[input.dataset.editorKey] = input.type === 'checkbox' ? input.checked : input.value.trim(); });
+      return item;
+    });
+    content.gallery = [...$('#website-gallery-editor').querySelectorAll('.content-editor-row')].map((card) => {
+      const item = {};
+      card.querySelectorAll('[data-editor-key]').forEach((input) => { item[input.dataset.editorKey] = input.type === 'checkbox' ? input.checked : input.value.trim(); });
+      return item;
+    });
+    content.footer.links = [...$('#website-footer-links-editor').querySelectorAll('.content-editor-row')].map((card) => {
+      const item = {};
+      card.querySelectorAll('[data-editor-key]').forEach((input) => { item[input.dataset.editorKey] = input.value.trim(); });
+      return item;
+    });
+    if (content.rundownOverride.mode === 'automatic') {
+      content.rundownOverride.agendaId = '';
+      content.rundownOverride.status = '';
+    }
+    return content;
+  }
+
+  $('#website-rundown-add').addEventListener('click', () => {
+    const content = readWebsiteDraft();
+    content.rundown.push({ id: `agenda-${crypto.randomUUID()}`, start: '08:00', end: '08:10', title: '', description: '', icon: '', visible: true });
+    websiteDraft = content; renderRundownEditor(content.rundown);
+  });
+  $('#website-rundown-editor').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-row-action]'); if (!button) return;
+    const content = readWebsiteDraft(); const index = Number(button.dataset.rowIndex);
+    if (button.dataset.rowAction === 'remove') content.rundown.splice(index, 1);
+    else { const next = index + (button.dataset.rowAction === 'up' ? -1 : 1); [content.rundown[index], content.rundown[next]] = [content.rundown[next], content.rundown[index]]; }
+    websiteDraft = content; renderRundownEditor(content.rundown);
+  });
+  $('#website-gallery-add').addEventListener('click', () => {
+    const content = readWebsiteDraft(); content.gallery.push({ title: '', description: '', videoUrl: '', imageUrl: '', thumbnail: '', visible: true });
+    websiteDraft = content; renderGalleryEditor(content.gallery);
+  });
+  $('#website-gallery-editor').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-row-action="remove-gallery"]'); if (!button) return;
+    const content = readWebsiteDraft(); content.gallery.splice(Number(button.dataset.rowIndex), 1);
+    websiteDraft = content; renderGalleryEditor(content.gallery);
+  });
+  $('#website-footer-link-add').addEventListener('click', () => {
+    const content = readWebsiteDraft(); content.footer.links.push({ label: '', url: '' });
+    websiteDraft = content; renderFooterLinks(content.footer.links);
+  });
+  $('#website-footer-links-editor').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-row-action="remove-footer"]'); if (!button) return;
+    const content = readWebsiteDraft(); content.footer.links.splice(Number(button.dataset.rowIndex), 1);
+    websiteDraft = content; renderFooterLinks(content.footer.links);
+  });
+  $('#website-whatsapp-preview').addEventListener('click', () => {
+    try {
+      const content = readWebsiteDraft();
+      const number = String(content.contact.whatsapp || '').replace(/\D/gu, '').replace(/^0/u, '62');
+      if (!number) throw new Error('Masukkan nomor WhatsApp terlebih dahulu.');
+      const url = `https://wa.me/${number}${content.contact.message ? `?text=${encodeURIComponent(content.contact.message)}` : ''}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      $('#website-content-status').textContent = 'Pratinjau WhatsApp dibuka pada tab baru.';
+    } catch (error) { $('#website-content-status').textContent = error.message; }
+  });
+
+  $('#website-content-save').addEventListener('click', async () => {
+    const status = $('#website-content-status');
+    try {
+      status.textContent = 'Menyimpan draft…';
+      await api('/api/admin/website-content', { method: 'PUT', body: JSON.stringify({ content: readWebsiteDraft() }) });
+      status.textContent = 'Draft tersimpan.';
+    } catch (error) { status.textContent = error.message; }
+  });
+  $('#website-content-preview').addEventListener('click', async () => {
+    const status = $('#website-content-status');
+    const dialog = $('#website-content-preview-dialog');
+    try {
+      const result = await api('/api/admin/website-content/preview', { method: 'POST', body: JSON.stringify({ content: readWebsiteDraft() }) });
+      const content = result.preview;
+      const logo = dialog.querySelector('[data-preview-logo]');
+      logo.src = content.cover.logo || '';
+      logo.hidden = !content.cover.logo || content.cover.logoVisible === false;
+      dialog.querySelector('#website-content-preview-title').textContent = content.event.name || content.cover.theme || 'INFINITY 8';
+      dialog.querySelector('[data-preview-theme]').textContent = [content.event.theme, content.cover.tagline || content.event.tagline].filter(Boolean).join(' · ');
+      dialog.querySelector('[data-preview-description]').textContent = content.event.description || 'Deskripsi acara belum diisi.';
+      dialog.querySelector('[data-preview-date]').textContent = [content.event.date, content.event.registrationTime && `Registrasi ${content.event.registrationTime} WITA`, content.event.startTime && `Mulai ${content.event.startTime} WITA`, content.event.endTime && `Selesai ${content.event.endTime} WITA`].filter(Boolean).join(' · ') || 'Informasi tanggal dan waktu belum diisi.';
+      const agenda = dialog.querySelector('[data-preview-rundown]');
+      agenda.replaceChildren(...content.rundown.filter((item) => item.visible).map((item) => { const li = document.createElement('li'); li.textContent = `${item.start}–${item.end} WITA · ${item.title}${item.description ? ` — ${item.description}` : ''}`; return li; }));
+      dialog.querySelector('[data-preview-location]').textContent = content.location.venue || 'Venue belum diatur.';
+      dialog.querySelector('[data-preview-address]').textContent = content.location.address || '';
+      const directions = dialog.querySelector('[data-preview-directions]'); directions.href = content.location.mapsUrl || '#'; directions.hidden = !content.location.mapsUrl || !content.location.active;
+      dialog.querySelector('[data-preview-contact]').textContent = content.contact.active && content.contact.whatsapp ? `${content.contact.name || 'Panitia'} · +${content.contact.whatsapp}` : 'Kontak WhatsApp belum dipublikasikan.';
+      const whatsapp = dialog.querySelector('[data-preview-whatsapp]');
+      whatsapp.href = content.contact.active && content.contact.whatsapp ? `https://wa.me/${content.contact.whatsapp}${content.contact.message ? `?text=${encodeURIComponent(content.contact.message)}` : ''}` : '#';
+      whatsapp.hidden = !content.contact.active || !content.contact.whatsapp;
+      dialog.showModal();
+      status.textContent = 'Preview visual draft terbuka khusus di dashboard administrator.';
+    } catch (error) { status.textContent = error.message; }
+  });
+  $('#website-content-preview-dialog [data-preview-close]').addEventListener('click', () => $('#website-content-preview-dialog').close());
+  $('#website-content-preview-dialog').addEventListener('click', (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
+  $('#website-content-publish').addEventListener('click', async () => {
+    const status = $('#website-content-status');
+    try {
+      const content = readWebsiteDraft();
+      if (!window.confirm('Publikasikan konten website ini sekarang?')) return;
+      status.textContent = 'Menyimpan dan memublikasikan…';
+      await api('/api/admin/website-content', { method: 'PUT', body: JSON.stringify({ content }) });
+      await api('/api/admin/website-content/publish', { method: 'POST', body: JSON.stringify({}) });
+      status.textContent = 'Konten website berhasil dipublikasikan.';
+    } catch (error) { status.textContent = error.message; }
+  });
+
   async function loadAudit() {
     const box = $('#dashboard-audit-list'); box.textContent = 'Memuat audit log…';
     try {
@@ -163,6 +368,7 @@
     if (view === 'rsvp') void loadRsvp();
     if (view === 'messages') void loadMessages();
     if (view === 'settings') void loadSettings();
+    if (view === 'website-content') void loadWebsiteContent();
     if (view === 'audit') void loadAudit();
   }
   nav.addEventListener('click', (event) => {

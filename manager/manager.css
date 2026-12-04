@@ -144,6 +144,23 @@ code { padding: 1px 4px; background: #f2eeee; border-radius: 4px; }
 .dashboard-table td:nth-child(3) { min-width: 125px; }
 .legacy-import { margin-top: 1.5rem; padding: 1rem; border: 1px solid #e4d4d0; border-radius: 10px; }
 .legacy-import summary { cursor: pointer; font-weight: 600; }
+.dashboard-view fieldset { min-width: 0; margin: 1rem 0; padding: 1rem; border: 1px solid #e4d4d0; border-radius: 12px; }
+.dashboard-view fieldset legend { padding: 0 .4rem; color: #850a20; font-weight: 700; }
+.dashboard-view .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: .75rem; }
+.dashboard-view .form-grid label { min-width: 0; }
+.dashboard-view .form-grid input, .dashboard-view .form-grid textarea, .dashboard-view .form-grid select { box-sizing: border-box; width: 100%; min-height: 44px; padding: .65rem; border: 1px solid #dccdc9; border-radius: 8px; background: #fff; font: inherit; }
+.dashboard-view .form-grid textarea { min-height: 88px; resize: vertical; }
+.dashboard-view .form-grid .checkbox-label { display: flex; align-items: center; gap: .6rem; }
+.dashboard-view .form-grid .checkbox-label input { width: 20px; min-height: 20px; }
+.content-editor-row { background: #fffdf9; }
+.content-preview-dialog { width: min(94vw, 720px); max-height: 90dvh; padding: 0; border: 1px solid rgb(133 10 32 / 20%); border-radius: 16px; color: #352c28; background: #fffdf9; box-shadow: 0 24px 80px rgb(30 12 10 / 28%); }
+.content-preview-dialog::backdrop { background: rgb(35 12 14 / 58%); }
+.content-preview { max-height: 90dvh; overflow: auto; padding: clamp(1rem, 4vw, 2rem); }
+.content-preview header { border-bottom: 1px solid rgb(133 10 32 / 15%); padding-bottom: 1rem; }
+.content-preview header img { display: block; width: min(100%, 180px); max-height: 150px; object-fit: contain; margin: 0 auto 1rem; }
+.content-preview h2, .content-preview h3 { color: #850a20; }
+.content-preview li { margin-block: .35rem; }
+.content-preview section { padding-block: .75rem; border-bottom: 1px solid rgb(133 10 32 / 12%); }
 @media (max-width: 640px) {
   .dashboard-menu-toggle { margin: .5rem 0; }
   .dashboard-nav { display: none; flex-direction: column; align-items: stretch; }

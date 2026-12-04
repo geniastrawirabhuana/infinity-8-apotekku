@@ -8,6 +8,7 @@ const { createPublicInvitationManagerServer } = require('../lib/invitation-manag
 const { createManagerAuth, hashPassword } = require('../lib/invitation-manager-auth');
 const { submitRsvp } = require('../lib/event-public-api');
 const { issueInvitationV1 } = require('../lib/invitations');
+const { createAppServer } = require('../server');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -33,6 +34,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const origin = `http://127.0.0.1:${port}`;
+  let websiteContentBefore;
   const request = async (path, method = 'GET', body, cookie, csrf) => {
     const headers = { Origin: origin };
     if (body !== undefined) { headers['Content-Type'] = 'application/json'; if (csrf) headers['X-CSRF-Token'] = csrf; }
@@ -51,8 +53,8 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const generated = await request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One' }] }, cookie, csrf);
     assert.equal(generated.status, 200);
     const invitationUrl = (await generated.json()).invitations[0].invitationUrl;
-    assert.match(invitationUrl, /^http:\/\/localhost:3000\/#\/undangan\/v2\./u);
-    const token = invitationUrl.split('/').at(-1);
+    assert.match(invitationUrl, /^http:\/\/localhost:3000\/u\//u);
+    const invitationCode = new URL(invitationUrl).pathname.split('/').at(-1);
     const duplicateImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestId,guestName\nG001,Another Synthetic\n' }, cookie, csrf);
     assert.equal(duplicateImport.status, 409);
     const namedImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestName\nSynthetic Name Only\n' }, cookie, csrf);
@@ -70,7 +72,32 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const settings = await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie, csrf);
     assert.deepEqual(await settings.json(), { saved: true });
     assert.equal((await (await request('/api/admin/settings', 'GET', undefined, cookie)).json()).publication_mode, 'auto');
-    const saved = await submitRsvp(pool, { token, attendance: 'attending', guestCount: 1, message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
+    const contentResponse = await request('/api/admin/website-content', 'GET', undefined, cookie);
+    const contentState = await contentResponse.json();
+    websiteContentBefore = contentState;
+    assert.equal(contentResponse.status, 200);
+    assert.equal(contentState.published, null);
+    const websiteDraft = contentState.draft;
+    websiteDraft.event.visible = true;
+    const savedDraft = await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
+    assert.deepEqual(await savedDraft.json(), { saved: true });
+    const preview = await request('/api/admin/website-content/preview', 'POST', { content: websiteDraft }, cookie, csrf);
+    assert.equal((await preview.json()).preview.event.visible, true);
+    assert.deepEqual(await (await request('/api/admin/website-content/publish', 'POST', {}, cookie, csrf)).json(), { published: true });
+    const publicServer = createAppServer({ pool, secret });
+    await new Promise((resolve) => publicServer.listen(0, '127.0.0.1', resolve));
+    try {
+      const publicContent = await fetch(`http://127.0.0.1:${publicServer.address().port}/api/website-content`);
+      const publicPayload = await publicContent.json();
+      assert.equal(publicPayload.published, true);
+      assert.equal(publicPayload.content.event.visible, true);
+      assert.equal(Object.hasOwn(publicPayload, 'draft'), false);
+    } finally { await new Promise((resolve) => publicServer.close(resolve)); }
+    websiteDraft.event.tagline = 'Draft only';
+    await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
+    assert.equal((await pool.query('SELECT published->\'event\'->>\'tagline\' AS tagline FROM website_content_state WHERE singleton = true')).rows[0].tagline, contentState.draft.event.tagline);
+    const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
+    assert.equal(saved.saved, true);
     assert.equal(saved.publication, 'published');
     const messages = await request('/api/admin/guestbook/messages', 'GET', undefined, cookie);
     const messageId = (await messages.json()).messages[0].id;
@@ -82,6 +109,11 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal((await bulk.json()).updated, 1);
     const dashboard = await request('/api/admin/dashboard', 'GET', undefined, cookie);
     assert.equal((await dashboard.json()).attending, 1);
+    const unconfirmed = await request('/api/admin/rsvp?status=unconfirmed&search=G002', 'GET', undefined, cookie);
+    assert.equal((await unconfirmed.json()).responses[0].guest_id, 'G002');
+    const unconfirmedCsv = await request('/api/admin/export?type=rsvp&status=unconfirmed', 'GET', undefined, cookie);
+    assert.equal(unconfirmedCsv.status, 200);
+    assert.match(await unconfirmedCsv.text(), /G002/u);
     const exportResponse = await request('/api/admin/export?type=messages', 'GET', undefined, cookie);
     assert.equal(exportResponse.status, 200);
     assert.match(await exportResponse.text(), /Synthetic greeting/u);
@@ -98,6 +130,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     await new Promise((resolve) => server.close(resolve));
     await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
     await pool.query("UPDATE event_settings SET setting_value = 'manual' WHERE setting_key = 'publication_mode'");
+    if (websiteContentBefore) await pool.query('UPDATE website_content_state SET draft = $1::jsonb, published = $2::jsonb, published_at = $3 WHERE singleton = true', [JSON.stringify(websiteContentBefore.draft), websiteContentBefore.published ? JSON.stringify(websiteContentBefore.published) : null, websiteContentBefore.published_at]);
     await pool.end();
   }
 });

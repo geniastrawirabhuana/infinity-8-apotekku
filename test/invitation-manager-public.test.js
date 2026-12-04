@@ -6,7 +6,6 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { configuredPublicOrigin, createPublicInvitationManagerServer } = require('../lib/invitation-manager-public-server');
 const { hashPassword, parsePasswordHash } = require('../lib/invitation-manager-auth');
-const { validateInvitationToken } = require('../lib/invitations');
 
 const secret = 'ab'.repeat(32);
 const username = 'committee-admin';
@@ -18,6 +17,7 @@ const origin = 'https://manager.test.up.railway.app';
 
 test('public invitation origin requires HTTPS in production and an explicit private LAN origin in development', () => {
   assert.equal(configuredPublicOrigin('http://localhost:3000', '', false), 'http://localhost:3000');
+  assert.equal(configuredPublicOrigin('http://127.0.0.1:3001', '', false), 'http://127.0.0.1:3001');
   assert.equal(configuredPublicOrigin('http://192.168.1.12:3000', 'http://192.168.1.12:3000', false), 'http://192.168.1.12:3000');
   for (const value of ['http://192.168.1.13:3000', 'http://8.8.8.8:3000', 'http://192.168.1.12:3001', 'http://user@192.168.1.12:3000', 'https://example.com/path']) {
     assert.equal(configuredPublicOrigin(value, 'http://192.168.1.12:3000', false), '');
@@ -80,8 +80,8 @@ function request(port, pathname, { method = 'GET', body, cookie, csrf, headers =
   });
 }
 
-test('public manager enforces login, secure cookie, CSRF and logout, then generates 150 V2 invitations', async (t) => {
-  const app = await launch();
+test('public manager enforces login, secure cookie, CSRF, logout and requires persistent storage for short links', async (t) => {
+  const app = await launch({ pool: null });
   t.after(app.close);
 
   const unauthenticated = await request(app.port, '/api/status');
@@ -104,35 +104,31 @@ test('public manager enforces login, secure cookie, CSRF and logout, then genera
 
   const status = await request(app.port, '/api/status', { cookie });
   assert.equal(status.status, 200);
-  assert.deepEqual(status.json(), { maxInvitations: 150, canGenerate: true, publicUrlConfigured: true,
+  assert.deepEqual(status.json(), { maxInvitations: 150, canGenerate: false, publicUrlConfigured: true,
     publicOrigin: 'https://infinity-8-apotekku-web-production.up.railway.app', secretConfigured: true, databaseConfigured: false });
 
-  const guests = Array.from({ length: 150 }, (_, index) => ({
-    guestId: `G${String(index + 1).padStart(3, '0')}`,
-    guestName: index === 2 ? 'Perusahaan 東京 <script>alert("test")</script>' : `Synthetic Guest ${index + 1}`
-  }));
+  const guests = [{ guestId: 'G001', guestName: 'Synthetic Guest' }];
   const forbidden = await request(app.port, '/api/generate', { method: 'POST', cookie, body: { guests } });
   assert.equal(forbidden.status, 403);
 
   const generated = await request(app.port, '/api/generate', { method: 'POST', cookie, csrf, body: { guests } });
-  assert.equal(generated.status, 200);
-  const results = generated.json().invitations;
-  assert.equal(results.length, 150);
-  assert.equal(new Set(results.map((item) => item.invitationUrl)).size, 150);
-  assert.deepEqual(results.map((item) => item.guestId), guests.map((item) => item.guestId));
-  assert.deepEqual(results.map((item) => item.guestName), guests.map((item) => item.guestName));
-  assert.ok(results.every((item) => item.invitationUrl.startsWith('https://infinity-8-apotekku-web-production.up.railway.app/#/undangan/v2.')));
-  for (const result of [results[0], results[2], results[149]]) {
-    const token = result.invitationUrl.split('/').at(-1);
-    const resolved = validateInvitationToken(token, secret, now);
-    assert.equal(resolved.valid, true);
-    assert.equal(resolved.guest.name, result.guestName);
-  }
+  assert.equal(generated.status, 503);
+  assert.match(generated.json().error, /Database diperlukan/u);
 
   const logout = await request(app.port, '/api/auth/logout', { method: 'POST', cookie, csrf });
   assert.equal(logout.status, 204);
   assert.match(logout.headers['set-cookie'][0], /Max-Age=0/u);
   assert.equal((await request(app.port, '/api/status', { cookie })).status, 401);
+});
+
+test('short-link slug is cosmetic and uses independent cryptographic entropy', () => {
+  const { createShortCode } = require('../lib/short-links');
+  const first = createShortCode('Budi Santoso');
+  const second = createShortCode('Budi Santoso');
+  const privateCode = createShortCode('Budi Santoso', false);
+  assert.match(first, /^budi-santoso-[A-Za-z0-9_-]{16}$/u);
+  assert.notEqual(first, second);
+  assert.match(privateCode, /^[A-Za-z0-9_-]{16}$/u);
 });
 
 test('public manager rate limits login attempts and protects its static surface', async (t) => {

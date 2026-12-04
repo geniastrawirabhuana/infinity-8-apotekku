@@ -1,11 +1,3 @@
-const WHATSAPP_ADMIN_NUMBER = '';
-const EVENT_LOCATION_URL = '';
-const VIDEO_URLS = {
-  'Our Journey': '',
-  'Management Message': '',
-  'Charity for Humanity': ''
-};
-
 const navigation = document.querySelector('#site-nav');
 const openInvitationButton = document.querySelector('#open-invitation');
 const coverScrollCue = document.querySelector('.scroll-cue');
@@ -16,15 +8,18 @@ let invitationIsOpen = false;
 let invitationOpening = false;
 
 const parseInvitationRoute = (hash) => {
+  const shortMatch = hash.match(/^#\/undangan-short\/((?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{11})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/u);
+  if (shortMatch) return { code: shortMatch[1], sectionId: shortMatch[2] || null };
   const match = hash.match(/^#\/undangan\/([A-Za-z\d._-]{1,4096})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/);
   return match ? { token: match[1], sectionId: match[2] || null } : null;
 };
 const initialInvitationRoute = parseInvitationRoute(window.location.hash);
 const invitationToken = initialInvitationRoute?.token || '';
+const invitationCode = document.documentElement.dataset.invitationCode || initialInvitationRoute?.code || '';
 const safeSearchParams = new URLSearchParams(window.location.search);
 safeSearchParams.delete('tamu');
 const safeSearch = safeSearchParams.toString();
-const safeHash = invitationToken ? window.location.hash : '';
+const safeHash = invitationToken || invitationCode ? window.location.hash : '';
 const safeInitialUrl = `${window.location.pathname}${safeSearch ? `?${safeSearch}` : ''}${safeHash}`;
 
 // A token route is retained for refresh and sharing; plain section hashes are
@@ -68,7 +63,8 @@ const navigationGroups = {
   lokasi: 'informasi',
   penutup: 'rsvp'
 };
-const sectionHashFor = (sectionId) => invitationToken ? `#/undangan/${invitationToken}/${sectionId}` : `#${sectionId}`;
+const sectionHashFor = (sectionId) => invitationToken ? `#/undangan/${invitationToken}/${sectionId}`
+  : invitationCode ? `#/undangan-short/${invitationCode}/${sectionId}` : `#${sectionId}`;
 const setActiveNavigation = (sectionId) => {
   const activeSectionId = navigationGroups[sectionId] || sectionId;
   if (activeNavigationId === activeSectionId) return;
@@ -247,6 +243,8 @@ const videoModal = document.querySelector('#video-modal');
 const videoModalTitle = document.querySelector('#video-modal-title');
 const videoModalPlayer = document.querySelector('#video-modal-player');
 const videoModalPreview = videoModal.querySelector('.video-modal-preview');
+const videoModalExternal = document.querySelector('#video-modal-external');
+const videoGrid = document.querySelector('#video-grid');
 let modalCloseTimer = 0;
 const closeVideoModal = () => {
   if (!videoModal.open || modalCloseTimer) return;
@@ -275,6 +273,8 @@ videoModal.addEventListener('close', () => {
   videoModalPlayer.load();
   videoModalPlayer.hidden = true;
   videoModalPreview.hidden = false;
+  videoModalExternal.hidden = true;
+  videoModalExternal.removeAttribute('href');
   document.querySelectorAll('.video-card.is-active').forEach((card) => {
     card.classList.remove('is-active');
     card.setAttribute('aria-pressed', 'false');
@@ -284,74 +284,107 @@ videoModal.addEventListener('click', (event) => {
   if (event.target === videoModal) closeVideoModal();
 });
 
-document.querySelectorAll('.video-card').forEach((card) => {
-  const activate = () => {
-    document.querySelectorAll('.video-card').forEach((otherCard) => {
-      if (otherCard === card) return;
-      otherCard.classList.remove('is-active');
-      otherCard.setAttribute('aria-pressed', 'false');
-    });
-    card.setAttribute('aria-pressed', 'true');
-    const title = card.querySelector('h3').textContent;
-    videoModalTitle.textContent = title;
-    const videoUrl = VIDEO_URLS[title]?.trim() || '';
-    videoModalPlayer.pause();
-    videoModalPlayer.removeAttribute('src');
-    videoModalPlayer.load();
-    videoModalPlayer.hidden = !videoUrl;
-    videoModalPreview.hidden = Boolean(videoUrl);
-    if (videoUrl) videoModalPlayer.src = videoUrl;
-    videoModal.classList.remove('is-closing');
-    if (!videoModal.open) videoModal.showModal();
-  };
+function activateGalleryCard(card) {
+  document.querySelectorAll('.video-card').forEach((otherCard) => {
+    if (otherCard === card) return;
+    otherCard.classList.remove('is-active');
+    otherCard.setAttribute('aria-pressed', 'false');
+  });
+  card.setAttribute('aria-pressed', 'true');
+  videoModalTitle.textContent = card.querySelector('h3').textContent;
+  const videoUrl = card.dataset.videoUrl || '';
+  videoModalPlayer.pause();
+  videoModalPlayer.removeAttribute('src');
+  videoModalPlayer.load();
+  const isDirectVideo = /\.(?:mp4|webm|ogg)(?:$|\?)/iu.test(videoUrl);
+  videoModalPlayer.hidden = !isDirectVideo;
+  videoModalPreview.hidden = isDirectVideo;
+  videoModalExternal.hidden = !videoUrl || isDirectVideo;
+  if (videoUrl && isDirectVideo) videoModalPlayer.src = videoUrl;
+  if (videoUrl && !isDirectVideo) videoModalExternal.href = videoUrl;
+  videoModal.classList.remove('is-closing');
+  if (!videoModal.open) videoModal.showModal();
+}
+videoGrid.addEventListener('click', (event) => {
+  const card = event.target.closest('.video-card');
+  if (card) activateGalleryCard(card);
+});
+videoGrid.addEventListener('keydown', (event) => {
+  const card = event.target.closest('.video-card');
+  if (card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); activateGalleryCard(card); }
+});
+function prepareGalleryCard(card) {
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');
   card.setAttribute('aria-pressed', 'false');
   card.setAttribute('aria-haspopup', 'dialog');
-  card.addEventListener('click', activate);
-  card.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    activate();
-  });
-});
+}
+document.querySelectorAll('.video-card').forEach(prepareGalleryCard);
 
 const guestNameTargets = [document.querySelector('#guest-name'), document.querySelector('#cover-guest-name')];
 const rsvpNameInput = document.querySelector('#rsvp-name');
-let resolvedGuest = false;
+let resolvedGuest = Boolean(invitationCode);
 const setGuestName = (name) => {
   guestNameTargets.forEach((target) => { target.textContent = name; });
+  document.querySelector('#invitation-resolution-status').hidden = true;
+  document.querySelector('#invitation-resolution-note').hidden = true;
   resolvedGuest = true;
   if (rsvpReady) rsvpSubmit.disabled = false;
 };
 
 async function resolveGuestFromToken(token) {
+  const controller = new AbortController();
+  const resolutionStatus = document.querySelector('#invitation-resolution-status');
+  const resolutionNote = document.querySelector('#invitation-resolution-note');
+  const timeout = window.setTimeout(() => {
+    if (!resolvedGuest) {
+      controller.abort();
+      resolutionStatus.textContent = 'Nama penerima belum dapat diverifikasi. Periksa koneksi atau gunakan undangan umum.';
+      resolutionStatus.hidden = false;
+      resolutionNote.textContent = resolutionStatus.textContent;
+      resolutionNote.hidden = false;
+      openInvitationButton.disabled = false;
+    }
+  }, 4000);
   try {
     const response = await fetch('/api/invitations/resolve', {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error('Personal invitation lookup failed.');
     const result = await response.json();
-    if (result?.valid === true && typeof result.guest?.name === 'string') {
-      const name = result.guest.name.trim();
-      if (name && Array.from(name).length <= 80) {
-        setGuestName(name);
-        void loadMyRsvp();
-      }
-    }
+    if (result?.valid !== true || typeof result.guest?.name !== 'string') throw new Error('Personal invitation is invalid.');
+    const name = result.guest.name.trim();
+    if (!name || Array.from(name).length > 80) throw new Error('Personal invitation name is invalid.');
+    setGuestName(name);
+    openInvitationButton.disabled = false;
+    void loadMyRsvp();
   } catch {
-    // Network and invalid-token failures intentionally fall back to the public invite.
+    if (!resolvedGuest && !controller.signal.aborted) {
+      resolutionStatus.textContent = 'Tautan personal tidak valid atau tidak dapat dimuat. Anda masih dapat membuka undangan umum.';
+      resolutionStatus.hidden = false;
+      resolutionNote.textContent = resolutionStatus.textContent;
+      resolutionNote.hidden = false;
+      openInvitationButton.disabled = false;
+    }
+  } finally {
+    window.clearTimeout(timeout);
   }
+}
+if (invitationToken && !resolvedGuest) openInvitationButton.disabled = true;
+if (!invitationToken && !invitationCode) {
+  guestNameTargets.forEach((target) => { target.textContent = 'Tamu Undangan'; });
+  resolvedGuest = true;
 }
 if (invitationToken) void resolveGuestFromToken(invitationToken);
 
-// No start time is confirmed. Count down to the start of 30 Dec 2026 in WITA (UTC+08:00).
-const eventDate = Date.parse('2026-12-30T00:00:00+08:00');
+let eventDate = NaN;
+let serverClockOffset = 0;
 const countdownDays = document.querySelector('#countdown-days');
 const countdownHours = document.querySelector('#countdown-hours');
 const countdownMinutes = document.querySelector('#countdown-minutes');
@@ -379,7 +412,8 @@ const updateCountdownNumber = (element, value) => {
   ], { duration: 240, easing: 'ease-out' }));
 };
 const updateCountdown = () => {
-  const remainingSeconds = Math.max(0, Math.floor((eventDate - Date.now()) / 1000));
+  if (!Number.isFinite(eventDate)) return;
+  const remainingSeconds = Math.max(0, Math.floor((eventDate - (Date.now() + serverClockOffset)) / 1000));
   const days = Math.floor(remainingSeconds / 86_400);
   const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
@@ -395,24 +429,9 @@ updateCountdown();
 window.setInterval(updateCountdown, 1000);
 
 const locationDirections = document.querySelector('#location-directions');
-const isValidMapsUrl = (() => {
-  if (!EVENT_LOCATION_URL.trim()) return false;
-  try {
-    const url = new URL(EVENT_LOCATION_URL);
-    return url.protocol === 'https:' && (url.hostname === 'maps.google.com' || url.hostname === 'www.google.com' || url.hostname === 'google.com');
-  } catch {
-    return false;
-  }
-})();
-locationDirections.disabled = !isValidMapsUrl;
-locationDirections.addEventListener('click', () => {
-  if (isValidMapsUrl) window.open(EVENT_LOCATION_URL, '_blank', 'noopener,noreferrer');
-});
 
 const form = document.querySelector('#rsvp-form');
 const attendance = document.querySelector('#attendance');
-const guestCount = document.querySelector('#guest-count');
-const noGuestsOption = guestCount.querySelector('option[value="0"]');
 const messageInput = document.querySelector('#rsvp-message');
 const messageLabel = document.querySelector('#guestbook-message-label');
 const messageCounter = document.querySelector('#message-counter');
@@ -442,46 +461,28 @@ function createClientUuid() {
 }
 let idempotencyKey = createClientUuid();
 const submissionId = createClientUuid();
+if (invitationCode) void loadMyRsvp();
 let guestbookCursor = null;
 let guestbookBusy = false;
 let guestbookDone = false;
 let guestbookSeen = new Set();
 let guestbookStarted = false;
 
-const contactNumber = WHATSAPP_ADMIN_NUMBER.trim();
-if (/^\d{8,15}$/.test(contactNumber)) {
-  const link = document.createElement('a');
-  link.href = `https://wa.me/${contactNumber}`;
-  link.textContent = 'Hubungi panitia melalui WhatsApp';
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  whatsappConfigNote.append(link);
-} else {
-  whatsappConfigNote.textContent = 'Kontak WhatsApp panitia belum dikonfigurasi.';
-}
+whatsappConfigNote.hidden = true;
 
-function syncGuestCount() {
-  const absent = attendance.value === 'Tidak Hadir';
-  noGuestsOption.hidden = !absent;
-  noGuestsOption.disabled = !absent;
-  guestCount.disabled = absent;
-  guestCount.required = !absent;
-  guestCount.value = absent ? '0' : guestCount.value === '0' ? '' : guestCount.value;
-}
-attendance.addEventListener('change', syncGuestCount);
 messageInput.addEventListener('input', () => {
   messageCounter.textContent = `${Array.from(messageInput.value).length} / ${messageInput.maxLength} karakter`;
 });
 
 async function loadMyRsvp() {
-  if (!invitationToken || !resolvedGuest) return;
+  if ((!invitationToken && !invitationCode) || !resolvedGuest) return;
   try {
-    const response = await fetch('/api/rsvp/me', { headers: { Authorization: `Bearer ${invitationToken}`, 'X-RSVP-Submission-Id': submissionId }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const url = new URL('/api/rsvp/me', location.origin);
+    if (invitationCode) url.searchParams.set('code', invitationCode);
+    const response = await fetch(url, { headers: { ...(invitationToken ? { Authorization: `Bearer ${invitationToken}` } : {}), 'X-RSVP-Submission-Id': submissionId }, cache: 'no-store', referrerPolicy: 'no-referrer' });
     if (!response.ok) return;
     const state = await response.json();
     attendance.value = state.attendance === 'attending' ? 'Hadir' : state.attendance === 'not_attending' ? 'Tidak Hadir' : '';
-    syncGuestCount();
-    if (state.attendance === 'attending' && [1, 2, 3].includes(state.guestCount)) guestCount.value = String(state.guestCount);
   } catch { /* The invitation remains readable while RSVP is unavailable. */ }
 }
 
@@ -639,9 +640,9 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('/api/rsvp', {
       method: 'POST', cache: 'no-store', credentials: 'same-origin', referrerPolicy: 'no-referrer',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(invitationToken ? { token: invitationToken } : {}), name: rsvpNameInput.value,
+      body: JSON.stringify({ ...(invitationToken ? { token: invitationToken } : {}), ...(invitationCode ? { invitationCode } : {}), name: rsvpNameInput.value,
         submissionId, attendance: attendance.value === 'Hadir' ? 'attending' : 'not_attending',
-        guestCount: attendance.value === 'Hadir' ? Number(guestCount.value) : 0, message: messageInput.disabled ? '' : messageInput.value,
+        message: messageInput.disabled ? '' : messageInput.value,
         idempotencyKey })
     });
     const result = await response.json();
@@ -664,3 +665,217 @@ form.addEventListener('submit', async (event) => {
     rsvpSubmit.disabled = false;
   }
 });
+
+const eventSection = document.querySelector('#informasi');
+const rundownSection = document.querySelector('#rundown');
+const locationSection = document.querySelector('#lokasi');
+const gallerySection = document.querySelector('#galeri');
+const rundownTimeline = document.querySelector('#rundown-timeline');
+const rundownDescription = document.querySelector('#rundown-description');
+const rundownLiveNote = document.createElement('p');
+rundownLiveNote.className = 'rundown-live-note';
+rundownLiveNote.setAttribute('aria-live', 'polite');
+rundownSection.querySelector('.section-heading').append(rundownLiveNote);
+let publishedWebsiteContent = null;
+let rundownTimer = 0;
+
+function safePublicUrl(value, hosts) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && hosts.includes(url.hostname.toLowerCase()) ? url.toString() : '';
+  } catch { return ''; }
+}
+
+function renderRundown(content) {
+  const agenda = content.rundown.filter((item) => item.visible);
+  rundownTimeline.replaceChildren();
+  const cards = document.createDocumentFragment();
+  for (const item of agenda) {
+    const row = document.createElement('article');
+    row.className = 'timeline-item';
+    row.dataset.agendaId = item.id;
+    const time = document.createElement('time');
+    time.className = 'timeline-time';
+    time.dateTime = item.start;
+    time.textContent = `${item.start.replace(':', '.')}–${item.end.replace(':', '.')}`;
+    const point = document.createElement('span');
+    point.className = 'timeline-point';
+    point.setAttribute('aria-hidden', 'true');
+    point.textContent = item.icon || '◆';
+    const body = document.createElement('div');
+    body.className = 'timeline-card';
+    const title = document.createElement('h3');
+    title.textContent = item.title;
+    const description = document.createElement('p');
+    description.textContent = item.description;
+    description.hidden = !item.description;
+    const state = document.createElement('span');
+    state.className = 'timeline-state';
+    const progress = document.createElement('span');
+    progress.className = 'timeline-progress';
+    progress.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'timeline-progress-fill';
+    progress.append(fill);
+    body.append(title, description, state, progress);
+    row.append(time, point, body);
+    cards.append(row);
+  }
+  rundownTimeline.append(cards);
+  rundownDescription.textContent = content.event.startTime ? `Acara dimulai pukul ${content.event.startTime} WITA.` : '';
+  rundownSection.hidden = agenda.length === 0;
+  updateRundownState();
+}
+
+function eventTimestamp(time) {
+  if (!publishedWebsiteContent?.event?.date || !time) return NaN;
+  return Date.parse(`${publishedWebsiteContent.event.date}T${time}:00+08:00`);
+}
+
+function updateRundownState() {
+  if (!publishedWebsiteContent) return;
+  const { event, rundown, rundownOverride } = publishedWebsiteContent;
+  const now = Date.now() + serverClockOffset;
+  const eventStart = eventTimestamp(event.startTime);
+  const eventEnd = eventTimestamp(event.endTime);
+  const visibleAgenda = rundown.filter((item) => item.visible);
+  const firstStart = visibleAgenda.length ? eventTimestamp(visibleAgenda[0].start) : eventStart;
+  const lastEnd = visibleAgenda.length ? Math.max(...visibleAgenda.map((item) => eventTimestamp(item.end))) : eventEnd;
+  let liveId = '';
+  if (rundownOverride?.mode === 'agenda') {
+    if (rundownOverride.status === 'live') liveId = rundownOverride.agendaId;
+  } else if (rundownOverride?.mode !== 'completed' && now >= 0) {
+    liveId = visibleAgenda.find((item) => now >= eventTimestamp(item.start) && now < eventTimestamp(item.end))?.id || '';
+  }
+  for (const row of rundownTimeline.querySelectorAll('.timeline-item')) {
+    const item = visibleAgenda.find((entry) => entry.id === row.dataset.agendaId);
+    if (!item) continue;
+    const start = eventTimestamp(item.start);
+    const end = eventTimestamp(item.end);
+    const isForcedDone = rundownOverride?.mode === 'completed' || (rundownOverride?.mode === 'agenda' && rundownOverride.status === 'completed' && start <= eventTimestamp(visibleAgenda.find((entry) => entry.id === rundownOverride.agendaId)?.end || '00:00'));
+    const state = isForcedDone || now >= end ? 'completed' : liveId === item.id ? 'live' : 'upcoming';
+    if (row.dataset.state !== state) {
+      row.dataset.state = state;
+      row.classList.toggle('is-live', state === 'live');
+      row.classList.toggle('is-completed', state === 'completed');
+      row.querySelector('.timeline-state').textContent = state === 'live' ? 'Sedang Berlangsung' : state === 'completed' ? 'Selesai' : 'Akan Datang';
+      row.querySelector('.timeline-point').textContent = state === 'completed' ? '✓' : item.icon || '◆';
+    }
+    const fill = row.querySelector('.timeline-progress-fill');
+    const progress = state === 'live' ? Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100)) : state === 'completed' ? 100 : 0;
+    if (fill.dataset.progress !== String(progress)) { fill.dataset.progress = String(progress); fill.style.width = `${progress}%`; }
+  }
+  if (rundownOverride?.mode === 'completed' || (Number.isFinite(lastEnd) && now >= lastEnd)) rundownLiveNote.textContent = 'Rangkaian Acara Telah Selesai.';
+  else if (Number.isFinite(eventStart) && now < eventStart) rundownLiveNote.textContent = `Acara dimulai pukul ${event.startTime} WITA.`;
+  else if (!liveId && Number.isFinite(firstStart) && now >= firstStart && (!Number.isFinite(lastEnd) || now < lastEnd)) rundownLiveNote.textContent = 'Agenda berikutnya akan segera dimulai.';
+  else rundownLiveNote.textContent = '';
+}
+
+function applyWebsiteContent(content) {
+  if (!content || typeof content !== 'object') return;
+  publishedWebsiteContent = content;
+  const { event, cover, location, contact, gallery, footer } = content;
+  const safeName = event.name || '';
+  document.querySelector('#event-title').textContent = safeName;
+  document.querySelector('#event-description').textContent = event.description || event.theme || '';
+  document.querySelector('#event-tagline').textContent = event.tagline || '';
+  eventSection.hidden = event.visible !== true;
+  const details = eventSection.querySelectorAll('.event-detail');
+  const dateLabel = document.querySelector('#event-date');
+  dateLabel.textContent = event.date ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Makassar' }).format(new Date(`${event.date}T00:00:00+08:00`)) : '';
+  if (details[0]) details[0].hidden = !event.date;
+  const timeDetail = document.querySelector('#event-time-detail');
+  const timeText = [event.registrationTime && `Registrasi ${event.registrationTime}`, event.startTime && `Mulai ${event.startTime}`, event.endTime && `Selesai ${event.endTime}`].filter(Boolean).join(' · ');
+  document.querySelector('#event-time').textContent = timeText;
+  document.querySelector('#event-time-caption').textContent = timeText ? 'WITA' : '';
+  timeDetail.hidden = !timeText;
+  if (details[2]) { document.querySelector('#event-venue').textContent = location.venue || ''; document.querySelector('#event-address').textContent = location.address || ''; details[2].hidden = !location.venue; }
+  const target = event.countdownTarget || (event.date && event.startTime ? `${event.date}T${event.startTime}:00+08:00` : '');
+  eventDate = target ? Date.parse(target) : NaN;
+  document.querySelector('.countdown-card').hidden = !Number.isFinite(eventDate);
+  updateCountdown();
+
+  const coverPicture = document.querySelector('.cover-logo');
+  coverPicture.hidden = cover.logoVisible === false;
+  if (cover.logo) {
+    const logoIsPng = cover.logo.toLowerCase().endsWith('.png');
+    for (const source of coverPicture.querySelectorAll('source')) {
+      source.srcset = cover.logo;
+      source.type = logoIsPng ? 'image/png' : 'image/svg+xml';
+    }
+    coverPicture.querySelector('img').src = cover.logo;
+  }
+  document.querySelector('.cover-theme').textContent = cover.theme || '';
+  document.querySelector('.cover-tagline').textContent = cover.tagline || '';
+
+  renderRundown(content);
+  if (rundownTimer) window.clearInterval(rundownTimer);
+  rundownTimer = window.setInterval(updateRundownState, 1000);
+
+  const locationIsActive = location.active === true && Boolean(location.venue);
+  locationSection.hidden = !locationIsActive;
+  document.querySelector('#location-title').textContent = location.venue ? 'Lokasi Acara' : '';
+  document.querySelector('.location-section .section-heading p').textContent = location.venue || '';
+  document.querySelector('#location-venue').textContent = location.venue || '';
+  document.querySelector('#location-address').textContent = location.address || '';
+  const map = document.querySelector('#location-map');
+  const embedUrl = safePublicUrl(location.mapsEmbedUrl, ['www.google.com']);
+  map.src = embedUrl;
+  map.parentElement.hidden = !embedUrl;
+  const directionsUrl = safePublicUrl(location.mapsUrl, ['maps.google.com', 'www.google.com', 'google.com']);
+  locationDirections.href = directionsUrl;
+  locationDirections.hidden = !directionsUrl || !locationIsActive;
+
+  const galleryItems = gallery.filter((item) => item.visible && (item.videoUrl || item.imageUrl));
+  videoGrid.replaceChildren();
+  for (const [index, item] of galleryItems.entries()) {
+    const card = document.createElement('article');
+    card.className = 'video-card';
+    card.dataset.videoUrl = safePublicUrl(item.videoUrl, ['www.youtube.com', 'youtube.com', 'youtu.be', 'player.vimeo.com', 'vimeo.com']);
+    const thumb = document.createElement('div'); thumb.className = 'video-thumb';
+    if (item.thumbnail || item.imageUrl) { const img = document.createElement('img'); img.src = safePublicUrl(item.thumbnail || item.imageUrl, ['infinity8.apotekku.com']); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; thumb.append(img); }
+    const play = document.createElement('span'); play.className = 'play-button'; play.setAttribute('aria-hidden', 'true'); play.textContent = '▶'; thumb.append(play);
+    const number = document.createElement('span'); number.className = 'video-number'; number.textContent = `VIDEO ${String(index + 1).padStart(2, '0')}`;
+    const title = document.createElement('h3'); title.textContent = item.title;
+    const description = document.createElement('p'); description.textContent = item.description;
+    card.append(thumb, number, title, description); prepareGalleryCard(card); videoGrid.append(card);
+  }
+  gallerySection.hidden = galleryItems.length === 0;
+  document.querySelector('#gallery-title').textContent = 'Galeri';
+  document.querySelector('#gallery-description').textContent = galleryItems.length ? '' : '';
+
+  whatsappConfigNote.replaceChildren();
+  const number = contact.active ? String(contact.whatsapp || '') : '';
+  if (/^\d{8,15}$/u.test(number)) {
+    const link = document.createElement('a');
+    link.href = `https://wa.me/${number}${contact.message ? `?text=${encodeURIComponent(contact.message)}` : ''}`;
+    link.textContent = contact.name ? `Hubungi ${contact.name} melalui WhatsApp` : 'Hubungi panitia melalui WhatsApp';
+    link.target = '_blank'; link.rel = 'noopener noreferrer'; whatsappConfigNote.append(link); whatsappConfigNote.hidden = false;
+  }
+  const footerContact = document.querySelector('#footer-contact');
+  footerContact.textContent = footer.contact || '';
+  footerContact.hidden = !footer.contact;
+  const footerSocials = document.querySelector('#footer-socials');
+  footerSocials.replaceChildren();
+  const socialLinks = [['Instagram', footer.instagram], ['Website', footer.website], ...(footer.links || []).map((item) => [item.label, item.url])];
+  for (const [label, value] of socialLinks) {
+    const url = safePublicUrl(value, ['infinity8.apotekku.com', 'www.instagram.com', 'instagram.com', 'www.facebook.com', 'facebook.com', 'www.youtube.com', 'youtube.com']);
+    if (!url) continue;
+    const link = document.createElement('a'); link.href = url; link.textContent = label; link.target = '_blank'; link.rel = 'noopener noreferrer'; footerSocials.append(link);
+  }
+  footerSocials.hidden = footerSocials.childElementCount === 0;
+}
+
+async function loadWebsiteContent() {
+  try {
+    const response = await fetch('/api/website-content', { cache: 'no-store' });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (!payload.published || !payload.content) return;
+    const serverTime = Date.parse(payload.serverNow);
+    if (Number.isFinite(serverTime)) serverClockOffset = serverTime - Date.now();
+    applyWebsiteContent(payload.content);
+  } catch { /* Unpublished sections remain hidden when public content is unavailable. */ }
+}
+void loadWebsiteContent();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void loadWebsiteContent(); });

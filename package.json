@@ -5,12 +5,18 @@
   "description": "INFINITY 8 ApotekKU static invitation with stateless encrypted guest links",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test --test-concurrency=1",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
     "invitation-manager": "node scripts/invitation-manager-server.js",
     "invitation-manager:public": "node scripts/invitation-manager-public-server.js",
     "invitations:generate": "node scripts/generate-invitations.js",
     "db:migrate": "node scripts/migrate-event-db.js",
-    "db:seed:dev": "node scripts/seed-event-dev.js"
+    "db:seed:dev": "node scripts/seed-event-dev.js",
+    "db:prepare:wo052-demo": "node scripts/prepare-wo052-local-demo.js",
+    "db:seed:wo052-demo": "node scripts/seed-wo052-local-demo.js",
+    "db:draft:wo052-demo": "node scripts/set-wo052-demo-draft.js",
+    "test:wo052:isolated": "node scripts/run-wo052-tests.js",
+    "start:wo052-web": "node scripts/start-wo052-local.js web",
+    "start:wo052-admin": "node scripts/start-wo052-local.js admin"
   },
   "engines": {
     "node": ">=20"

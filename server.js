@@ -5,10 +5,9 @@ const https = require('node:https');
 const { URL } = require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateInvitationToken } = require('./lib/invitations');
 const { createEventPool } = require('./lib/event-db');
 const { clientAddress } = require('./lib/client-address');
-const { DEFAULT_CONFIG, myRsvp, publicMessages, readSettings, submitRsvp } = require('./lib/event-public-api');
+const { DEFAULT_CONFIG, myRsvp, myRsvpByShortCode, publicMessages, readSettings, resolveInvitation, submitRsvp } = require('./lib/event-public-api');
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 8192;
@@ -84,6 +83,16 @@ function sendJson(response, status, body) {
     Expires: '0'
   });
   response.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/gu, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+function replaceElementTextById(html, id, value) {
+  const escapedId = id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const pattern = new RegExp(`(<[^>]+\\bid="${escapedId}"[^>]*>)[\\s\\S]*?(<\\/[^>]+>)`, 'u');
+  return html.replace(pattern, (_match, open, close) => `${open}${value}${close}`);
 }
 
 function requestAddress(request) {
@@ -187,6 +196,26 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       return;
     }
 
+    const shortPath = /^\/u\/((?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16})$/u.exec(pathname);
+    if (shortPath) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end(); return; }
+      if (!pool) { response.writeHead(503, { 'Cache-Control': 'no-store' }).end('Undangan sementara tidak tersedia.'); return; }
+      try {
+        const result = await pool.query(`SELECT g.guest_name FROM invitation_short_links s JOIN guests g ON g.id = s.guest_ref
+          WHERE s.code = $1 AND s.expires_at > now() AND g.invitation_status <> 'void'`, [shortPath[1]]);
+        if (!result.rows.length) { response.writeHead(404, { 'Cache-Control': 'no-store' }).end('Undangan tidak ditemukan atau sudah tidak aktif.'); return; }
+        const template = await fs.promises.readFile(path.join(ROOT, 'index.html'), 'utf8');
+        const safeName = escapeHtml(result.rows[0].guest_name);
+        const html = replaceElementTextById(replaceElementTextById(template, 'cover-guest-name', safeName), 'guest-name', safeName)
+          .replace('<html lang="id"', `<html lang="id" data-invitation-code="${shortPath[1]}"`);
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+        response.end(request.method === 'HEAD' ? undefined : html);
+      } catch {
+        response.writeHead(503, { 'Cache-Control': 'no-store' }).end('Undangan sementara tidak tersedia.');
+      }
+      return;
+    }
+
     if (pathname === '/api/invitations/resolve') {
       if (request.method !== 'POST') {
         response.setHeader('Allow', 'POST');
@@ -210,18 +239,23 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         sendJson(response, error.statusCode || 400, API_RESPONSE_INVALID);
         return;
       }
-      if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.token !== 'string' || !body.token) {
+      if (!body || typeof body !== 'object' || Array.isArray(body) ||
+        !((typeof body.token === 'string' && body.token) || (typeof body.code === 'string' && body.code))) {
         sendJson(response, 400, API_RESPONSE_INVALID);
         return;
       }
-      const result = validateInvitationToken(body.token, secret, now());
-      sendJson(response, 200, result);
+      try {
+        const result = await resolveInvitation(pool, { token: body.token, code: body.code }, secret, now());
+        sendJson(response, 200, result);
+      } catch {
+        sendJson(response, 503, API_RESPONSE_INVALID);
+      }
       return;
     }
 
-    if (pathname === '/api/guestbook/config' || pathname === '/api/guestbook/messages' || pathname === '/api/rsvp/me' || pathname === '/api/rsvp') {
+    if (pathname === '/api/website-content' || pathname === '/api/guestbook/config' || pathname === '/api/guestbook/messages' || pathname === '/api/rsvp/me' || pathname === '/api/rsvp') {
       if (!pool) {
-        sendJson(response, 503, { error: 'Layanan RSVP sementara tidak tersedia.', config: pathname === '/api/guestbook/config' ? DEFAULT_CONFIG : undefined });
+        sendJson(response, 503, { error: 'Layanan sementara tidak tersedia.', config: pathname === '/api/guestbook/config' ? DEFAULT_CONFIG : undefined });
         request.resume();
         return;
       }
@@ -232,7 +266,10 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         return;
       }
       try {
-        if (pathname === '/api/guestbook/config') {
+        if (pathname === '/api/website-content') {
+          const content = await pool.query('SELECT published FROM website_content_state WHERE singleton = true');
+          sendJson(response, 200, { published: Boolean(content.rows[0]?.published), content: content.rows[0]?.published || null, serverNow: new Date(now()).toISOString() });
+        } else if (pathname === '/api/guestbook/config') {
           const config = await readSettings(pool);
           sendJson(response, 200, { guestbookEnabled: config.guestbookEnabled, maxMessageLength: config.maxMessageLength, publicPageSize: 5 });
         } else if (pathname === '/api/guestbook/messages') {
@@ -241,10 +278,11 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         } else if (pathname === '/api/rsvp/me') {
           const auth = String(request.headers.authorization || '');
           const token = /^Bearer ([A-Za-z\d._-]{1,4096})$/.exec(auth)?.[1];
+          const code = new URL(request.url, 'http://localhost').searchParams.get('code');
           const submissionId = String(request.headers['x-rsvp-submission-id'] || '');
-          if (!token || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(submissionId)) sendJson(response, 401, { error: 'Undangan tidak valid.' });
+          if ((!token && !code) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(submissionId)) sendJson(response, 401, { error: 'Undangan tidak valid.' });
           else {
-            const result = await myRsvp(pool, token, secret, now(), submissionId);
+            const result = token ? await myRsvp(pool, token, secret, now(), submissionId) : await myRsvpByShortCode(pool, code, now(), submissionId);
             sendJson(response, result.statusCode || 200, result);
           }
         } else {

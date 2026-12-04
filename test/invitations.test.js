@@ -151,6 +151,15 @@ test('frontend never reads plaintext guest parameters or stores identities and u
   assert.doesNotMatch(html, /[?&]tamu=/);
 });
 
+test('legacy personal names are not replaced by a general guest label while token validation is pending', async () => {
+  const source = await fs.readFile(require.resolve('../app.js'), 'utf8');
+  const html = await fs.readFile(require.resolve('../index.html'), 'utf8');
+  assert.match(source, /const controller = new AbortController\(\)/u);
+  assert.match(source, /controller\.abort\(\)/u);
+  assert.doesNotMatch(source, /if \(!resolvedGuest\)\s*\{\s*setGuestName\('Tamu Undangan'\)/u);
+  assert.match(html, /id="invitation-resolution-status"[^>]*aria-live="polite"/u);
+});
+
 test('RSVP frontend remains usable when randomUUID and modern Intl date styles are unavailable', async () => {
   const source = await fs.readFile(require.resolve('../app.js'), 'utf8');
   const html = await fs.readFile(require.resolve('../index.html'), 'utf8');
@@ -161,14 +170,15 @@ test('RSVP frontend remains usable when randomUUID and modern Intl date styles a
   assert.match(source, /void loadGuestbookConfig\(\);/);
   assert.doesNotMatch(source, /(?:let|const) (?:idempotencyKey|submissionId) = crypto\.randomUUID\(\)/);
   assert.match(html, /id="rsvp-submit"[\s\S]*id="rsvp-status"/);
-  assert.match(html, /app\.js\?v=wo051-rsvp-hotfix/);
+  assert.match(html, /app\.js\?v=wo052-final-local/);
 });
 
 test('administrator assets are cache-busted and dashboard has an Intl fallback', async () => {
   const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
   const dashboard = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
-  for (const asset of ['manager.css', 'manager-core.js', 'manager.js', 'dashboard.js']) {
-    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo052-production-session-hotfix`));
+  for (const asset of ['manager.css', 'manager.js', 'dashboard.js']) {
+    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo052-final-local`));
   }
+  assert.match(html, /manager-core\.js\?v=wo052-production-session-hotfix/);
   assert.match(dashboard, /catch \{\s*dateFormatter = new Intl\.DateTimeFormat/s);
 });

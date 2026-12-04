@@ -537,8 +537,8 @@
       }
       const approved = window.confirm('Buat token baru untuk nama ini? Tautan lama tidak dapat dicabut individual dan akan tetap berlaku sampai kedaluwarsa. Bagikan tautan baru kepada penerima.');
       if (!approved) return;
-      const previousToken = new URL(item.invitationUrl).hash.slice('#/undangan/'.length);
-      const result = await generateGuests([{ guestId: item.guestId, guestName: normalized.name, previousToken }]);
+      const previousCode = new URL(item.invitationUrl).pathname.split('/').at(-1);
+      const result = await generateGuests([{ guestId: item.guestId, guestName: normalized.name, previousCode }]);
       if (!result) return;
       const replacement = result[0];
       item.guestName = replacement.guestName;
@@ -566,7 +566,7 @@
         credentials: 'same-origin',
         cache: 'no-store',
         headers,
-        body: JSON.stringify({ guests })
+        body: JSON.stringify({ guests, includeNameInShortLink: $('#include-name-in-short-link').checked })
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Token tidak dapat dibuat.');
@@ -578,8 +578,7 @@
         let url;
         try { url = new URL(result.invitationUrl); } catch { throw new Error('Hasil token tidak cocok dengan daftar.'); }
         if (!expected.has(result.guestId) || expected.get(result.guestId) !== result.guestName || received.has(result.guestId)
-          || url.origin !== serverConfig.publicOrigin || url.pathname !== '/' || url.search
-          || !/^#\/undangan\/v2\.[A-Za-z0-9_-]+$/u.test(url.hash)) {
+          || url.origin !== serverConfig.publicOrigin || !/^\/u\/(?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16}$/u.test(url.pathname) || url.search || url.hash) {
           throw new Error('Hasil token tidak cocok dengan daftar.');
         }
         received.add(result.guestId);
