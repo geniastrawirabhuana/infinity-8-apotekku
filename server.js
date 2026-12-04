@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { validateInvitationToken } = require('./lib/invitations');
 const { createEventPool } = require('./lib/event-db');
+const { clientAddress } = require('./lib/client-address');
 const { DEFAULT_CONFIG, myRsvp, publicMessages, readSettings, submitRsvp } = require('./lib/event-public-api');
 
 const ROOT = __dirname;
@@ -40,7 +41,7 @@ function sendJson(response, status, body) {
 }
 
 function requestAddress(request) {
-  return request.socket.remoteAddress || 'unknown';
+  return clientAddress(request);
 }
 
 function createRateLimiter({ limit = 30, windowMs = 60_000, now = Date.now, maxClients = 10_000 } = {}) {
@@ -199,7 +200,7 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
             sendJson(response, result.statusCode || 200, result);
           }
         } else {
-          if (!allowRsvp(request.socket.remoteAddress || 'unknown')) {
+          if (!allowRsvp(requestAddress(request))) {
             sendJson(response, 429, { error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
             request.resume();
             return;
