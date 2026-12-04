@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { createAppServer } = require('../server');
+const { validateSubmission } = require('../lib/event-public-api');
 const { clientAddress, isPrivatePeer } = require('../lib/client-address');
 
 test('Railway client IP is used only for an explicitly trusted private proxy peer', () => {
@@ -65,4 +66,12 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
     await new Promise((resolve) => upstream.close(resolve));
     if (previous === undefined) delete process.env.ADMIN_PROXY_URL; else process.env.ADMIN_PROXY_URL = previous;
   }
+});
+
+test('universal RSVP accepts a named direct submission and rejects missing identity', () => {
+  const settings = { guestbookEnabled: true, maxMessageLength: 500 };
+  const valid = validateSubmission({ submissionId: '11111111-1111-4111-8111-111111111111', idempotencyKey: '22222222-2222-4222-8222-222222222222', name: 'Tamu Langsung', attendance: 'attending', guestCount: 1, message: '' }, settings);
+  assert.equal(valid, null);
+  const invalid = validateSubmission({ idempotencyKey: '22222222-2222-4222-8222-222222222222', attendance: 'attending', guestCount: 1, message: '' }, settings);
+  assert.equal(invalid, 'Nama tamu/perusahaan wajib diisi dan maksimal 80 karakter.');
 });

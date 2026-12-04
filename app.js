@@ -316,17 +316,14 @@ document.querySelectorAll('.video-card').forEach((card) => {
   });
 });
 
-const DEFAULT_GUEST_NAME = 'Tamu Undangan';
 const guestNameTargets = [document.querySelector('#guest-name'), document.querySelector('#cover-guest-name')];
 const rsvpNameInput = document.querySelector('#rsvp-name');
 let resolvedGuest = false;
 const setGuestName = (name) => {
   guestNameTargets.forEach((target) => { target.textContent = name; });
-  rsvpNameInput.value = name;
   resolvedGuest = true;
   if (rsvpReady) rsvpSubmit.disabled = false;
 };
-rsvpNameInput.value = DEFAULT_GUEST_NAME;
 
 async function resolveGuestFromToken(token) {
   try {
@@ -428,6 +425,7 @@ const guestbookMore = document.querySelector('#guestbook-more');
 const guestbookLoading = document.querySelector('#guestbook-loading');
 let rsvpReady = false;
 let idempotencyKey = crypto.randomUUID();
+const submissionId = crypto.randomUUID();
 let guestbookCursor = null;
 let guestbookBusy = false;
 let guestbookDone = false;
@@ -482,9 +480,8 @@ async function loadGuestbookConfig() {
     messageCounter.hidden = !config.guestbookEnabled;
     messageInput.disabled = !config.guestbookEnabled;
     messageCounter.textContent = `0 / ${messageInput.maxLength} karakter`;
-    rsvpSubmit.disabled = !resolvedGuest;
-    if (!resolvedGuest) rsvpStatus.textContent = 'Gunakan tautan undangan personal untuk mengirim konfirmasi.';
-    else if (!config.guestbookEnabled && messageInput.value) rsvpStatus.textContent = 'Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.';
+    rsvpSubmit.disabled = false;
+    if (!config.guestbookEnabled && messageInput.value) rsvpStatus.textContent = 'Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.';
   } catch {
     rsvpReady = false;
     rsvpSubmit.disabled = true;
@@ -606,8 +603,8 @@ guestbookList.addEventListener('scroll', () => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!rsvpReady || !resolvedGuest || !invitationToken) {
-    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Gunakan tautan undangan personal dan coba lagi.';
+  if (!rsvpReady) {
+    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Silakan coba lagi nanti.';
     return;
   }
   if (!form.reportValidity()) return;
@@ -617,7 +614,8 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('/api/rsvp', {
       method: 'POST', cache: 'no-store', credentials: 'same-origin', referrerPolicy: 'no-referrer',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: invitationToken, attendance: attendance.value === 'Hadir' ? 'attending' : 'not_attending',
+      body: JSON.stringify({ ...(invitationToken ? { token: invitationToken } : {}), name: rsvpNameInput.value,
+        submissionId, attendance: attendance.value === 'Hadir' ? 'attending' : 'not_attending',
         guestCount: attendance.value === 'Hadir' ? Number(guestCount.value) : 0, message: messageInput.disabled ? '' : messageInput.value,
         idempotencyKey })
     });

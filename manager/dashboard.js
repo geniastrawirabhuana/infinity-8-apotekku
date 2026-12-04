@@ -62,10 +62,10 @@
       const { responses } = await api(`/api/admin/rsvp?${params}`);
       const rows = responses.map((item) => {
         const tr = document.createElement('tr');
-        tr.append(cell(item.guest_id), cell(item.guest_name), cell(item.attendance_status || 'Belum konfirmasi'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status));
+        tr.append(cell(item.guest_id || 'Langsung'), cell(item.guest_name), cell(item.attendance_status || 'Belum konfirmasi'), cell(item.guest_count ?? '—'), cell(item.invitation_source === 'personal' ? 'Personal' : 'Langsung'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status || '—'));
         return tr;
       });
-      box.replaceChildren(makeTable(['ID', 'Nama', 'Kehadiran', 'Terakhir', 'Ucapan', 'Undangan'], rows));
+      box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'Kehadiran', 'Jumlah tamu', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
       $('#rsvp-next').disabled = responses.length < 25;
     } catch (error) { box.textContent = error.message; }
   }
