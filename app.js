@@ -204,6 +204,19 @@ const revealItems = [
   ...document.querySelectorAll('.cover-copy > *, .cover-art, .section-heading, .invitation-card, .event-card, .event-detail, .countdown-card, .video-card, .charity-copy, .timeline-item, .building-placeholder, .location-card, #rsvp .rsvp-wrap, .site-footer .brand-footer, .site-footer .footer-message, .site-footer .footer-meta, .site-footer small')
 ];
 
+let revealObserver = null;
+function registerRevealItems(items) {
+  items.filter(Boolean).forEach((item, index) => {
+    if (item.dataset.motionRegistered === 'true') return;
+    item.dataset.motionRegistered = 'true';
+    item.classList.add('reveal');
+    if (item.matches('.cover-copy > *')) item.classList.add('reveal-up');
+    item.style.setProperty('--reveal-delay', `${Math.min(index * 70, 320)}ms`);
+    if (motionPreference.matches || !revealObserver) item.classList.add('is-visible');
+    else revealObserver.observe(item);
+  });
+}
+
 revealItems.forEach((item) => {
   item.classList.add('reveal');
   if (item.matches('.cover-copy > *')) item.classList.add('reveal-up');
@@ -222,7 +235,7 @@ if (motionPreference.matches || !('IntersectionObserver' in window)) {
   revealItems.forEach((item) => item.classList.add('is-visible'));
   revealSections.forEach((section) => section.classList.add('is-visible'));
 } else {
-  const revealObserver = new IntersectionObserver((entries, observer) => {
+  revealObserver = new IntersectionObserver((entries, observer) => {
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
       entry.target.classList.add('is-visible');
@@ -750,6 +763,7 @@ function renderRundown(content) {
     cards.append(row);
   }
   rundownTimeline.append(cards);
+  registerRevealItems([...rundownTimeline.querySelectorAll('.timeline-item')]);
   rundownDescription.textContent = content.event.startTime ? `Acara dimulai pukul ${content.event.startTime} WITA.` : '';
   // Keep the approved section shell visible when no published agenda exists.
   // Only agenda rows are empty; the section itself is never removed by a
@@ -845,6 +859,7 @@ function applyWebsiteContent(content) {
     if (item.videoUrl || item.imageUrl) prepareGalleryCard(card);
     videoGrid.append(card);
   }
+  registerRevealItems([...videoGrid.querySelectorAll('.video-card')]);
   gallerySection.hidden = gallery.length > 0 && galleryItems.length === 0;
   document.querySelector('#gallery-title').textContent = 'Galeri';
   document.querySelector('#gallery-description').textContent = galleryItems.length ? '' : '';
