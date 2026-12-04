@@ -6,6 +6,18 @@ const http = require('node:http');
 const { createAppServer } = require('../server');
 const { validateSubmission } = require('../lib/event-public-api');
 const { clientAddress, isPrivatePeer } = require('../lib/client-address');
+const { trustedOrigin } = require('../lib/invitation-manager-public-server');
+
+test('official domain is an explicit trusted production origin', () => {
+  const previous = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    assert.equal(trustedOrigin({ headers: { host: 'infinity8.apotekku.com', 'x-forwarded-proto': 'http' } }), 'https://infinity8.apotekku.com');
+    assert.equal(trustedOrigin({ headers: { host: 'unknown.example.com', 'x-forwarded-proto': 'https' } }), null);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous;
+  }
+});
 
 test('Railway client IP is used only for an explicitly trusted private proxy peer', () => {
   const previous = { NODE_ENV: process.env.NODE_ENV, TRUST_RAILWAY_PROXY: process.env.TRUST_RAILWAY_PROXY };
