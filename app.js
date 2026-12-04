@@ -675,10 +675,6 @@ const locationSection = document.querySelector('#lokasi');
 const gallerySection = document.querySelector('#galeri');
 const rundownTimeline = document.querySelector('#rundown-timeline');
 const rundownDescription = document.querySelector('#rundown-description');
-const rundownLiveNote = document.createElement('p');
-rundownLiveNote.className = 'rundown-live-note';
-rundownLiveNote.setAttribute('aria-live', 'polite');
-rundownSection.querySelector('.section-heading').append(rundownLiveNote);
 let publishedWebsiteContent = null;
 let rundownTimer = 0;
 const approvedAgendaNames = [
@@ -722,6 +718,7 @@ function safePublicUrl(value, hosts) {
 
 function renderRundown(content) {
   const agenda = Array.isArray(content.rundown) ? content.rundown.filter((item) => item.visible) : [];
+  if (!agenda.length) return;
   rundownTimeline.replaceChildren();
   const cards = document.createDocumentFragment();
   for (const item of agenda) {
@@ -743,23 +740,9 @@ function renderRundown(content) {
     const description = document.createElement('p');
     description.textContent = item.description;
     description.hidden = !item.description;
-    const state = document.createElement('span');
-    state.className = 'timeline-state';
-    const progress = document.createElement('span');
-    progress.className = 'timeline-progress';
-    progress.setAttribute('aria-hidden', 'true');
-    const fill = document.createElement('span');
-    fill.className = 'timeline-progress-fill';
-    progress.append(fill);
-    body.append(title, description, state, progress);
+    body.append(title, description);
     row.append(time, point, body);
     cards.append(row);
-  }
-  if (!agenda.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = 'Rundown sedang dipersiapkan.';
-    rundownTimeline.append(empty);
   }
   rundownTimeline.append(cards);
   rundownDescription.textContent = content.event.startTime ? `Acara dimulai pukul ${content.event.startTime} WITA.` : '';
@@ -777,41 +760,19 @@ function eventTimestamp(time) {
 
 function updateRundownState() {
   if (!publishedWebsiteContent) return;
-  const { event, rundown, rundownOverride } = publishedWebsiteContent;
+  const { rundown } = publishedWebsiteContent;
   const now = Date.now() + serverClockOffset;
-  const eventStart = eventTimestamp(event.startTime);
-  const eventEnd = eventTimestamp(event.endTime);
   const visibleAgenda = rundown.filter((item) => item.visible);
-  const firstStart = visibleAgenda.length ? eventTimestamp(visibleAgenda[0].start) : eventStart;
-  const lastEnd = visibleAgenda.length ? Math.max(...visibleAgenda.map((item) => eventTimestamp(item.end))) : eventEnd;
-  let liveId = '';
-  if (rundownOverride?.mode === 'agenda') {
-    if (rundownOverride.status === 'live') liveId = rundownOverride.agendaId;
-  } else if (rundownOverride?.mode !== 'completed' && now >= 0) {
-    liveId = visibleAgenda.find((item) => now >= eventTimestamp(item.start) && now < eventTimestamp(item.end))?.id || '';
-  }
   for (const row of rundownTimeline.querySelectorAll('.timeline-item')) {
     const item = visibleAgenda.find((entry) => entry.id === row.dataset.agendaId);
     if (!item) continue;
     const start = eventTimestamp(item.start);
     const end = eventTimestamp(item.end);
-    const isForcedDone = rundownOverride?.mode === 'completed' || (rundownOverride?.mode === 'agenda' && rundownOverride.status === 'completed' && start <= eventTimestamp(visibleAgenda.find((entry) => entry.id === rundownOverride.agendaId)?.end || '00:00'));
-    const state = isForcedDone || now >= end ? 'completed' : liveId === item.id ? 'live' : 'upcoming';
-    if (row.dataset.state !== state) {
-      row.dataset.state = state;
-      row.classList.toggle('is-live', state === 'live');
-      row.classList.toggle('is-completed', state === 'completed');
-      row.querySelector('.timeline-state').textContent = state === 'live' ? 'Sedang Berlangsung' : state === 'completed' ? 'Selesai' : 'Akan Datang';
-      row.querySelector('.timeline-point').textContent = state === 'completed' ? '✓' : item.icon || '◆';
-    }
-    const fill = row.querySelector('.timeline-progress-fill');
-    const progress = state === 'live' ? Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100)) : state === 'completed' ? 100 : 0;
-    if (fill.dataset.progress !== String(progress)) { fill.dataset.progress = String(progress); fill.style.width = `${progress}%`; }
+    const state = now >= end ? 'completed' : now >= start ? 'live' : 'upcoming';
+    row.dataset.state = state;
+    row.classList.toggle('is-live', state === 'live');
+    row.classList.toggle('is-completed', state === 'completed');
   }
-  if (rundownOverride?.mode === 'completed' || (Number.isFinite(lastEnd) && now >= lastEnd)) rundownLiveNote.textContent = 'Rangkaian Acara Telah Selesai.';
-  else if (Number.isFinite(eventStart) && now < eventStart) rundownLiveNote.textContent = `Acara dimulai pukul ${event.startTime} WITA.`;
-  else if (!liveId && Number.isFinite(firstStart) && now >= firstStart && (!Number.isFinite(lastEnd) || now < lastEnd)) rundownLiveNote.textContent = 'Agenda berikutnya akan segera dimulai.';
-  else rundownLiveNote.textContent = '';
 }
 
 function applyWebsiteContent(content) {
@@ -847,7 +808,7 @@ function applyWebsiteContent(content) {
 
   renderRundown(content);
   if (rundownTimer) window.clearInterval(rundownTimer);
-  rundownTimer = window.setInterval(updateRundownState, 1000);
+  rundownTimer = window.setInterval(updateRundownState, 10_000);
 
   const locationIsActive = location.active === true && Boolean(location.venue);
   locationSection.hidden = !locationIsActive;

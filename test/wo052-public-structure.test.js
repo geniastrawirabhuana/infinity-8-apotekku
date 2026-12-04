@@ -14,10 +14,16 @@ test('WO-052 preserves the approved invitation shell and three gallery cards', (
   assert.equal((html.match(/class="video-card"/gu) || []).length, 3);
   assert.match(html, /class="cover-logo"/u);
   assert.match(html, /id="cover-apotekku-logo" src="\/assets\/logo\/logo\.png"/u);
+  assert.ok(html.indexOf('id="cover-apotekku-logo"') < html.indexOf('class="cover-logo"'));
   assert.match(html, /href="\/styles\.css\?/u);
   assert.match(html, /src="\/app\.js\?/u);
   assert.match(html, /id="location-directions" href="https:\/\/www\.google\.com\/maps\/dir\//u);
   assert.match(app, /renderApprovedAgendaFallback\(\)/u);
+  assert.doesNotMatch(app, /timeline-progress|timeline-state|rundown-live-note|Sedang Berlangsung|Akan Datang/u);
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  assert.match(css, /animation: rundown-pulse 1\.6s/u);
+  assert.match(css, /prefers-reduced-motion: reduce/u);
+  assert.doesNotMatch(css, /\.timeline-item\.is-live \.timeline-card/u);
   assert.match(app, /2026-12-30T00:00:00\+08:00/u);
   assert.match(html, /class="site-footer"/u);
   assert.match(html, /id="site-nav"/u);
