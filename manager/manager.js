@@ -5,6 +5,8 @@
   const invitations = [];
   let serverAvailable = false;
   let serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
+  let registeredIds = new Set();
+  let recoverableGuests = [];
   let bulkPreview = null;
   let importPreview = null;
   let importReady = false;
@@ -21,6 +23,7 @@
   const rowsElement = $('#invitation-rows');
   const countElement = $('#invite-count');
   const generateButton = $('#generate-all');
+  const recoverButton = $('#recover-registered');
   const exportButton = $('#export-csv');
   const configNotice = $('#configuration-notice');
   const generateNote = $('#generate-note');
@@ -40,6 +43,7 @@
     managerContent.hidden = false;
     $('#logout-button').hidden = false;
     await loadConfig();
+    window.dispatchEvent(new CustomEvent('manager-authenticated', { detail: { csrfToken: token } }));
   }
 
   function showLogin(message = '') {
@@ -48,6 +52,7 @@
     loginPanel.hidden = false;
     $('#logout-button').hidden = true;
     loginError.textContent = message;
+    window.dispatchEvent(new Event('manager-logged-out'));
   }
 
   async function initializeAuthentication() {
@@ -134,7 +139,7 @@
     toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2400);
   };
 
-  const usedIds = () => new Set(invitations.map((item) => item.guestId));
+  const usedIds = () => new Set([...registeredIds, ...invitations.map((item) => item.guestId)]);
 
   function renderConfig() {
     const generateable = serverConfig.canGenerate;
@@ -145,12 +150,14 @@
       configNotice.textContent = 'Generate Token nonaktif karena secret belum tersedia. Jangan memasukkan secret baru sebelum pemulihan secret produksi diputuskan.';
     } else if (!serverConfig.publicUrlConfigured) {
       configNotice.textContent = 'Generate Token nonaktif karena URL publik HTTPS belum dikonfigurasi pada server lokal.';
+    } else if (serverConfig.remaining === 0) {
+      configNotice.textContent = 'Batas 150 undangan terdaftar sudah tercapai. Tautan untuk data terdaftar masih dapat dibuat ulang.';
     } else {
       configNotice.textContent = 'Konfigurasi tersedia. Pastikan secret ini adalah secret yang sama dengan backend undangan publik sebelum membuat token customer.';
     }
     generateNote.textContent = generateable
-      ? 'Token dibuat sementara di memori browser. Ekspor hasil sebelum sesi berakhir.'
-      : 'Daftar nama tetap dapat disiapkan; pembuatan token akan aktif setelah konfigurasi lokal tersedia.';
+      ? `Token lengkap hanya berada di memori browser. Sisa kapasitas registry: ${serverConfig.remaining ?? 150}. Ekspor hasil sebelum sesi berakhir.`
+      : serverConfig.remaining === 0 ? 'Sisa kapasitas registry: 0.' : 'Daftar nama tetap dapat disiapkan; pembuatan token akan aktif setelah konfigurasi tersedia.';
     updateActions();
   }
 
@@ -163,18 +170,30 @@
       serverConfig = {
         canGenerate: status.canGenerate === true,
         secretConfigured: status.secretConfigured === true,
-        publicUrlConfigured: status.publicUrlConfigured === true
+        publicUrlConfigured: status.publicUrlConfigured === true,
+        publicOrigin: typeof status.publicOrigin === 'string' ? status.publicOrigin : '',
+        databaseConfigured: status.databaseConfigured === true,
+        remaining: Number.isInteger(status.remaining) ? status.remaining : 150
       };
+      registeredIds = new Set(Array.isArray(status.registeredIds) ? status.registeredIds : []);
+      recoverableGuests = Array.isArray(status.recoverableGuests) ? status.recoverableGuests : [];
+      for (const item of invitations) {
+        if (!item.invitationUrl && recoverableGuests.some((guest) => guest.guestId === item.guestId && guest.guestName === item.guestName)) item.recovered = true;
+      }
     } catch {
       serverAvailable = false;
       serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
+      registeredIds = new Set();
+      recoverableGuests = [];
     }
     renderConfig();
   }
 
   function updateActions() {
     const pendingCount = invitations.filter((item) => !item.invitationUrl).length;
-    generateButton.disabled = !serverConfig.canGenerate || pendingCount === 0 || isGenerating;
+    const newCount = invitations.filter((item) => !item.invitationUrl && !registeredIds.has(item.guestId)).length;
+    generateButton.disabled = !serverConfig.canGenerate || pendingCount === 0 || newCount > (serverConfig.remaining ?? 150) || isGenerating;
+    recoverButton.disabled = isGenerating || !recoverableGuests.some((guest) => !invitations.some((item) => item.guestId === guest.guestId));
     generateButton.textContent = pendingCount ? `Generate Token (${pendingCount})` : 'Generate Token';
     exportButton.disabled = invitations.length === 0 || isGenerating;
     singleForm.querySelector('button[type="submit"]').disabled = isGenerating;
@@ -338,7 +357,7 @@
       } catch {
         throw new Error('File harus menggunakan encoding UTF-8 yang valid.');
       }
-      importPreview = Core.previewImport(csvText, invitations);
+      importPreview = Core.previewImport(csvText, [...invitations, ...[...registeredIds].map((guestId) => ({ guestId }))]);
       renderPreviewTable(previewElement, importPreview, ['ID', 'Nama dari file', 'Nama yang akan digunakan', 'Pemeriksaan']);
       const hasChanges = importPreview.some((item) => item.changed);
       if (hasChanges) {
@@ -441,7 +460,7 @@
       actions.className = 'row-actions';
       if (item.invitationUrl) actions.append(createRowButton('Salin URL', () => copyUrl(item.invitationUrl), isGenerating));
       actions.append(createRowButton('Edit Nama', () => openEdit(item), isGenerating));
-      if (!item.invitationUrl) actions.append(createRowButton('Hapus', () => removeGuest(item), isGenerating));
+      if (!item.invitationUrl) actions.append(createRowButton(item.recovered ? 'Keluarkan dari daftar' : 'Hapus', () => removeGuest(item), isGenerating));
       row.append(idCell, nameCell, statusCell, actions);
       rowsElement.append(row);
     }
@@ -476,6 +495,10 @@
   }
 
   function openEdit(item) {
+    if (item.recovered && !item.invitationUrl) {
+      showToast('Buat ulang URL terdaftar sebelum mengubah nama agar tautan lama tetap terpetakan.');
+      return;
+    }
     editId = item.guestId;
     editName.value = item.guestName;
     editError.textContent = '';
@@ -511,7 +534,8 @@
       }
       const approved = window.confirm('Buat token baru untuk nama ini? Tautan lama tidak dapat dicabut individual dan akan tetap berlaku sampai kedaluwarsa. Bagikan tautan baru kepada penerima.');
       if (!approved) return;
-      const result = await generateGuests([{ guestId: item.guestId, guestName: normalized.name }]);
+      const previousToken = new URL(item.invitationUrl).hash.slice('#/undangan/'.length);
+      const result = await generateGuests([{ guestId: item.guestId, guestName: normalized.name, previousToken }]);
       if (!result) return;
       const replacement = result[0];
       item.guestName = replacement.guestName;
@@ -544,13 +568,24 @@
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Token tidak dapat dibuat.');
       if (!Array.isArray(body.invitations) || body.invitations.length !== guests.length) throw new Error('Hasil token tidak lengkap.');
-      const expected = new Set(guests.map((guest) => guest.guestId));
+      if (serverConfig.databaseConfigured && body.createdCount + body.recoveredCount !== guests.length) throw new Error('Jumlah registry dan hasil token tidak cocok.');
+      const expected = new Map(guests.map((guest) => [guest.guestId, guest.guestName]));
+      const received = new Set();
       for (const result of body.invitations) {
-        if (!expected.has(result.guestId) || typeof result.invitationUrl !== 'string' || !result.invitationUrl.startsWith('https://')) throw new Error('Hasil token tidak cocok dengan daftar.');
+        let url;
+        try { url = new URL(result.invitationUrl); } catch { throw new Error('Hasil token tidak cocok dengan daftar.'); }
+        if (!expected.has(result.guestId) || expected.get(result.guestId) !== result.guestName || received.has(result.guestId)
+          || url.origin !== serverConfig.publicOrigin || url.pathname !== '/' || url.search
+          || !/^#\/undangan\/v2\.[A-Za-z0-9_-]+$/u.test(url.hash)) {
+          throw new Error('Hasil token tidak cocok dengan daftar.');
+        }
+        received.add(result.guestId);
       }
+      if (received.size !== expected.size) throw new Error('Hasil token tidak lengkap.');
       return body.invitations;
     } catch (error) {
       showToast(error.message);
+      await loadConfig();
       return null;
     } finally {
       isGenerating = false;
@@ -572,9 +607,24 @@
         item.guestName = result.guestName;
         item.invitationUrl = result.invitationUrl;
       }
+      await loadConfig();
       showToast(`${created.length} URL personal siap diekspor.`);
     }
     renderInvitations();
+  });
+
+  recoverButton.addEventListener('click', () => {
+    const existing = new Set(invitations.map((item) => item.guestId));
+    const candidates = recoverableGuests.filter((guest) => !existing.has(guest.guestId));
+    if (!candidates.length) return;
+    if (invitations.length + candidates.length > Core.MAX_INVITATIONS) {
+      showToast('Daftar halaman akan melebihi 150 baris. Ekspor daftar saat ini terlebih dahulu.');
+      return;
+    }
+    if (!window.confirm(`Tambahkan ${candidates.length} undangan terdaftar ke daftar halaman? Token lama tetap berlaku. Generate Token akan membuat URL baru untuk baris tersebut tanpa menambah tamu registry.`)) return;
+    for (const guest of candidates) invitations.push({ guestId: guest.guestId, guestName: guest.guestName, invitationUrl: '', recovered: true });
+    renderInvitations();
+    showToast(`${candidates.length} undangan terdaftar siap dibuat ulang URL-nya.`);
   });
 
   exportButton.addEventListener('click', () => {

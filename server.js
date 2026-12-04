@@ -4,6 +4,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { validateInvitationToken } = require('./lib/invitations');
+const { createEventPool } = require('./lib/event-db');
+const { DEFAULT_CONFIG, myRsvp, publicMessages, readSettings, submitRsvp } = require('./lib/event-public-api');
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 8192;
@@ -38,11 +40,6 @@ function sendJson(response, status, body) {
 }
 
 function requestAddress(request) {
-  const forwarded = request.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length < 512) {
-    const firstAddress = forwarded.split(',')[0].trim();
-    if (firstAddress) return firstAddress;
-  }
   return request.socket.remoteAddress || 'unknown';
 }
 
@@ -114,8 +111,9 @@ function resolveStaticFile(pathname) {
   return resolved;
 }
 
-function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', now = Date.now, rateLimit = {} } = {}) {
+function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', now = Date.now, rateLimit = {}, pool = createEventPool() } = {}) {
   const allowRequest = createRateLimiter({ ...rateLimit, now });
+  const allowRsvp = createRateLimiter({ limit: 12, windowMs: 60_000, now });
   return http.createServer(async (request, response) => {
     applySecurityHeaders(response);
     let pathname;
@@ -170,6 +168,55 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       }
       const result = validateInvitationToken(body.token, secret, now());
       sendJson(response, 200, result);
+      return;
+    }
+
+    if (pathname === '/api/guestbook/config' || pathname === '/api/guestbook/messages' || pathname === '/api/rsvp/me' || pathname === '/api/rsvp') {
+      if (!pool) {
+        sendJson(response, 503, { error: 'Layanan RSVP sementara tidak tersedia.', config: pathname === '/api/guestbook/config' ? DEFAULT_CONFIG : undefined });
+        request.resume();
+        return;
+      }
+      const expected = pathname === '/api/rsvp' ? 'POST' : 'GET';
+      if (request.method !== expected) {
+        sendJson(response, 405, { error: 'Method tidak didukung.' });
+        request.resume();
+        return;
+      }
+      try {
+        if (pathname === '/api/guestbook/config') {
+          const config = await readSettings(pool);
+          sendJson(response, 200, { guestbookEnabled: config.guestbookEnabled, maxMessageLength: config.maxMessageLength, publicPageSize: 5 });
+        } else if (pathname === '/api/guestbook/messages') {
+          const cursor = new URL(request.url, 'http://localhost').searchParams.get('cursor');
+          sendJson(response, 200, await publicMessages(pool, cursor));
+        } else if (pathname === '/api/rsvp/me') {
+          const auth = String(request.headers.authorization || '');
+          const token = /^Bearer ([A-Za-z\d._-]{1,4096})$/.exec(auth)?.[1];
+          if (!token) sendJson(response, 401, { error: 'Undangan tidak valid.' });
+          else {
+            const result = await myRsvp(pool, token, secret, now());
+            sendJson(response, result.statusCode || 200, result);
+          }
+        } else {
+          if (!allowRsvp(request.socket.remoteAddress || 'unknown')) {
+            sendJson(response, 429, { error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
+            request.resume();
+            return;
+          }
+          if (String(request.headers['content-type'] || '').toLowerCase().split(';', 1)[0].trim() !== 'application/json') {
+            sendJson(response, 415, { error: 'Format permintaan tidak didukung.' });
+            request.resume();
+            return;
+          }
+          const body = await readJsonBody(request);
+          const result = await submitRsvp(pool, body, secret, now());
+          sendJson(response, result.statusCode || 200, result);
+        }
+      } catch (error) {
+        const clientError = error.statusCode === 400 || error.statusCode === 413;
+        sendJson(response, clientError ? error.statusCode : 503, { error: clientError ? 'Permintaan tidak valid atau terlalu besar.' : 'Layanan RSVP sementara tidak tersedia.' });
+      }
       return;
     }
 

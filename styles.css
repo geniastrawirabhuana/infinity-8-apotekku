@@ -1237,6 +1237,37 @@ form select:disabled {
   border-left: 2px solid var(--color-gold);
 }
 
+.guestbook-wall {
+  width: min(100%, 640px);
+  margin: 3rem auto 0;
+  color: var(--color-dark);
+}
+.guestbook-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.guestbook-heading h3 { margin: 0 0 1rem; font: 600 1.45rem/1.25 var(--font-display); }
+.guestbook-heading p { color: var(--color-muted); white-space: nowrap; }
+.guestbook-list {
+  max-height: min(58vh, 650px);
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  padding: .2rem .5rem .2rem 0;
+}
+.guestbook-card {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  column-gap: .8rem;
+  margin-bottom: .75rem;
+  padding: 1rem;
+  background: #fffdf9;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.guestbook-avatar { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #cb0d28; color: #fff; font-weight: 700; }
+.guestbook-card strong, .guestbook-card time { display: block; overflow-wrap: anywhere; }
+.guestbook-card time { margin-top: .2rem; color: var(--color-muted); font-size: var(--text-xs); }
+.guestbook-card p { grid-column: 2; margin: .8rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guestbook-wall > .button { margin-top: .8rem; }
+#rsvp-status:not(:empty) { margin-top: .5rem; color: var(--color-primary); }
+
 form .button {
   justify-self: start;
 }

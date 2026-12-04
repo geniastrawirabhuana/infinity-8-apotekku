@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#CB0D28">
   <link rel="icon" type="image/svg+xml" href="assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.svg">
   <title>INFINITY 8 · ApotekKU</title>
-  <link rel="stylesheet" href="styles.css?v=wo043-motion">
+  <link rel="stylesheet" href="styles.css?v=wo044-uat">
 </head>
 
 <body>
@@ -202,12 +202,11 @@
       <section class="section rsvp-section" id="rsvp" aria-labelledby="rsvp-title">
         <div class="section-heading"><span class="section-index">07 / RSVP</span>
           <h2 id="rsvp-title">Konfirmasi Kehadiran</h2>
-          <p>Isi konfirmasi Anda. Pesan hanya akan disiapkan untuk WhatsApp.</p>
+          <p>Merupakan kehormatan bagi kami atas kehadiran dan doa terbaik Anda.</p>
         </div>
         <div class="rsvp-wrap">
           <form id="rsvp-form">
-            <label>Nama tamu<input id="rsvp-name" name="name" autocomplete="name" maxlength="80"
-                placeholder="Masukkan nama tamu" required></label>
+            <label>Nama tamu/perusahaan<input id="rsvp-name" name="name" maxlength="80" value="Tamu Undangan" readonly></label>
             <label>Status kehadiran<select id="attendance" name="attendance" required>
                 <option value="">Pilih status kehadiran</option>
                 <option value="Hadir">Hadir</option>
@@ -220,28 +219,23 @@
                 <option value="2">2</option>
                 <option value="3">3</option>
               </select></label>
-            <label>Pesan tambahan <span class="optional-label">(opsional)</span><textarea name="message" rows="4"
-                placeholder="Tulis pesan tambahan"></textarea></label>
-            <p class="form-note">Data tidak disimpan di website. Anda memeriksa dan mengirim pesan sendiri melalui
-              WhatsApp.</p>
+            <label id="guestbook-message-label">Ucapan &amp; Doa untuk ApotekKU <span class="optional-label">(opsional)</span><textarea id="rsvp-message" name="message" rows="4" maxlength="500"
+                placeholder="Tuliskan doa dan harapan terbaik Anda untuk ApotekKU..."></textarea></label>
+            <p class="form-note" id="message-counter">0 / 500 karakter</p>
+            <p class="form-note">Status kehadiran Anda hanya dapat dilihat oleh panitia dan Anda sendiri. Nama dan ucapan yang dipublikasikan dapat dilihat oleh pengunjung undangan.</p>
             <p class="form-note config-note" id="whatsapp-config-note" role="status" aria-live="polite"></p>
-            <button class="button button-primary" type="submit">Konfirmasi Kehadiran <span>→</span></button>
+            <p class="form-note" id="rsvp-status" role="status" aria-live="polite"></p>
+            <button class="button button-primary" id="rsvp-submit" type="submit" disabled>Kirim Konfirmasi &amp; Ucapan <span>→</span></button>
           </form>
+        </div>
+        <div class="guestbook-wall" aria-labelledby="guestbook-title">
+          <div class="guestbook-heading"><h3 id="guestbook-title">Ucapan &amp; Doa untuk ApotekKU</h3><p id="guestbook-total" aria-live="polite"></p></div>
+          <div id="guestbook-list" class="guestbook-list" aria-live="polite"></div>
+          <p id="guestbook-loading" class="form-note" role="status" hidden>Memuat ucapan…</p>
+          <button type="button" class="button button-outline" id="guestbook-more" hidden>Muat Ucapan Lainnya</button>
         </div>
       </section>
 
-      <section class="section rsvp-success-section" id="success" aria-label="Status RSVP" hidden>
-        <div class="rsvp-wrap">
-          <div class="rsvp-success" id="rsvp-success" role="status" aria-live="polite"><span
-              class="success-icon">✓</span><span class="card-label">STATUS RSVP</span>
-            <h3 id="success-title">Pesan berhasil disiapkan</h3>
-            <p id="success-message">Pesan belum dikirim.</p><a class="button button-primary" id="whatsapp-link"
-              target="_blank" rel="noopener noreferrer" hidden>Buka WhatsApp</a><button class="button button-outline"
-              type="button" id="back-home">Kembali ke formulir</button>
-            <p class="form-note">Konfirmasi belum diterima panitia sampai Anda mengirim pesan melalui WhatsApp.</p>
-          </div>
-        </div>
-      </section>
     </main>
     <dialog class="video-modal" id="video-modal" aria-labelledby="video-modal-title">
       <div class="video-modal-head"><span class="section-index">PRATINJAU VIDEO</span><button class="modal-close"
@@ -303,7 +297,7 @@
         </svg><span>RSVP</span>
       </a>
     </nav>
-  <script src="app.js?v=wo043-motion"></script>
+  <script src="app.js?v=wo044-uat"></script>
 </body>
 
 </html>

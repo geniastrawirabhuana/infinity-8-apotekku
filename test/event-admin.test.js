@@ -1,0 +1,103 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { createEventPool } = require('../lib/event-db');
+const { createPublicInvitationManagerServer } = require('../lib/invitation-manager-public-server');
+const { createManagerAuth, hashPassword } = require('../lib/invitation-manager-auth');
+const { submitRsvp } = require('../lib/event-public-api');
+const { issueInvitationV1 } = require('../lib/invitations');
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+const secret = crypto.randomBytes(32).toString('hex');
+const sessionSecret = crypto.randomBytes(32).toString('hex');
+const now = Date.UTC(2026, 11, 3, 12);
+
+test('admin session expires and invalid signed cookie is rejected', () => {
+  let clock = now;
+  const auth = createManagerAuth({ username: 'test-admin', passwordHash: hashPassword('synthetic-test-password-32'), sessionSecret, now: () => clock, sessionTtlMs: 1000 });
+  const session = auth.createSession();
+  const cookie = `__Host-infinity8_manager=${session.cookieValue}`;
+  assert.ok(auth.parseCookie(cookie));
+  assert.equal(auth.parseCookie(cookie + 'x'), null);
+  clock += 1001;
+  assert.equal(auth.parseCookie(cookie), null);
+});
+
+test('WO-044 admin authentication, registry, settings, moderation, export and audit', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
+  const pool = createEventPool(databaseUrl);
+  await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
+  const server = createPublicInvitationManagerServer({ pool, secret, publicBaseUrl: 'http://localhost:3000', username: 'test-admin',
+    passwordHash: hashPassword('synthetic-test-password-32'), sessionSecret, now: () => now });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const origin = `http://127.0.0.1:${port}`;
+  const request = async (path, method = 'GET', body, cookie, csrf) => {
+    const headers = { Origin: origin };
+    if (body !== undefined) { headers['Content-Type'] = 'application/json'; if (csrf) headers['X-CSRF-Token'] = csrf; }
+    if (cookie) headers.Cookie = cookie;
+    return fetch(origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  };
+  try {
+    assert.equal((await request('/api/admin/dashboard')).status, 401);
+    assert.equal((await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'incorrect' })).status, 401);
+    const login = await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'synthetic-test-password-32' });
+    assert.equal(login.status, 200);
+    assert.match(login.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/u);
+    const cookie = login.headers.get('set-cookie').split(';', 1)[0];
+    const csrf = (await login.json()).csrfToken;
+    assert.equal((await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie)).status, 403);
+    const generated = await request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One' }] }, cookie, csrf);
+    assert.equal(generated.status, 200);
+    const invitationUrl = (await generated.json()).invitations[0].invitationUrl;
+    assert.match(invitationUrl, /^http:\/\/localhost:3000\/#\/undangan\/v2\./u);
+    const token = invitationUrl.split('/').at(-1);
+    const duplicateImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestId,guestName\nG001,Another Synthetic\n' }, cookie, csrf);
+    assert.equal(duplicateImport.status, 409);
+    const namedImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestName\nSynthetic Name Only\n' }, cookie, csrf);
+    assert.equal(namedImport.status, 200);
+    assert.equal((await namedImport.json()).imported, 1);
+    const legacyToken = issueInvitationV1({ guestId: 'G001', guestName: 'Legacy Synthetic' }, secret, now);
+    const legacyCsv = `guestId,guestName,invitationUrl\nG001,Legacy Synthetic,https://legacy.example/#/undangan/${legacyToken}\n`;
+    const legacyImport = await request('/api/admin/guests/import', 'POST', { csv: legacyCsv }, cookie, csrf);
+    assert.equal((await legacyImport.json()).imported, 1);
+    const registry = await request('/api/admin/guests', 'GET', undefined, cookie);
+    const importedGuests = (await registry.json()).guests;
+    assert.equal(importedGuests.length, 3);
+    assert.equal(importedGuests.find((guest) => guest.guest_name === 'Synthetic Name Only').guest_id, 'G002');
+    assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 200);
+    const settings = await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie, csrf);
+    assert.deepEqual(await settings.json(), { saved: true });
+    assert.equal((await (await request('/api/admin/settings', 'GET', undefined, cookie)).json()).publication_mode, 'auto');
+    const saved = await submitRsvp(pool, { token, attendance: 'attending', guestCount: 1, message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
+    assert.equal(saved.publication, 'published');
+    const messages = await request('/api/admin/guestbook/messages', 'GET', undefined, cookie);
+    const messageId = (await messages.json()).messages[0].id;
+    const injectionSearch = await request('/api/admin/guestbook/messages?search=%27%20OR%20TRUE%20--', 'GET', undefined, cookie);
+    assert.equal((await injectionSearch.json()).messages.length, 0);
+    const hide = await request(`/api/admin/guestbook/messages/${messageId}/status`, 'PATCH', { status: 'hidden' }, cookie, csrf);
+    assert.equal((await hide.json()).status, 'hidden');
+    const bulk = await request('/api/admin/guestbook/bulk-moderation', 'POST', { ids: [messageId], status: 'published' }, cookie, csrf);
+    assert.equal((await bulk.json()).updated, 1);
+    const dashboard = await request('/api/admin/dashboard', 'GET', undefined, cookie);
+    assert.equal((await dashboard.json()).attending, 1);
+    const exportResponse = await request('/api/admin/export?type=messages', 'GET', undefined, cookie);
+    assert.equal(exportResponse.status, 200);
+    assert.match(await exportResponse.text(), /Synthetic greeting/u);
+    const audit = await request('/api/admin/audit-logs', 'GET', undefined, cookie);
+    assert.ok((await audit.json()).logs.length >= 2);
+    const remaining = Array.from({ length: 147 }, (_, index) => ({ guestId: `G${String(index + 3).padStart(3, '0')}`, guestName: `Synthetic Capacity ${index + 3}` }));
+    const capacity = await request('/api/generate', 'POST', { guests: remaining }, cookie, csrf);
+    assert.equal((await capacity.json()).invitations.length, 147);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 150);
+    assert.equal((await request('/api/generate', 'POST', { guests: [{ guestId: 'G151', guestName: 'Overflow Synthetic' }] }, cookie, csrf)).status, 409);
+    assert.equal((await request('/api/auth/logout', 'POST', {}, cookie, csrf)).status, 204);
+    assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
+    await pool.query("UPDATE event_settings SET setting_value = 'manual' WHERE setting_key = 'publication_mode'");
+    await pool.end();
+  }
+});

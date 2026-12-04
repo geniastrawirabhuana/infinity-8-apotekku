@@ -66,7 +66,6 @@ const navigationGroups = {
   undangan: 'cover',
   rundown: 'informasi',
   lokasi: 'informasi',
-  success: 'rsvp',
   penutup: 'rsvp'
 };
 const sectionHashFor = (sectionId) => invitationToken ? `#/undangan/${invitationToken}/${sectionId}` : `#${sectionId}`;
@@ -320,12 +319,14 @@ document.querySelectorAll('.video-card').forEach((card) => {
 const DEFAULT_GUEST_NAME = 'Tamu Undangan';
 const guestNameTargets = [document.querySelector('#guest-name'), document.querySelector('#cover-guest-name')];
 const rsvpNameInput = document.querySelector('#rsvp-name');
-let rsvpNameEdited = false;
+let resolvedGuest = false;
 const setGuestName = (name) => {
   guestNameTargets.forEach((target) => { target.textContent = name; });
-  if (!rsvpNameEdited) rsvpNameInput.value = name;
+  rsvpNameInput.value = name;
+  resolvedGuest = true;
+  if (rsvpReady) rsvpSubmit.disabled = false;
 };
-setGuestName(DEFAULT_GUEST_NAME);
+rsvpNameInput.value = DEFAULT_GUEST_NAME;
 
 async function resolveGuestFromToken(token) {
   try {
@@ -341,7 +342,10 @@ async function resolveGuestFromToken(token) {
     const result = await response.json();
     if (result?.valid === true && typeof result.guest?.name === 'string') {
       const name = result.guest.name.trim();
-      if (name && Array.from(name).length <= 80) setGuestName(name);
+      if (name && Array.from(name).length <= 80) {
+        setGuestName(name);
+        void loadMyRsvp();
+      }
     }
   } catch {
     // Network and invalid-token failures intentionally fall back to the public invite.
@@ -412,103 +416,190 @@ const form = document.querySelector('#rsvp-form');
 const attendance = document.querySelector('#attendance');
 const guestCount = document.querySelector('#guest-count');
 const noGuestsOption = guestCount.querySelector('option[value="0"]');
-const successState = document.querySelector('#success');
-const whatsappLink = document.querySelector('#whatsapp-link');
-const nameInput = document.querySelector('#rsvp-name');
+const messageInput = document.querySelector('#rsvp-message');
+const messageLabel = document.querySelector('#guestbook-message-label');
+const messageCounter = document.querySelector('#message-counter');
+const rsvpStatus = document.querySelector('#rsvp-status');
+const rsvpSubmit = document.querySelector('#rsvp-submit');
 const whatsappConfigNote = document.querySelector('#whatsapp-config-note');
-const configuredNumber = WHATSAPP_ADMIN_NUMBER.trim();
-if (!configuredNumber) {
-  whatsappConfigNote.textContent = 'Kontak WhatsApp panitia belum dikonfigurasi. Formulir tetap dapat digunakan untuk uji validasi.';
-} else if (!/^\d{8,15}$/.test(configuredNumber)) {
-  whatsappConfigNote.textContent = 'Format nomor WhatsApp panitia belum valid. Pesan belum dapat dikirim.';
+const guestbookList = document.querySelector('#guestbook-list');
+const guestbookTotal = document.querySelector('#guestbook-total');
+const guestbookMore = document.querySelector('#guestbook-more');
+const guestbookLoading = document.querySelector('#guestbook-loading');
+let rsvpReady = false;
+let idempotencyKey = crypto.randomUUID();
+let guestbookCursor = null;
+let guestbookBusy = false;
+let guestbookDone = false;
+let guestbookSeen = new Set();
+let guestbookStarted = false;
+
+const contactNumber = WHATSAPP_ADMIN_NUMBER.trim();
+if (/^\d{8,15}$/.test(contactNumber)) {
+  const link = document.createElement('a');
+  link.href = `https://wa.me/${contactNumber}`;
+  link.textContent = 'Hubungi panitia melalui WhatsApp';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  whatsappConfigNote.append(link);
 } else {
-  whatsappConfigNote.textContent = 'Pesan akan disiapkan di WhatsApp dan perlu Anda kirim sendiri.';
+  whatsappConfigNote.textContent = 'Kontak WhatsApp panitia belum dikonfigurasi.';
 }
 
-attendance.addEventListener('change', () => {
-  const isNotAttending = attendance.value === 'Tidak Hadir';
-  noGuestsOption.hidden = !isNotAttending;
-  noGuestsOption.disabled = !isNotAttending;
-  guestCount.disabled = isNotAttending;
-  guestCount.required = !isNotAttending;
-  guestCount.value = isNotAttending ? '0' : '';
-  guestCount.setCustomValidity('');
+function syncGuestCount() {
+  const absent = attendance.value === 'Tidak Hadir';
+  noGuestsOption.hidden = !absent;
+  noGuestsOption.disabled = !absent;
+  guestCount.disabled = absent;
+  guestCount.required = !absent;
+  guestCount.value = absent ? '0' : guestCount.value === '0' ? '' : guestCount.value;
+}
+attendance.addEventListener('change', syncGuestCount);
+messageInput.addEventListener('input', () => {
+  messageCounter.textContent = `${Array.from(messageInput.value).length} / ${messageInput.maxLength} karakter`;
 });
 
-nameInput.addEventListener('input', () => {
-  rsvpNameEdited = true;
-  nameInput.setCustomValidity(nameInput.value.trim() ? '' : 'Masukkan nama tamu.');
-});
-
-guestCount.addEventListener('change', () => {
-  const attendingWithNoGuests = attendance.value === 'Hadir' && guestCount.value === '0';
-  guestCount.setCustomValidity(attendingWithNoGuests ? 'Pilih minimal 1 tamu untuk konfirmasi hadir.' : '');
-});
-
-function createRsvpMessage({ name, status, guests, note }) {
-  return [
-    'KONFIRMASI KEHADIRAN',
-    'INFINITY 8 — ApotekKU',
-    '',
-    `Nama: ${name}`,
-    `Kehadiran: ${status}`,
-    `Jumlah tamu: ${guests}`,
-    `Pesan: ${note || '-'}`,
-    '',
-    'Terima kasih.'
-  ].join('\n');
+async function loadMyRsvp() {
+  if (!invitationToken || !resolvedGuest) return;
+  try {
+    const response = await fetch('/api/rsvp/me', { headers: { Authorization: `Bearer ${invitationToken}` }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) return;
+    const state = await response.json();
+    attendance.value = state.attendance === 'attending' ? 'Hadir' : state.attendance === 'not_attending' ? 'Tidak Hadir' : '';
+    syncGuestCount();
+    if (state.attendance === 'attending' && [1, 2, 3].includes(state.guestCount)) guestCount.value = String(state.guestCount);
+  } catch { /* The invitation remains readable while RSVP is unavailable. */ }
 }
 
-function setSuccessState(title, message, whatsappUrl = '') {
-  document.querySelector('#success-title').textContent = title;
-  document.querySelector('#success-message').textContent = message;
-  whatsappLink.hidden = !whatsappUrl;
-  if (whatsappUrl) whatsappLink.href = whatsappUrl;
-  successState.hidden = false;
-  successState.classList.add('is-visible');
-  beginNavigationScroll('success');
-  successState.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' });
+async function loadGuestbookConfig() {
+  try {
+    const response = await fetch('/api/guestbook/config', { cache: 'no-store' });
+    if (!response.ok) throw new Error('unavailable');
+    const config = await response.json();
+    rsvpReady = true;
+    messageInput.maxLength = Math.min(500, Number(config.maxMessageLength) || 500);
+    messageLabel.hidden = !config.guestbookEnabled;
+    messageCounter.hidden = !config.guestbookEnabled;
+    messageInput.disabled = !config.guestbookEnabled;
+    messageCounter.textContent = `0 / ${messageInput.maxLength} karakter`;
+    rsvpSubmit.disabled = !resolvedGuest;
+    if (!resolvedGuest) rsvpStatus.textContent = 'Gunakan tautan undangan personal untuk mengirim konfirmasi.';
+    else if (!config.guestbookEnabled && messageInput.value) rsvpStatus.textContent = 'Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.';
+  } catch {
+    rsvpReady = false;
+    rsvpSubmit.disabled = true;
+    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Silakan coba lagi nanti atau hubungi panitia.';
+  }
+}
+if ('IntersectionObserver' in window) {
+  const rsvpConfigObserver = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    void loadGuestbookConfig();
+    if (!guestbookStarted) { guestbookStarted = true; void loadGuestbook(); }
+  });
+  rsvpConfigObserver.observe(document.querySelector('#rsvp'));
+} else { void loadGuestbookConfig(); guestbookStarted = true; void loadGuestbook(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void loadGuestbookConfig(); });
+
+const guestbookTimeFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Makassar' });
+
+function createMessageCard(item) {
+  const article = document.createElement('article');
+  article.className = 'guestbook-card';
+  const avatar = document.createElement('span');
+  avatar.className = 'guestbook-avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = Array.from(item.name.trim())[0]?.toLocaleUpperCase() || 'T';
+  const heading = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = item.name;
+  const time = document.createElement('time');
+  time.dateTime = item.createdAt;
+  time.textContent = guestbookTimeFormatter.format(new Date(item.createdAt)) + ' WITA';
+  heading.append(name, time);
+  const message = document.createElement('p');
+  message.textContent = item.message;
+  article.append(avatar, heading, message);
+  return article;
 }
 
-form.addEventListener('submit', (event) => {
+async function loadGuestbook(reset = false) {
+  if (guestbookBusy || (guestbookDone && !reset)) return;
+  if (reset) {
+    guestbookList.replaceChildren();
+    guestbookSeen = new Set();
+    guestbookCursor = null;
+    guestbookDone = false;
+  }
+  guestbookBusy = true;
+  guestbookLoading.hidden = false;
+  guestbookMore.disabled = true;
+  try {
+    const url = new URL('/api/guestbook/messages', location.origin);
+    if (guestbookCursor) url.searchParams.set('cursor', guestbookCursor);
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error('unavailable');
+    const page = await response.json();
+    const cards = document.createDocumentFragment();
+    for (const item of page.messages) {
+      if (guestbookSeen.has(item.id)) continue;
+      guestbookSeen.add(item.id);
+      cards.append(createMessageCard(item));
+    }
+    guestbookList.append(cards);
+    guestbookTotal.textContent = `${page.total} ucapan`;
+    guestbookCursor = page.nextCursor;
+    guestbookDone = !page.nextCursor;
+    if (!guestbookSeen.size) guestbookList.textContent = 'Jadilah yang pertama memberikan doa dan harapan terbaik untuk ApotekKU.';
+    guestbookMore.hidden = guestbookDone;
+  } catch {
+    if (!guestbookSeen.size) guestbookList.textContent = 'Ucapan sementara tidak dapat dimuat.';
+    guestbookMore.hidden = false;
+  } finally {
+    guestbookBusy = false;
+    guestbookLoading.hidden = true;
+    guestbookMore.disabled = false;
+  }
+}
+guestbookMore.addEventListener('click', () => { void loadGuestbook(); });
+guestbookList.addEventListener('scroll', () => {
+  if (guestbookList.scrollTop + guestbookList.clientHeight >= guestbookList.scrollHeight - 120) void loadGuestbook();
+}, { passive: true });
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  nameInput.setCustomValidity(nameInput.value.trim() ? '' : 'Masukkan nama tamu.');
-  if (attendance.value === 'Hadir' && guestCount.value === '0') {
-    guestCount.setCustomValidity('Pilih minimal 1 tamu untuk konfirmasi hadir.');
+  if (!rsvpReady || !resolvedGuest || !invitationToken) {
+    rsvpStatus.textContent = 'Konfirmasi belum dapat disimpan. Gunakan tautan undangan personal dan coba lagi.';
+    return;
   }
   if (!form.reportValidity()) return;
-
-  const formData = new FormData(form);
-  const name = Array.from(String(formData.get('name') || '').trim()).slice(0, 80).join('');
-  const status = String(formData.get('attendance') || '');
-  const guests = status === 'Tidak Hadir' ? '0' : String(guestCount.value);
-  const note = String(formData.get('message') || '').trim();
-  const message = createRsvpMessage({ name, status, guests, note });
-  const adminNumber = configuredNumber;
-
-  form.hidden = true;
-  if (!adminNumber) {
-    setSuccessState('Pesan berhasil disiapkan', 'Kontak konfirmasi panitia belum dikonfigurasi. Pesan belum dikirim. Silakan kembali untuk meninjau atau mengubah isian.');
-    return;
+  rsvpSubmit.disabled = true;
+  rsvpStatus.textContent = 'Menyimpan konfirmasi…';
+  try {
+    const response = await fetch('/api/rsvp', {
+      method: 'POST', cache: 'no-store', credentials: 'same-origin', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: invitationToken, attendance: attendance.value === 'Hadir' ? 'attending' : 'not_attending',
+        guestCount: attendance.value === 'Hadir' ? Number(guestCount.value) : 0, message: messageInput.disabled ? '' : messageInput.value,
+        idempotencyKey })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.saved) {
+      rsvpStatus.textContent = result.error || 'Konfirmasi belum tersimpan. Silakan coba lagi.';
+      return;
+    }
+    idempotencyKey = crypto.randomUUID();
+    messageInput.value = '';
+    messageInput.dispatchEvent(new Event('input'));
+    rsvpStatus.textContent = result.publication === 'published'
+      ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan dan ucapan Anda telah ditampilkan.'
+      : result.publication === 'pending'
+        ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan. Ucapan Anda akan ditampilkan setelah mendapat persetujuan panitia.'
+        : 'Terima kasih! Konfirmasi kehadiran Anda telah berhasil disimpan.';
+    if (result.publication === 'published') void loadGuestbook(true);
+  } catch {
+    rsvpStatus.textContent = 'Konfirmasi belum tersimpan. Silakan coba lagi atau hubungi panitia.';
+  } finally {
+    rsvpSubmit.disabled = false;
   }
-  if (!/^\d{8,15}$/.test(adminNumber)) {
-    setSuccessState('Pesan belum dapat dibuka', 'Format nomor WhatsApp panitia belum valid. Pesan belum dikirim.');
-    return;
-  }
-
-  const whatsappUrl = `https://wa.me/${adminNumber}?text=${encodeURIComponent(message)}`;
-  setSuccessState('Pesan disiapkan di WhatsApp', 'WhatsApp terbuka dengan pesan yang sudah disiapkan. Tinjau lalu tekan Kirim sendiri; konfirmasi belum diterima panitia.', whatsappUrl);
-  window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-});
-
-document.querySelector('#back-home').addEventListener('click', () => {
-  successState.hidden = true;
-  form.hidden = false;
-  guestCount.disabled = attendance.value === 'Tidak Hadir';
-  guestCount.required = !guestCount.disabled;
-  noGuestsOption.hidden = !guestCount.disabled;
-  noGuestsOption.disabled = !guestCount.disabled;
-  guestCount.setCustomValidity('');
-  beginNavigationScroll('cover');
-  document.querySelector('#cover').scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth' });
 });

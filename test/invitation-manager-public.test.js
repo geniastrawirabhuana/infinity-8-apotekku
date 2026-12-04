@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
-const { createPublicInvitationManagerServer } = require('../lib/invitation-manager-public-server');
+const { configuredPublicOrigin, createPublicInvitationManagerServer } = require('../lib/invitation-manager-public-server');
 const { hashPassword, parsePasswordHash } = require('../lib/invitation-manager-auth');
 const { validateInvitationToken } = require('../lib/invitations');
 
@@ -16,6 +16,17 @@ const sessionSecret = 'cd'.repeat(32);
 const now = Date.UTC(2026, 11, 3, 0, 0, 0);
 const origin = 'https://manager.test.up.railway.app';
 
+test('public invitation origin requires HTTPS in production and an explicit private LAN origin in development', () => {
+  assert.equal(configuredPublicOrigin('http://localhost:3000', '', false), 'http://localhost:3000');
+  assert.equal(configuredPublicOrigin('http://192.168.1.12:3000', 'http://192.168.1.12:3000', false), 'http://192.168.1.12:3000');
+  for (const value of ['http://192.168.1.13:3000', 'http://8.8.8.8:3000', 'http://192.168.1.12:3001', 'http://user@192.168.1.12:3000', 'https://example.com/path']) {
+    assert.equal(configuredPublicOrigin(value, 'http://192.168.1.12:3000', false), '');
+  }
+  assert.equal(configuredPublicOrigin('http://localhost:3000', 'http://localhost:3000', true), '');
+  assert.equal(configuredPublicOrigin('http://192.168.1.12:3000', 'http://192.168.1.12:3000', true), '');
+  assert.equal(configuredPublicOrigin('https://example.com', '', true), 'https://example.com');
+});
+
 function launch(options = {}) {
   const server = createPublicInvitationManagerServer({
     secret,
@@ -24,6 +35,7 @@ function launch(options = {}) {
     passwordHash,
     sessionSecret,
     now: () => now,
+    allowUnregisteredGeneration: true,
     ...options
   });
   return new Promise((resolve, reject) => {
@@ -92,7 +104,8 @@ test('public manager enforces login, secure cookie, CSRF and logout, then genera
 
   const status = await request(app.port, '/api/status', { cookie });
   assert.equal(status.status, 200);
-  assert.deepEqual(status.json(), { maxInvitations: 150, canGenerate: true, publicUrlConfigured: true, secretConfigured: true });
+  assert.deepEqual(status.json(), { maxInvitations: 150, canGenerate: true, publicUrlConfigured: true,
+    publicOrigin: 'https://infinity-8-apotekku-web-production.up.railway.app', secretConfigured: true, databaseConfigured: false });
 
   const guests = Array.from({ length: 150 }, (_, index) => ({
     guestId: `G${String(index + 1).padStart(3, '0')}`,

@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>INFINITY 8 — Invitation Manager</title>
+  <title>INFINITY 8 — Event Management Dashboard</title>
   <link rel="stylesheet" href="/manager.css">
   <script src="/manager-core.js" defer></script>
   <script src="/manager.js" defer></script>
+  <script src="/dashboard.js" defer></script>
 </head>
 <body>
   <main class="manager-shell">
     <header class="page-header">
       <p class="eyebrow">APOTEKKU · PANEL PANITIA</p>
-      <h1>INFINITY 8 <span>Invitation Manager</span></h1>
-      <p>Kelola hingga 150 undangan personal.</p>
+      <h1>INFINITY 8 <span>Event Management Dashboard</span></h1>
+      <p>Kelola undangan, konfirmasi kehadiran, dan ucapan.</p>
       <button id="logout-button" class="button button-secondary logout-button" type="button" hidden>Keluar</button>
     </header>
 
@@ -31,8 +32,20 @@
     </section>
 
     <div id="manager-content" hidden>
+    <button type="button" class="button button-secondary dashboard-menu-toggle" id="dashboard-menu-toggle" aria-expanded="false" aria-controls="dashboard-nav">Menu administrasi</button>
+    <nav class="dashboard-nav" id="dashboard-nav" aria-label="Menu administrasi">
+      <button type="button" data-admin-view="overview">Dashboard</button>
+      <button type="button" data-admin-view="invitations">Invitation Manager</button>
+      <button type="button" data-admin-view="rsvp">RSVP Management</button>
+      <button type="button" data-admin-view="messages">Ucapan &amp; Doa</button>
+      <button type="button" data-admin-view="exports">Export Data</button>
+      <button type="button" data-admin-view="settings">Pengaturan</button>
+      <button type="button" data-admin-view="audit">Audit Log</button>
+    </nav>
+    <div class="dashboard-main">
+    <div id="dashboard-overview" class="dashboard-view panel" hidden><h2>Dashboard</h2><div id="dashboard-stats" class="dashboard-stats" aria-live="polite"></div><p id="dashboard-completeness" class="field-note">Rekap hanya mencakup undangan yang terdaftar.</p></div>
     <aside class="session-notice" role="status">
-      <strong>Sesi sementara.</strong> Daftar nama dan token hanya berada di memori halaman. Ekspor hasil sebelum refresh atau menutup tab.
+      <strong>Ekspor tautan undangan.</strong> Daftar baru di form dan URL lengkap berada di memori halaman hingga diekspor. Identitas yang sudah dibuat tersimpan di database, tetapi token lengkap tidak disimpan di sana.
     </aside>
     <aside id="configuration-notice" class="configuration-notice" role="status" aria-live="polite">Memeriksa konfigurasi lokal…</aside>
 
@@ -73,6 +86,7 @@
       </div>
       <div class="action-toolbar">
         <button id="generate-all" class="button button-primary" type="button" disabled>Generate Token</button>
+        <button id="recover-registered" class="button button-secondary" type="button" disabled>Buat Ulang URL Terdaftar</button>
         <button id="export-csv" class="button button-secondary" type="button" disabled>Ekspor CSV</button>
       </div>
       <p id="generate-note" class="field-note" aria-live="polite">Menunggu konfigurasi lokal.</p>
@@ -83,7 +97,14 @@
         </table>
       </div>
     </section>
+    <section class="panel" id="registered-guests-panel" aria-labelledby="registered-guests-title"><h2 id="registered-guests-title">Daftar tamu terdaftar</h2><p>Identitas persisten; token lengkap hanya tersedia pada CSV yang diekspor saat dibuat.</p><div class="toolbar"><input id="registered-search" type="search" aria-label="Cari tamu terdaftar" placeholder="Cari nama atau ID"><button type="button" id="registered-refresh" class="button button-secondary">Perbarui</button></div><div id="registered-guests-list" class="dashboard-table"></div><button id="registered-next" type="button" class="button button-secondary">Halaman berikutnya</button><details class="legacy-import"><summary>Impor daftar atau tautan lama ke registry</summary><p>CSV dua kolom guestId,guestName hanya menyimpan identitas. CSV tiga kolom guestId,guestName,invitationUrl juga memetakan token lama yang valid. Periksa pratinjau sebelum impor.</p><input id="registry-import-file" type="file" accept=".csv,text/csv" aria-label="Pilih CSV registry"><div id="registry-import-preview" class="preview-list" aria-live="polite"></div><button id="registry-import-confirm" class="button button-primary" type="button" disabled>Impor setelah periksa</button><p id="registry-import-status" role="status" aria-live="polite"></p></details></section>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
+    <section id="dashboard-rsvp" class="dashboard-view panel" hidden><h2>RSVP Management</h2><div class="toolbar"><input id="rsvp-search" type="search" placeholder="Cari nama atau ID" aria-label="Cari RSVP"><select id="rsvp-filter" aria-label="Filter kehadiran"><option value="all">Semua</option><option value="attending">Hadir</option><option value="not_attending">Tidak Hadir</option><option value="unconfirmed">Belum konfirmasi</option></select><select id="rsvp-sort" aria-label="Urutan RSVP"><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select><button id="rsvp-refresh" class="button button-secondary" type="button">Perbarui</button></div><div id="dashboard-rsvp-list" class="dashboard-table"></div><button id="rsvp-next" class="button button-secondary" type="button">Halaman berikutnya</button></section>
+    <section id="dashboard-messages" class="dashboard-view panel" hidden><h2>Ucapan &amp; Doa</h2><div class="toolbar"><input id="message-search" type="search" placeholder="Cari nama atau isi" aria-label="Cari ucapan"><select id="message-filter" aria-label="Filter status"><option value="all">Semua</option><option value="pending">Pending</option><option value="published">Published</option><option value="hidden">Hidden</option><option value="rejected">Rejected</option><option value="deleted">Deleted</option></select><select id="message-sort" aria-label="Urutan ucapan"><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select><input id="message-from" type="date" aria-label="Ucapan dari tanggal"><input id="message-to" type="date" aria-label="Ucapan sampai tanggal"><button id="message-refresh" class="button button-secondary" type="button">Perbarui</button></div><div id="dashboard-message-list" class="dashboard-table"></div><div class="toolbar"><button id="message-next" class="button button-secondary" type="button">Halaman berikutnya</button><button type="button" class="button button-secondary" data-bulk-status="published">Setujui pilihan</button><button type="button" class="button button-secondary" data-bulk-status="hidden">Sembunyikan pilihan</button></div><p id="bulk-status" role="status" aria-live="polite"></p></section>
+    <section id="dashboard-exports" class="dashboard-view panel" hidden><h2>Export Data</h2><p>File CSV UTF-8 hanya tersedia setelah login. Simpan di tempat yang aman.</p><div class="toolbar"><button type="button" class="button button-secondary" data-export="guests">Daftar undangan</button><button type="button" class="button button-secondary" data-export="rsvp">Seluruh RSVP</button><button type="button" class="button button-secondary" data-export="rsvp" data-status="attending">RSVP hadir</button><button type="button" class="button button-secondary" data-export="rsvp" data-status="not_attending">RSVP tidak hadir</button><button type="button" class="button button-secondary" data-export="rsvp" data-status="unconfirmed">Belum konfirmasi</button><button type="button" class="button button-secondary" data-export="messages">Seluruh ucapan</button><button type="button" class="button button-secondary" data-export="messages" data-status="published">Ucapan published</button><button type="button" class="button button-secondary" data-export="messages" data-status="pending">Ucapan pending</button></div></section>
+    <section id="dashboard-settings" class="dashboard-view panel" hidden><h2>Pengaturan</h2><form id="dashboard-settings-form"><label>Mode publikasi<select name="publication_mode"><option value="manual">Moderasi manual</option><option value="auto">Publikasi otomatis</option></select></label><label>Pengiriman ucapan<select name="guestbook_enabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label><label>Batas ucapan per undangan<input name="messages_per_guest" type="number" min="1" max="50" required></label><label>Batas panjang ucapan<input name="max_message_length" type="number" min="1" max="500" required></label><button class="button button-primary" type="submit">Simpan Pengaturan</button><p id="settings-status" role="status" aria-live="polite"></p></form></section>
+    <section id="dashboard-audit" class="dashboard-view panel" hidden><h2>Audit Log</h2><div id="dashboard-audit-list" class="dashboard-table"></div><button id="audit-next" class="button button-secondary" type="button">Halaman berikutnya</button></section>
+    </div>
     </div>
   </main>
 
