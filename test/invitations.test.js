@@ -150,3 +150,16 @@ test('frontend never reads plaintext guest parameters or stores identities and u
   assert.doesNotMatch(source, /INVITATION_TOKEN_SECRET|guestName\s*=\s*new URLSearchParams/);
   assert.doesNotMatch(html, /[?&]tamu=/);
 });
+
+test('RSVP frontend remains usable when randomUUID and modern Intl date styles are unavailable', async () => {
+  const source = await fs.readFile(require.resolve('../app.js'), 'utf8');
+  const html = await fs.readFile(require.resolve('../index.html'), 'utf8');
+  assert.match(source, /function createClientUuid\(\)/);
+  assert.match(source, /typeof secureCrypto\.randomUUID === 'function'/);
+  assert.match(source, /secureCrypto\.getRandomValues\(bytes\)/);
+  assert.match(source, /catch \{\s*guestbookTimeFormatter = new Intl\.DateTimeFormat/s);
+  assert.match(source, /void loadGuestbookConfig\(\);/);
+  assert.doesNotMatch(source, /(?:let|const) (?:idempotencyKey|submissionId) = crypto\.randomUUID\(\)/);
+  assert.match(html, /id="rsvp-submit"[\s\S]*id="rsvp-status"/);
+  assert.match(html, /app\.js\?v=wo051-rsvp-hotfix/);
+});
