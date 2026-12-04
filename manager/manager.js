@@ -14,6 +14,7 @@
   let isGenerating = false;
   let toastTimer = 0;
   let csrfToken = '';
+  let configurationError = '';
 
   const $ = (selector) => document.querySelector(selector);
   const singleForm = $('#single-form');
@@ -145,7 +146,7 @@
     const generateable = serverConfig.canGenerate;
     configNotice.dataset.state = generateable ? 'ready' : 'waiting';
     if (!serverAvailable) {
-      configNotice.textContent = 'Server lokal belum siap. Data yang sudah ditambahkan tetap hanya berada di sesi halaman.';
+      configNotice.textContent = configurationError || 'Konfigurasi administrator belum tersedia. Muat ulang halaman atau masuk kembali.';
     } else if (!serverConfig.secretConfigured) {
       configNotice.textContent = 'Generate Token nonaktif karena secret belum tersedia. Jangan memasukkan secret baru sebelum pemulihan secret produksi diputuskan.';
     } else if (!serverConfig.publicUrlConfigured) {
@@ -167,6 +168,7 @@
       if (!response.ok) throw new Error('Status lokal tidak tersedia.');
       const status = await response.json();
       serverAvailable = true;
+      configurationError = '';
       serverConfig = {
         canGenerate: status.canGenerate === true,
         secretConfigured: status.secretConfigured === true,
@@ -180,8 +182,9 @@
       for (const item of invitations) {
         if (!item.invitationUrl && recoverableGuests.some((guest) => guest.guestId === item.guestId && guest.guestName === item.guestName)) item.recovered = true;
       }
-    } catch {
+    } catch (error) {
       serverAvailable = false;
+      configurationError = error.message || 'Konfigurasi administrator gagal dimuat.';
       serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
       registeredIds = new Set();
       recoverableGuests = [];

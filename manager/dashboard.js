@@ -35,7 +35,15 @@
     table.append(head, body);
     return table;
   }
-  const date = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Makassar' }).format(new Date(value)) + ' WITA' : '—';
+  let dateFormatter;
+  try {
+    dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Makassar' });
+  } catch {
+    dateFormatter = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar'
+    });
+  }
+  const date = (value) => value ? dateFormatter.format(new Date(value)) + ' WITA' : '—';
 
   async function loadOverview() {
     const box = $('#dashboard-stats');

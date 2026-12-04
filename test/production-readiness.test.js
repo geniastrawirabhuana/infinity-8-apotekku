@@ -51,7 +51,10 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
     assert.equal(request.headers.host, 'invite.example.test');
     assert.equal(request.headers['x-forwarded-host'], 'invite.example.test');
     assert.equal(request.headers['x-forwarded-proto'], 'https');
-    response.writeHead(200, { 'Content-Type': 'text/plain', 'Set-Cookie': 'sid=ok; Path=/; HttpOnly' });
+    response.writeHead(200, { 'Content-Type': 'text/plain', 'Set-Cookie': [
+      '__Host-infinity8_manager=ok; Path=/; Secure; HttpOnly; SameSite=Strict',
+      'admin-preference=ok; Path=/; Secure; SameSite=Strict'
+    ] });
     response.end('admin');
   });
   await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
@@ -72,7 +75,9 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
       request.on('error', reject); request.end();
     });
     assert.equal(proxied.statusCode, 200);
-    assert.match(proxied.headers['set-cookie'][0], /Path=\/admin\//u);
+    assert.match(proxied.headers['set-cookie'][0], /^__Host-infinity8_manager=.*Path=\/;/u);
+    assert.doesNotMatch(proxied.headers['set-cookie'][0], /Path=\/admin\//u);
+    assert.match(proxied.headers['set-cookie'][1], /Path=\/admin\//u);
   } finally {
     await new Promise((resolve) => app.close(resolve));
     await new Promise((resolve) => upstream.close(resolve));

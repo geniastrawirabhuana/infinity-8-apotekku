@@ -163,3 +163,12 @@ test('RSVP frontend remains usable when randomUUID and modern Intl date styles a
   assert.match(html, /id="rsvp-submit"[\s\S]*id="rsvp-status"/);
   assert.match(html, /app\.js\?v=wo051-rsvp-hotfix/);
 });
+
+test('administrator assets are cache-busted and dashboard has an Intl fallback', async () => {
+  const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
+  const dashboard = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
+  for (const asset of ['manager.css', 'manager-core.js', 'manager.js', 'dashboard.js']) {
+    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo052-production-session-hotfix`));
+  }
+  assert.match(dashboard, /catch \{\s*dateFormatter = new Intl\.DateTimeFormat/s);
+});

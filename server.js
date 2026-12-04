@@ -50,7 +50,13 @@ function proxyAdminRequest(request, response) {
   const proxy = transport.request({ protocol: target.protocol, hostname: target.hostname, port: target.port || undefined, method: request.method, path: targetPath, headers }, (upstream) => {
     const outHeaders = { ...upstream.headers };
     if (Array.isArray(outHeaders['set-cookie'])) {
-      outHeaders['set-cookie'] = outHeaders['set-cookie'].map((value) => value.replace(/Path=\//giu, 'Path=/admin/'));
+      outHeaders['set-cookie'] = outHeaders['set-cookie'].map((value) => {
+        // __Host- cookies are rejected by browsers unless Path is exactly "/".
+        // They remain host-only and secure, so exposing the cookie value to the
+        // public application is prevented by HttpOnly and ignored server-side.
+        if (/^__Host-/u.test(value)) return value;
+        return value.replace(/Path=\//giu, 'Path=/admin/');
+      });
     }
     if (outHeaders.location && outHeaders.location.startsWith('/')) outHeaders.location = `/admin${outHeaders.location}`;
     response.writeHead(upstream.statusCode || 502, outHeaders);
