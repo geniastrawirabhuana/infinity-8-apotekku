@@ -25,6 +25,9 @@ async function main() {
   try {
     const existing = await pool.query("SELECT count(*)::int AS count FROM guests WHERE guest_id LIKE 'DEMO052-%'");
     if (existing.rows[0].count) throw new Error('Demo records already exist; preserving them without modification.');
+    const contentRow = await pool.query('SELECT draft FROM website_content_state WHERE singleton = true');
+    const editorDraft = contentRow.rows[0]?.draft;
+    if (!editorDraft || editorDraft.rundown?.length !== 13) throw new Error('Original agenda unavailable.');
     const { year, month, day, hour, minute } = currentWita();
     const nowStart = shiftTime(hour, minute, -2);
     const nowEnd = shiftTime(hour, minute, 5);
@@ -32,16 +35,13 @@ async function main() {
     const nextEnd = shiftTime(hour, minute, 15);
     const date = `${year}-${month}-${day}`;
     const syntheticContent = {
-      event: { name: 'SIMULASI UAT WO-052 — LOKAL', theme: 'Demo lokal · bukan informasi produksi', tagline: 'Peduli Tanpa Henti', description: 'Konten sintetis untuk pemeriksaan lokal.', date, registrationTime: nowStart, startTime: nowStart, endTime: nextEnd, countdownTarget: `${date}T${nextStart}:00+08:00`, visible: true },
-      rundown: [
-        { id: 'demo-live-now', start: nowStart, end: nowEnd, title: 'Agenda simulasi yang sedang berlangsung', description: 'Indikator dan progress bar ini hanya untuk UAT lokal.', icon: '◆', visible: true },
-        { id: 'demo-next-agenda', start: nextStart, end: nextEnd, title: 'Agenda simulasi berikutnya', description: 'Jeda sebelum agenda ini dimulai.', icon: '✦', visible: true }
-      ],
+      event: { name: 'INFINITY 8 - 8th Anniversary ApotekKU', theme: 'Charity for Humanity', tagline: 'Peduli Tanpa Henti', description: '', date: '2026-12-30', registrationTime: '', startTime: '', endTime: '', countdownTarget: '2026-12-30T00:00:00+08:00', visible: true },
+      rundown: editorDraft.rundown.map((item, index) => ({ ...item, id: `demo-${index + 1}`, start: shiftTime(hour, minute, index * 2 - 2), end: shiftTime(hour, minute, index * 2), description: '' })),
       location: { venue: 'Aston Denpasar Hotel & Convention Center', address: 'Jalan Gatot Subroto Barat No. 283 Denpasar, Bali 80111 Indonesia', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Aston%20Denpasar%20Hotel%20%26%20Convention%20Center', mapsEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3944.5446294893322!2d115.20359527415319!3d-8.639638087849951!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd2409b05b69a35%3A0xaa9f26310a950b49!2sAston%20Denpasar%20Hotel%20%26%20Convention%20Center!5e0!3m2!1sid!2sid', active: true },
       contact: { name: 'Kontak UAT (contoh)', whatsapp: '6200000000000', message: 'Pesan simulasi UAT lokal.', active: false },
-      gallery: [],
-      cover: { logo: 'assets/brand/infinity/01_Logo_Vertikal/Infinity_vertikal_merah.svg', theme: 'Charity for Humanity', tagline: 'Peduli Tanpa Henti', logoVisible: true },
-      footer: { contact: 'Konten footer sintetis UAT lokal', instagram: '', website: '', links: [] },
+      gallery: editorDraft.gallery,
+      cover: { logo: 'assets/logo/logo.png', theme: 'Charity for Humanity', tagline: 'Peduli Tanpa Henti', logoVisible: true },
+      footer: { contact: '', instagram: '', website: '', links: [] },
       rundownOverride: { mode: 'automatic', agendaId: '', status: '' }
     };
     const guests = [];
@@ -63,7 +63,7 @@ async function main() {
     }
     await pool.query("INSERT INTO guestbook_messages (guest_ref, guest_name, message, status, invitation_source, submission_id) VALUES ($1,$2,'Ucapan menunggu moderasi (demo lokal).','pending','personal',$3),($4,$5,'Ucapan disembunyikan (demo lokal).','hidden','personal',$6)", [guests[0].id, guests[0].guestName, crypto.randomUUID(), guests[1].id, guests[1].guestName, crypto.randomUUID()]);
     await pool.query('UPDATE website_content_state SET published = $1::jsonb, published_at = now(), published_by = $2 WHERE singleton = true', [JSON.stringify(syntheticContent), 'local-wo052-seed']);
-    process.stdout.write(JSON.stringify({ demoDatabase: 'infinity8_wo052_demo', guests: guests.map(({ guestId, guestName, code }) => ({ guestId, guestName, url: `http://127.0.0.1:3000/u/${code}` })), rsvpRecords: 2, publishedMessages: 6, pendingMessages: 1, hiddenMessages: 1, publishedContent: 'synthetic-demo', liveAgenda: 'demo-live-now', nextAgenda: 'demo-next-agenda' }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ demoDatabase: 'infinity8_wo052_demo', guests: guests.map(({ guestId, guestName, code }) => ({ guestId, guestName, url: `http://127.0.0.1:${process.env.WO052_WEB_PORT || 3001}/u/${code}` })), rsvpRecords: 2, publishedMessages: 6, pendingMessages: 1, hiddenMessages: 1, publishedContent: 'synthetic-demo', liveAgenda: 'demo-1', nextAgenda: 'demo-2' }, null, 2) + '\n');
   } finally { await pool.end(); }
 }
 

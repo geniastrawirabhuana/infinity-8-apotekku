@@ -74,11 +74,12 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal((await (await request('/api/admin/settings', 'GET', undefined, cookie)).json()).publication_mode, 'auto');
     const contentResponse = await request('/api/admin/website-content', 'GET', undefined, cookie);
     const contentState = await contentResponse.json();
-    websiteContentBefore = contentState;
+    websiteContentBefore = structuredClone(contentState);
     assert.equal(contentResponse.status, 200);
     assert.equal(contentState.published, null);
     const websiteDraft = contentState.draft;
     websiteDraft.event.visible = true;
+    websiteDraft.event.tagline = 'Peduli Tanpa Henti';
     const savedDraft = await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
     assert.deepEqual(await savedDraft.json(), { saved: true });
     const preview = await request('/api/admin/website-content/preview', 'POST', { content: websiteDraft }, cookie, csrf);
@@ -93,9 +94,12 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
       assert.equal(publicPayload.content.event.visible, true);
       assert.equal(Object.hasOwn(publicPayload, 'draft'), false);
     } finally { await new Promise((resolve) => publicServer.close(resolve)); }
+    const publishedTagline = websiteDraft.event.tagline;
     websiteDraft.event.tagline = 'Draft only';
     await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
-    assert.equal((await pool.query('SELECT published->\'event\'->>\'tagline\' AS tagline FROM website_content_state WHERE singleton = true')).rows[0].tagline, contentState.draft.event.tagline);
+    const contentRows = (await pool.query('SELECT draft->\'event\'->>\'tagline\' AS draft_tagline, published->\'event\'->>\'tagline\' AS published_tagline FROM website_content_state WHERE singleton = true')).rows[0];
+    assert.equal(contentRows.draft_tagline, 'Draft only');
+    assert.equal(contentRows.published_tagline, publishedTagline);
     const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
     assert.equal(saved.saved, true);
     assert.equal(saved.publication, 'published');

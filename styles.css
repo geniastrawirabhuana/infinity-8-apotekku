@@ -326,6 +326,16 @@ a {
   object-fit: contain;
 }
 
+.cover-apotekku-logo {
+  display: block;
+  width: min(132px, 38vw);
+  height: auto;
+  max-height: 64px;
+  object-fit: contain;
+  margin: -0.55rem auto 0.7rem;
+}
+.cover-apotekku-logo[hidden] { display: none; }
+
 .cover-theme {
   display: flex;
   width: 100%;

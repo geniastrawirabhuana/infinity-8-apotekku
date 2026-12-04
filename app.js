@@ -383,8 +383,11 @@ if (!invitationToken && !invitationCode) {
 }
 if (invitationToken) void resolveGuestFromToken(invitationToken);
 
-let eventDate = NaN;
+// The confirmed event date remains usable while the committee finalizes the hour.
+let eventDate = Date.parse('2026-12-30T00:00:00+08:00');
 let serverClockOffset = 0;
+const localWitaSimulation = /^(?:127\.0\.0\.1|localhost)$/u.test(window.location.hostname)
+  ? new URLSearchParams(window.location.search).get('simulateWita') : null;
 const countdownDays = document.querySelector('#countdown-days');
 const countdownHours = document.querySelector('#countdown-hours');
 const countdownMinutes = document.querySelector('#countdown-minutes');
@@ -678,6 +681,37 @@ rundownLiveNote.setAttribute('aria-live', 'polite');
 rundownSection.querySelector('.section-heading').append(rundownLiveNote);
 let publishedWebsiteContent = null;
 let rundownTimer = 0;
+const approvedAgendaNames = [
+  'Registrasi barcode, coffee break, dan pembukaan pameran',
+  'Pembukaan, doa lintas agama, Indonesia Raya, dan Mars ApotekKU',
+  'Video Laporan Kebaikan berdasarkan Tri Hita Karana',
+  'Sambutan Ketua Panitia, perwakilan pemerintah, dan perwakilan prinsipal',
+  'Arahan visi ApotekKU oleh Direktur Utama menuju 200 outlet pada 2030',
+  'Deklarasi GPP Bintang 5 untuk 100 outlet',
+  'Penyerahan simbolis program kepada perwakilan penerima',
+  'Potong tumpeng',
+  'Hiburan InsanKU dan ramah tamah',
+  'Makan siang dan kunjungan pameran',
+  'Penampilan guest star KIS Band',
+  'Pengumuman undian member',
+  'Foto bersama dan penutupan'
+];
+function renderApprovedAgendaFallback() {
+  const fragment = document.createDocumentFragment();
+  for (const title of approvedAgendaNames) {
+    const row = document.createElement('article'); row.className = 'timeline-item';
+    const time = document.createElement('span'); time.className = 'timeline-time';
+    time.textContent = '—'; time.setAttribute('aria-label', 'Jam belum dipublikasikan');
+    const point = document.createElement('span'); point.className = 'timeline-point'; point.setAttribute('aria-hidden', 'true'); point.textContent = '◆';
+    const body = document.createElement('div'); body.className = 'timeline-card';
+    const heading = document.createElement('h3'); heading.textContent = title;
+    body.append(heading); row.append(time, point, body); fragment.append(row);
+  }
+  rundownTimeline.replaceChildren(fragment);
+  rundownDescription.textContent = '';
+}
+renderApprovedAgendaFallback();
+updateCountdown();
 
 function safePublicUrl(value, hosts) {
   try {
@@ -687,7 +721,7 @@ function safePublicUrl(value, hosts) {
 }
 
 function renderRundown(content) {
-  const agenda = content.rundown.filter((item) => item.visible);
+  const agenda = Array.isArray(content.rundown) ? content.rundown.filter((item) => item.visible) : [];
   rundownTimeline.replaceChildren();
   const cards = document.createDocumentFragment();
   for (const item of agenda) {
@@ -721,9 +755,18 @@ function renderRundown(content) {
     row.append(time, point, body);
     cards.append(row);
   }
+  if (!agenda.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'Rundown sedang dipersiapkan.';
+    rundownTimeline.append(empty);
+  }
   rundownTimeline.append(cards);
   rundownDescription.textContent = content.event.startTime ? `Acara dimulai pukul ${content.event.startTime} WITA.` : '';
-  rundownSection.hidden = agenda.length === 0;
+  // Keep the approved section shell visible when no published agenda exists.
+  // Only agenda rows are empty; the section itself is never removed by a
+  // transient API failure.
+  rundownSection.hidden = false;
   updateRundownState();
 }
 
@@ -790,21 +833,15 @@ function applyWebsiteContent(content) {
   document.querySelector('#event-time-caption').textContent = timeText ? 'WITA' : '';
   timeDetail.hidden = !timeText;
   if (details[2]) { document.querySelector('#event-venue').textContent = location.venue || ''; document.querySelector('#event-address').textContent = location.address || ''; details[2].hidden = !location.venue; }
-  const target = event.countdownTarget || (event.date && event.startTime ? `${event.date}T${event.startTime}:00+08:00` : '');
+  const target = event.countdownTarget || (event.date ? `${event.date}T${event.startTime || '00:00'}:00+08:00` : '');
   eventDate = target ? Date.parse(target) : NaN;
   document.querySelector('.countdown-card').hidden = !Number.isFinite(eventDate);
   updateCountdown();
 
-  const coverPicture = document.querySelector('.cover-logo');
-  coverPicture.hidden = cover.logoVisible === false;
-  if (cover.logo) {
-    const logoIsPng = cover.logo.toLowerCase().endsWith('.png');
-    for (const source of coverPicture.querySelectorAll('source')) {
-      source.srcset = cover.logo;
-      source.type = logoIsPng ? 'image/png' : 'image/svg+xml';
-    }
-    coverPicture.querySelector('img').src = cover.logo;
-  }
+  // The INFINITY 8 artwork is permanent; CMS controls the additional brand logo.
+  const secondaryLogo = document.querySelector('#cover-apotekku-logo');
+  secondaryLogo.hidden = cover.logoVisible === false || !cover.logo;
+  if (cover.logo) secondaryLogo.src = `/${cover.logo.startsWith('assets/brand/') ? 'assets/logo/logo.png' : cover.logo}`;
   document.querySelector('.cover-theme').textContent = cover.theme || '';
   document.querySelector('.cover-tagline').textContent = cover.tagline || '';
 
@@ -826,8 +863,8 @@ function applyWebsiteContent(content) {
   locationDirections.href = directionsUrl;
   locationDirections.hidden = !directionsUrl || !locationIsActive;
 
-  const galleryItems = gallery.filter((item) => item.visible && (item.videoUrl || item.imageUrl));
-  videoGrid.replaceChildren();
+  const galleryItems = gallery.filter((item) => item.visible);
+  if (galleryItems.length) videoGrid.replaceChildren();
   for (const [index, item] of galleryItems.entries()) {
     const card = document.createElement('article');
     card.className = 'video-card';
@@ -838,9 +875,11 @@ function applyWebsiteContent(content) {
     const number = document.createElement('span'); number.className = 'video-number'; number.textContent = `VIDEO ${String(index + 1).padStart(2, '0')}`;
     const title = document.createElement('h3'); title.textContent = item.title;
     const description = document.createElement('p'); description.textContent = item.description;
-    card.append(thumb, number, title, description); prepareGalleryCard(card); videoGrid.append(card);
+    card.append(thumb, number, title, description);
+    if (item.videoUrl || item.imageUrl) prepareGalleryCard(card);
+    videoGrid.append(card);
   }
-  gallerySection.hidden = galleryItems.length === 0;
+  gallerySection.hidden = gallery.length > 0 && galleryItems.length === 0;
   document.querySelector('#gallery-title').textContent = 'Galeri';
   document.querySelector('#gallery-description').textContent = galleryItems.length ? '' : '';
 
@@ -872,10 +911,19 @@ async function loadWebsiteContent() {
     if (!response.ok) return;
     const payload = await response.json();
     if (!payload.published || !payload.content) return;
+    const candidate = payload.content;
     const serverTime = Date.parse(payload.serverNow);
     if (Number.isFinite(serverTime)) serverClockOffset = serverTime - Date.now();
-    applyWebsiteContent(payload.content);
-  } catch { /* Unpublished sections remain hidden when public content is unavailable. */ }
+    if (localWitaSimulation && /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u.test(localWitaSimulation)) {
+      const simulated = Date.parse(`${localWitaSimulation.length === 16 ? `${localWitaSimulation}:00` : localWitaSimulation}+08:00`);
+      if (Number.isFinite(simulated)) serverClockOffset = simulated - Date.now();
+    }
+    applyWebsiteContent(candidate);
+  } catch {
+    // The HTML contains the last approved fallback content. Keep it visible
+    // when CMS/API is unavailable; unpublished CMS fields are never rendered
+    // by this path.
+  }
 }
 void loadWebsiteContent();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void loadWebsiteContent(); });

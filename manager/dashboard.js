@@ -312,7 +312,7 @@
       const result = await api('/api/admin/website-content/preview', { method: 'POST', body: JSON.stringify({ content: readWebsiteDraft() }) });
       const content = result.preview;
       const logo = dialog.querySelector('[data-preview-logo]');
-      logo.src = content.cover.logo || '';
+      logo.src = content.cover.logo ? adminPath(`/${content.cover.logo}`) : '';
       logo.hidden = !content.cover.logo || content.cover.logoVisible === false;
       dialog.querySelector('#website-content-preview-title').textContent = content.event.name || content.cover.theme || 'INFINITY 8';
       dialog.querySelector('[data-preview-theme]').textContent = [content.event.theme, content.cover.tagline || content.event.tagline].filter(Boolean).join(' · ');

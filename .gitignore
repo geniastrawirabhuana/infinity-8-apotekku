@@ -8,4 +8,8 @@ Thumbs.db
 /data/
 /output/
 /qa-screenshots/
+/wo052-qa/
+/wo052-*.png
+/.wo052-qa-profile/
+/.wo052-pg-hba.conf
 /assets/backgrounds/*.jpeg
