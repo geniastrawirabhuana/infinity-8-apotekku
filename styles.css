@@ -2084,29 +2084,38 @@ body::after,
 .countdown-clock-grid b { display: inline-flex; align-items: center; white-space: nowrap; }
 .countdown-digit {
   position: relative;
-  display: inline-grid;
+  display: inline-block;
   min-width: .56em;
   height: 1em;
-  overflow: hidden;
-  perspective: 420px;
-  transform-style: preserve-3d;
   font: inherit;
   line-height: inherit;
   color: inherit;
   font-variant-numeric: tabular-nums;
-  will-change: transform;
+  vertical-align: top;
+}
+.countdown-digit-current {
+  display: block;
+  width: 100%;
+  height: 1em;
+  text-align: center;
+}
+.countdown-flip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 420px;
+  transform-style: preserve-3d;
+  pointer-events: none;
 }
 .countdown-digit-face {
   position: absolute;
   inset: 0;
   display: grid;
-  height: 1em;
   place-items: center;
-  overflow: hidden;
+  height: 1em;
   font: inherit;
   line-height: inherit;
   color: inherit;
-  transform-origin: 50% 50%;
   backface-visibility: hidden;
   transform-style: preserve-3d;
 }
@@ -2115,10 +2124,10 @@ body::after,
 .countdown-digit-face.old-bottom,
 .countdown-digit-face.new-bottom { clip-path: inset(50% 0 0); transform-origin: 50% 0; }
 .countdown-digit-face.new-top { transform: rotateX(90deg); }
-.countdown-digit.is-flipping .old-top { animation: split-flap-old-top 250ms ease-in forwards; }
-.countdown-digit.is-flipping .new-top { animation: split-flap-new-top 250ms 250ms ease-out forwards; }
-.countdown-digit.is-flipping .old-bottom { animation: split-flap-old-bottom 250ms ease-in forwards; }
-.countdown-digit.is-flipping .new-bottom { animation: split-flap-new-bottom 250ms 250ms ease-out forwards; }
+.countdown-flip .old-top { animation: split-flap-old-top 250ms ease-in forwards; }
+.countdown-flip .new-top { animation: split-flap-new-top 250ms 250ms ease-out forwards; }
+.countdown-flip .old-bottom { animation: split-flap-old-bottom 250ms ease-in forwards; }
+.countdown-flip .new-bottom { animation: split-flap-new-bottom 250ms 250ms ease-out forwards; }
 @keyframes split-flap-old-top { to { transform: rotateX(-90deg); } }
 @keyframes split-flap-new-top { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
 @keyframes split-flap-old-bottom { to { transform: rotateX(90deg); } }

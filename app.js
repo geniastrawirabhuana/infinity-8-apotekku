@@ -421,30 +421,24 @@ const updateCountdownNumber = (element, value) => {
   if (countdownValues.get(element) === value) return;
   const previous = countdownValues.get(element) || element.textContent || '--';
   countdownValues.set(element, value);
-  const oldDigits = [...element.children];
+  const oldDigits = [...element.children].filter((node) => node.classList.contains('countdown-digit'));
   const digits = [...value].map((digit, index) => {
     const wrapper = oldDigits[index] || document.createElement('span');
     wrapper.className = 'countdown-digit';
     wrapper.setAttribute('aria-hidden', 'true');
-    if (!oldDigits[index]) {
-      for (const part of ['old-top', 'old-bottom', 'new-top', 'new-bottom']) {
-        const face = document.createElement('span');
-        face.className = `countdown-digit-face ${part}`;
-        wrapper.append(face);
-      }
-    }
+    let current = wrapper.querySelector('.countdown-digit-current');
+    if (!current) { current = document.createElement('span'); current.className = 'countdown-digit-current'; wrapper.append(current); }
     const changed = previous[index] !== digit && previous !== '--';
-    wrapper.dataset.digit = digit;
-    wrapper.querySelector('.old-top').textContent = previous[index] || digit;
-    wrapper.querySelector('.old-bottom').textContent = previous[index] || digit;
-    wrapper.querySelector('.new-top').textContent = digit;
-    wrapper.querySelector('.new-bottom').textContent = digit;
-    wrapper.classList.remove('is-flipping');
+    const oldDigit = current.textContent || previous[index] || digit;
+    current.textContent = digit;
+    wrapper.querySelector('.countdown-flip')?.remove();
     if (!motionPreference.matches && countdownIsVisible && document.visibilityState === 'visible' && changed) {
-      countdownAnimations.get(wrapper)?.cancel?.();
-      wrapper.classList.add('is-flipping');
-      const timer = window.setTimeout(() => wrapper.classList.remove('is-flipping'), 520);
-      countdownAnimations.set(wrapper, { cancel: () => window.clearTimeout(timer) });
+      const flip = document.createElement('span'); flip.className = 'countdown-flip';
+      for (const part of ['old-top', 'old-bottom', 'new-top', 'new-bottom']) {
+        const face = document.createElement('span'); face.className = `countdown-digit-face ${part}`; face.textContent = part.startsWith('old') ? oldDigit : digit; flip.append(face);
+      }
+      wrapper.append(flip);
+      window.setTimeout(() => { flip.remove(); current.textContent = digit; }, 520);
     }
     return wrapper;
   });
