@@ -170,7 +170,7 @@ test('RSVP frontend remains usable when randomUUID and modern Intl date styles a
   assert.match(source, /void loadGuestbookConfig\(\);/);
   assert.doesNotMatch(source, /(?:let|const) (?:idempotencyKey|submissionId) = crypto\.randomUUID\(\)/);
   assert.match(html, /id="rsvp-submit"[\s\S]*id="rsvp-status"/);
-  assert.match(html, /app\.js\?v=wo052-[a-z0-9-]+/u);
+  assert.match(html, /app\.js\?v=wo060-[a-z0-9-]+/u);
 });
 
 test('administrator assets are cache-busted and dashboard has an Intl fallback', async () => {
@@ -178,9 +178,9 @@ test('administrator assets are cache-busted and dashboard has an Intl fallback',
   const dashboard = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
   const css = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   for (const asset of ['manager.css', 'manager.js', 'dashboard.js']) {
-    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo059-security-[a-z0-9-]+`, 'u'));
+    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo060-[a-z0-9-]+`, 'u'));
   }
-  assert.match(html, /manager-core\.js\?v=wo059-security-[a-z0-9-]+/);
+  assert.match(html, /manager-core\.js\?v=wo060-[a-z0-9-]+/);
   assert.match(html, /<form id="login-form"[^>]*method="post"[^>]*action="\/admin\/api\/auth\/login"/u);
   assert.match(html, /<fieldset id="login-fields" disabled>/u);
   assert.match(html, /type="submit" disabled>Masuk ke dashboard/u);

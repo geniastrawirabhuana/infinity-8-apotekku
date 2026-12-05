@@ -28,3 +28,28 @@ test('WO-052 preserves the approved invitation shell and three gallery cards', (
   assert.match(html, /class="site-footer"/u);
   assert.match(html, /id="site-nav"/u);
 });
+
+test('WO-060 uses lazy, allowlisted Google Drive playback and clears the iframe on modal close', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(html, /id="video-modal-frame"[^>]*allowfullscreen[^>]*hidden/u);
+  assert.doesNotMatch(html, /id="video-modal-frame"[^>]*\ssrc=/u);
+  assert.match(html, /id="video-modal-loading"/u);
+  assert.match(app, /videoModalFrame\.src = drivePreviewUrl/u);
+  assert.match(app, /videoModalFrame\.removeAttribute\('src'\)/u);
+  const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  assert.match(styles, /#video-modal-frame\[hidden\][\s\S]{0,40}\{\s*display:\s*none/u);
+  assert.match(server, /frame-src https:\/\/www\.google\.com https:\/\/drive\.google\.com/u);
+  const manager = fs.readFileSync(path.join(root, 'lib/invitation-manager-public-server.js'), 'utf8');
+  assert.match(manager, /frame-src https:\/\/drive\.google\.com/u);
+  const adminHtml = fs.readFileSync(path.join(root, 'manager/index.html'), 'utf8');
+  const dashboard = fs.readFileSync(path.join(root, 'manager/dashboard.js'), 'utf8');
+  assert.match(adminHtml, /URL sharing Google Drive didukung/u);
+  assert.match(adminHtml, /id="gallery-preview-frame"[^>]*hidden/u);
+  assert.doesNotMatch(adminHtml, /id="gallery-preview-frame"[^>]*\ssrc=/u);
+  assert.match(dashboard, /normalizeGoogleDriveVideoUrl\(item\.videoUrl\)/u);
+  assert.match(dashboard, /frame\.removeAttribute\('src'\)/u);
+  assert.match(adminHtml, /manager\.js\?v=wo060-drive-player-1/u);
+});

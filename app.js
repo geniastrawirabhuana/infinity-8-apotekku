@@ -254,14 +254,46 @@ motionPreference.addEventListener?.('change', (event) => {
 
 const videoModal = document.querySelector('#video-modal');
 const videoModalTitle = document.querySelector('#video-modal-title');
+const videoModalDescription = document.querySelector('#video-modal-description');
 const videoModalPlayer = document.querySelector('#video-modal-player');
+const videoModalFrame = document.querySelector('#video-modal-frame');
+const videoModalLoading = document.querySelector('#video-modal-loading');
 const videoModalPreview = videoModal.querySelector('.video-modal-preview');
 const videoModalExternal = document.querySelector('#video-modal-external');
 const videoGrid = document.querySelector('#video-grid');
 let modalCloseTimer = 0;
+function normalizeGoogleDriveVideoUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 2048) return '';
+  let url;
+  try { url = new URL(value); } catch { return ''; }
+  if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'drive.google.com' || url.username || url.password) return '';
+  let id = '';
+  const filePath = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,200})\/(?:view|preview)\/?$/u);
+  if (filePath) id = filePath[1];
+  else if (url.pathname === '/open') id = url.searchParams.get('id') || '';
+  if (!/^[A-Za-z0-9_-]{10,200}$/u.test(id)) return '';
+  const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
+  const resourceKey = url.searchParams.get('resourcekey') || url.searchParams.get('resourceKey') || '';
+  if (resourceKey && /^[A-Za-z0-9_-]{1,200}$/u.test(resourceKey)) preview.searchParams.set('resourcekey', resourceKey);
+  return preview.toString();
+}
+function googleDriveViewUrl(previewUrl) {
+  const match = previewUrl.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,200})\/preview(?:\?resourcekey=([A-Za-z0-9_-]{1,200}))?$/u);
+  if (!match) return '';
+  const view = new URL(`https://drive.google.com/file/d/${match[1]}/view`);
+  if (match[2]) view.searchParams.set('resourcekey', match[2]);
+  return view.toString();
+}
+videoModalFrame.addEventListener('load', () => { if (videoModalFrame.hasAttribute('src')) videoModalLoading.hidden = true; });
+function stopGoogleDrivePlayer() {
+  videoModalFrame.removeAttribute('src');
+  videoModalFrame.hidden = true;
+  videoModalLoading.hidden = true;
+}
 const closeVideoModal = () => {
   if (!videoModal.open || modalCloseTimer) return;
   videoModalPlayer.pause();
+  stopGoogleDrivePlayer();
   if (motionPreference.matches) {
     videoModal.close();
     return;
@@ -284,6 +316,7 @@ videoModal.addEventListener('close', () => {
   videoModalPlayer.pause();
   videoModalPlayer.removeAttribute('src');
   videoModalPlayer.load();
+  stopGoogleDrivePlayer();
   videoModalPlayer.hidden = true;
   videoModalPreview.hidden = false;
   videoModalExternal.hidden = true;
@@ -305,16 +338,30 @@ function activateGalleryCard(card) {
   });
   card.setAttribute('aria-pressed', 'true');
   videoModalTitle.textContent = card.querySelector('h3').textContent;
+  videoModalDescription.textContent = card.querySelector('p')?.textContent || '';
   const videoUrl = card.dataset.videoUrl || '';
   videoModalPlayer.pause();
   videoModalPlayer.removeAttribute('src');
   videoModalPlayer.load();
+  stopGoogleDrivePlayer();
+  const drivePreviewUrl = normalizeGoogleDriveVideoUrl(videoUrl);
   const isDirectVideo = /\.(?:mp4|webm|ogg)(?:$|\?)/iu.test(videoUrl);
+  const isDriveVideo = Boolean(drivePreviewUrl);
   videoModalPlayer.hidden = !isDirectVideo;
-  videoModalPreview.hidden = isDirectVideo;
+  videoModalPreview.hidden = isDirectVideo || isDriveVideo;
+  videoModalFrame.hidden = !isDriveVideo;
   videoModalExternal.hidden = !videoUrl || isDirectVideo;
-  if (videoUrl && isDirectVideo) videoModalPlayer.src = videoUrl;
-  if (videoUrl && !isDirectVideo) videoModalExternal.href = videoUrl;
+  if (isDirectVideo) videoModalPlayer.src = videoUrl;
+  if (isDriveVideo) {
+    videoModalExternal.href = googleDriveViewUrl(drivePreviewUrl);
+    videoModalExternal.textContent = 'Buka di Google Drive';
+    videoModalLoading.hidden = false;
+    videoModalFrame.title = videoModalTitle.textContent;
+    videoModalFrame.src = drivePreviewUrl;
+  } else if (videoUrl && !isDirectVideo) {
+    videoModalExternal.href = videoUrl;
+    videoModalExternal.textContent = 'Buka video';
+  }
   videoModal.classList.remove('is-closing');
   if (!videoModal.open) videoModal.showModal();
 }
@@ -924,7 +971,7 @@ function applyWebsiteContent(content) {
   for (const [index, item] of galleryItems.entries()) {
     const card = document.createElement('article');
     card.className = 'video-card';
-    card.dataset.videoUrl = safePublicUrl(item.videoUrl, ['www.youtube.com', 'youtube.com', 'youtu.be', 'player.vimeo.com', 'vimeo.com']);
+    card.dataset.videoUrl = normalizeGoogleDriveVideoUrl(item.videoUrl) || safePublicUrl(item.videoUrl, ['www.youtube.com', 'youtube.com', 'youtu.be', 'player.vimeo.com', 'vimeo.com', 'infinity8.apotekku.com']);
     const thumb = document.createElement('div'); thumb.className = 'video-thumb';
     if (item.thumbnail || item.imageUrl) { const img = document.createElement('img'); img.src = safePublicUrl(item.thumbnail || item.imageUrl, ['infinity8.apotekku.com']); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; thumb.append(img); }
     const play = document.createElement('span'); play.className = 'play-button'; play.setAttribute('aria-hidden', 'true'); play.textContent = '▶'; thumb.append(play);

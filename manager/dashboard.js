@@ -367,8 +367,10 @@
       grid.append(editorField('Judul', 'title', item.title, 'text', 120), editorField('Deskripsi', 'description', item.description, 'textarea'),
         editorField('URL video', 'videoUrl', item.videoUrl, 'url', 2048), editorField('URL gambar', 'imageUrl', item.imageUrl, 'url', 2048),
         editorField('Thumbnail', 'thumbnail', item.thumbnail, 'url', 2048), editorField('Tampilkan video', 'visible', item.visible !== false, 'checkbox'));
+      const preview = document.createElement('button'); preview.type = 'button'; preview.className = 'button button-secondary'; preview.dataset.rowAction = 'preview-gallery'; preview.dataset.rowIndex = String(index); preview.textContent = 'Preview video'; preview.disabled = !item.videoUrl;
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button button-secondary'; remove.dataset.rowAction = 'remove-gallery'; remove.dataset.rowIndex = String(index); remove.textContent = 'Hapus video';
-      card.append(legend, grid, remove); box.append(card);
+      const actions = document.createElement('div'); actions.className = 'toolbar'; actions.append(preview, remove);
+      card.append(legend, grid, actions); box.append(card);
     });
   }
   function renderFooterLinks(items) {
@@ -428,10 +430,69 @@
     websiteDraft = content; renderGalleryEditor(content.gallery);
   });
   $('#website-gallery-editor').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-row-action="remove-gallery"]'); if (!button) return;
-    const content = readWebsiteDraft(); content.gallery.splice(Number(button.dataset.rowIndex), 1);
-    websiteDraft = content; renderGalleryEditor(content.gallery);
+    const button = event.target.closest('[data-row-action]'); if (!button) return;
+    const index = Number(button.dataset.rowIndex);
+    if (button.dataset.rowAction === 'preview-gallery') {
+      const item = readWebsiteDraft().gallery[index];
+      if (!item?.videoUrl) return;
+      const dialog = $('#website-gallery-video-preview');
+      const frame = $('#gallery-preview-frame');
+      const player = $('#gallery-preview-player');
+      const loading = $('#gallery-preview-loading');
+      const external = $('#gallery-preview-external');
+      const note = $('#gallery-preview-note');
+      frame.removeAttribute('src'); frame.hidden = true;
+      player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
+      loading.hidden = true; external.hidden = true; external.removeAttribute('href'); note.textContent = '';
+      dialog.querySelector('#gallery-video-preview-title').textContent = item.title || `Video ${index + 1}`;
+      const driveUrl = window.InvitationManagerCore.normalizeGoogleDriveVideoUrl(item.videoUrl);
+      if (driveUrl) {
+        const viewUrl = driveUrl.replace('/preview', '/view');
+        frame.title = item.title || 'Preview video Google Drive';
+        frame.hidden = false; loading.hidden = false; frame.src = driveUrl;
+        external.href = viewUrl; external.textContent = 'Buka di Google Drive'; external.hidden = false;
+      } else {
+        let parsed;
+        try { parsed = new URL(item.videoUrl); } catch { parsed = null; }
+        const direct = parsed && parsed.protocol === 'https:' && parsed.hostname === 'infinity8.apotekku.com' && /\.(?:mp4|webm|ogg)(?:$|\?)/iu.test(item.videoUrl);
+        if (direct) {
+          player.hidden = false; loading.hidden = false; player.src = item.videoUrl; player.load();
+          external.href = item.videoUrl; external.textContent = 'Buka video'; external.hidden = false;
+        } else {
+          note.textContent = 'Preview tertanam tersedia untuk Google Drive dan video langsung MP4, WebM, atau OGG dari domain resmi.';
+          try {
+            const parsedExternal = new URL(item.videoUrl);
+            if (parsedExternal.protocol === 'https:' && ['youtube.com', 'www.youtube.com', 'youtu.be', 'vimeo.com', 'player.vimeo.com'].includes(parsedExternal.hostname)) {
+              external.href = parsedExternal.toString(); external.textContent = 'Buka video'; external.hidden = false;
+            }
+          } catch { /* Invalid URL will be rejected when the draft is validated. */ }
+        }
+      }
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (button.dataset.rowAction === 'remove-gallery') {
+      const content = readWebsiteDraft(); content.gallery.splice(index, 1);
+      websiteDraft = content; renderGalleryEditor(content.gallery);
+    }
   });
+  $('#website-gallery-editor').addEventListener('input', (event) => {
+    if (event.target.dataset.editorKey !== 'videoUrl') return;
+    const card = event.target.closest('.content-editor-row');
+    card.querySelector('[data-row-action="preview-gallery"]').disabled = !event.target.value.trim();
+  });
+  const galleryPreviewDialog = $('#website-gallery-video-preview');
+  const clearGalleryPreview = () => {
+    const player = $('#gallery-preview-player'); player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
+    const frame = $('#gallery-preview-frame'); frame.removeAttribute('src'); frame.hidden = true;
+    $('#gallery-preview-loading').hidden = true;
+  };
+  $('#gallery-preview-frame').addEventListener('load', () => { if ($('#gallery-preview-frame').hasAttribute('src')) $('#gallery-preview-loading').hidden = true; });
+  $('#gallery-preview-player').addEventListener('loadeddata', () => { $('#gallery-preview-loading').hidden = true; });
+  $('#gallery-preview-player').addEventListener('error', () => { $('#gallery-preview-loading').hidden = true; $('#gallery-preview-note').textContent = 'Video tidak dapat dimuat. Periksa URL dan izin aksesnya.'; });
+  galleryPreviewDialog.querySelector('[data-gallery-preview-close]').addEventListener('click', () => galleryPreviewDialog.close());
+  galleryPreviewDialog.addEventListener('close', clearGalleryPreview);
+  galleryPreviewDialog.addEventListener('click', (event) => { if (event.target === galleryPreviewDialog) galleryPreviewDialog.close(); });
   $('#website-footer-link-add').addEventListener('click', () => {
     const content = readWebsiteDraft(); content.footer.links.push({ label: '', url: '' });
     websiteDraft = content; renderFooterLinks(content.footer.links);

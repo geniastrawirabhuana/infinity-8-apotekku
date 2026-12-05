@@ -85,6 +85,21 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
   }
 });
 
+test('WO-060 public CSP allows only the existing map and Google Drive frame hosts', async () => {
+  const app = createAppServer({ pool: null });
+  await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: app.address().port, path: '/' }, resolve).on('error', reject);
+    });
+    const csp = response.headers['content-security-policy'];
+    response.resume();
+    await new Promise((resolve) => response.on('end', resolve));
+    assert.match(csp, /frame-src https:\/\/www\.google\.com https:\/\/drive\.google\.com/u);
+    assert.doesNotMatch(csp, /frame-src[^;]*\*/u);
+  } finally { await new Promise((resolve) => app.close(resolve)); }
+});
+
 test('universal RSVP accepts a named direct submission and rejects missing identity', () => {
   const settings = { guestbookEnabled: true, maxMessageLength: 500 };
   const valid = validateSubmission({ submissionId: '11111111-1111-4111-8111-111111111111', idempotencyKey: '22222222-2222-4222-8222-222222222222', name: 'Tamu Langsung', attendance: 'attending', guestCount: 1, message: '' }, settings);

@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateWebsiteContent } = require('../lib/website-content');
+const { googleDrivePreviewUrl, validateWebsiteContent } = require('../lib/website-content');
+const { normalizeGoogleDriveVideoUrl } = require('../lib/invitation-manager-core');
 
 function content(overrides = {}) {
   return {
@@ -44,4 +45,32 @@ test('WO-052 rejects overlapping published agenda and invalid directions URL', (
     { id: 'b', start: '17:15', end: '17:30', title: 'B', visible: true }
   ] })), /bertumpuk/u);
   assert.throws(() => validateWebsiteContent(content({ location: { venue: 'Test', address: 'Test', mapsUrl: 'https://www.google.com/maps/place/Aston', mapsEmbedUrl: '', active: true } })), /Petunjuk Arah/u);
+});
+
+test('WO-060 normalizes supported Google Drive sharing links and preserves a safe resource key', () => {
+  const id1 = '14okXvmq-QiOwX-byezu4Oqp_KwMfkycn';
+  const id2 = 'abCDefGhijkLMN_op-1234567890';
+  const expected1 = `https://drive.google.com/file/d/${id1}/preview?resourcekey=0-safe_Key`;
+  assert.equal(googleDrivePreviewUrl(`https://drive.google.com/file/d/${id1}/view?usp=drivesdk&resourcekey=0-safe_Key`), expected1);
+  assert.equal(googleDrivePreviewUrl(`https://drive.google.com/file/d/${id1}/preview`), `https://drive.google.com/file/d/${id1}/preview`);
+  assert.equal(googleDrivePreviewUrl(`https://drive.google.com/open?id=${id2}&usp=sharing`), `https://drive.google.com/file/d/${id2}/preview`);
+  assert.equal(normalizeGoogleDriveVideoUrl(`https://drive.google.com/open?id=${id2}`), `https://drive.google.com/file/d/${id2}/preview`);
+  const saved = validateWebsiteContent(content({ gallery: [
+    { title: 'Satu', description: '', videoUrl: `https://drive.google.com/file/d/${id1}/view?resourcekey=0-safe_Key`, visible: true },
+    { title: 'Dua', description: '', videoUrl: `https://drive.google.com/open?id=${id2}`, visible: true }
+  ] }));
+  assert.deepEqual(saved.gallery.map((item) => item.videoUrl), [expected1, `https://drive.google.com/file/d/${id2}/preview`]);
+});
+
+test('WO-060 rejects unsafe and malformed Google Drive player URLs', () => {
+  const invalid = [
+    'http://drive.google.com/file/d/14okXvmq-QiOwX-byezu4Oqp_KwMfkycn/view',
+    'https://drive.google.com.evil.example/file/d/14okXvmq-QiOwX-byezu4Oqp_KwMfkycn/view',
+    'https://drive.google.com/open?id=bad',
+    'https://drive.google.com/file/d/14okXvmq-QiOwX-byezu4Oqp_KwMfkycn/edit'
+  ];
+  for (const url of invalid) {
+    assert.equal(normalizeGoogleDriveVideoUrl(url), '');
+    assert.throws(() => validateWebsiteContent(content({ gallery: [{ title: 'Invalid', description: '', videoUrl: url, visible: true }] })));
+  }
 });

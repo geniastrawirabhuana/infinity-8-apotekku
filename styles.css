@@ -1426,6 +1426,28 @@ form .button {
   border-radius: var(--radius-md);
 }
 
+#video-modal-player,
+#video-modal-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: #171717;
+}
+
+#video-modal-player[hidden],
+#video-modal-frame[hidden] {
+  display: none;
+}
+
+.video-modal-loading {
+  margin: .5rem 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .video-modal h2 {
   margin: 1.2rem 0 .2rem;
   font: 500 1.7rem/1.2 var(--font-display);

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo059-security-1">
-  <script src="manager-core.js?v=wo059-security-1" defer></script>
-  <script src="manager.js?v=wo059-security-1" defer></script>
-  <script src="dashboard.js?v=wo059-security-1" defer></script>
+  <link rel="stylesheet" href="manager.css?v=wo060-drive-player-1">
+  <script src="manager-core.js?v=wo060-drive-player-1" defer></script>
+  <script src="manager.js?v=wo060-drive-player-1" defer></script>
+  <script src="dashboard.js?v=wo060-drive-player-1" defer></script>
 </head>
 <body>
   <main class="manager-shell">
@@ -118,7 +118,7 @@
       <fieldset><legend>Rundown</legend><p class="field-note">Agenda menggunakan WITA. Atur urutan dengan tombol naik/turun; jadwal yang bentrok tidak dapat dipublikasikan.</p><div id="website-rundown-editor"></div><button type="button" class="button button-secondary" id="website-rundown-add">Tambah agenda</button><div class="form-grid"><label>Mode rundown<select data-content-path="rundownOverride.mode"><option value="automatic">Otomatis mengikuti jadwal</option><option value="agenda">Override satu agenda</option><option value="completed">Tandai acara selesai</option></select></label><label>Agenda override<select data-content-path="rundownOverride.agendaId"><option value="">Pilih agenda</option></select></label><label>Status override<select data-content-path="rundownOverride.status"><option value="">Pilih status</option><option value="live">Sedang berlangsung</option><option value="completed">Selesai</option></select></label></div></fieldset>
       <fieldset><legend>Lokasi acara</legend><div class="form-grid"><label>Nama venue<input data-content-path="location.venue" maxlength="160"></label><label>Alamat lengkap<input data-content-path="location.address" maxlength="300"></label><label>URL Petunjuk Arah Google Maps<input data-content-path="location.mapsUrl" type="url" maxlength="2048"></label><label>URL embed Google Maps<input data-content-path="location.mapsEmbedUrl" type="url" maxlength="2048"></label><label class="checkbox-label"><input data-content-path="location.active" type="checkbox"> Publikasikan lokasi</label></div></fieldset>
       <fieldset><legend>Kontak panitia</legend><div class="form-grid"><label>Nama kontak<input data-content-path="contact.name" maxlength="120"></label><label>Nomor WhatsApp<input data-content-path="contact.whatsapp" inputmode="tel" maxlength="32"></label><label>Pesan WhatsApp default<textarea data-content-path="contact.message" maxlength="500" rows="2"></textarea></label><label class="checkbox-label"><input data-content-path="contact.active" type="checkbox"> Tampilkan kontak WhatsApp</label></div><button type="button" id="website-whatsapp-preview" class="button button-secondary">Preview WhatsApp</button></fieldset>
-      <fieldset><legend>Galeri</legend><div id="website-gallery-editor"></div><button type="button" class="button button-secondary" id="website-gallery-add">Tambah video</button></fieldset>
+      <fieldset><legend>Galeri</legend><p class="gallery-help">URL sharing Google Drive didukung. Pastikan akses file tersedia bagi siapa pun yang memiliki link. Gunakan Preview video untuk memeriksa pemutar sebelum publikasi.</p><div id="website-gallery-editor"></div><button type="button" class="button button-secondary" id="website-gallery-add">Tambah video</button></fieldset>
       <fieldset><legend>Footer dan media sosial</legend><div class="form-grid"><label>Kontak resmi<input data-content-path="footer.contact" maxlength="160"></label><label>Instagram URL<input data-content-path="footer.instagram" type="url" maxlength="2048"></label><label>Website URL<input data-content-path="footer.website" type="url" maxlength="2048"></label></div><div id="website-footer-links-editor"></div><button type="button" class="button button-secondary" id="website-footer-link-add">Tambah tautan sosial</button></fieldset>
       <div class="toolbar"><button class="button button-secondary" id="website-content-save" type="button">Simpan Draft</button><button class="button button-secondary" id="website-content-preview" type="button">Preview</button><button class="button button-primary" id="website-content-publish" type="button">Publikasikan</button></div><p id="website-content-status" role="status" aria-live="polite"></p></form></section>
     <section id="dashboard-audit" class="dashboard-view panel" hidden><h2>Audit Log</h2><div id="dashboard-audit-list" class="dashboard-table"></div><button id="audit-next" class="button button-secondary" type="button">Halaman berikutnya</button></section>
@@ -138,6 +138,14 @@
   </dialog>
   <dialog id="website-content-preview-dialog" class="content-preview-dialog" aria-labelledby="website-content-preview-title">
     <div class="content-preview"><header><p class="eyebrow">PRATINJAU DRAFT · ADMIN SAJA</p><img data-preview-logo alt="Pratinjau logo cover" hidden><h2 id="website-content-preview-title"></h2><p data-preview-theme></p></header><section><h3>Acara</h3><p data-preview-description></p><p data-preview-date></p><h3>Rundown</h3><ol data-preview-rundown></ol></section><section><h3>Lokasi</h3><p data-preview-location></p><p data-preview-address></p><a data-preview-directions target="_blank" rel="noopener noreferrer" hidden>Petunjuk Arah</a></section><section><h3>Kontak</h3><p data-preview-contact></p><a data-preview-whatsapp target="_blank" rel="noopener noreferrer" hidden>Preview WhatsApp</a></section><button type="button" class="button button-secondary" data-preview-close>Tutup Preview</button></div>
+  </dialog>
+  <dialog id="website-gallery-video-preview" class="gallery-video-preview-dialog" aria-labelledby="gallery-video-preview-title">
+    <div class="video-modal-head"><span class="eyebrow">PREVIEW VIDEO · DRAFT</span><button type="button" class="modal-close" data-gallery-preview-close aria-label="Tutup preview video">×</button></div>
+    <h2 id="gallery-video-preview-title">Preview video</h2>
+    <div class="gallery-preview-frame-wrap"><video id="gallery-preview-player" controls playsinline hidden></video><iframe id="gallery-preview-frame" title="Preview video Google Drive" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe></div>
+    <p id="gallery-preview-loading" role="status" aria-live="polite" hidden>Memuat pemutar video…</p>
+    <a id="gallery-preview-external" class="button button-outline" target="_blank" rel="noopener noreferrer" hidden>Buka di Google Drive</a>
+    <p id="gallery-preview-note" class="gallery-help"></p>
   </dialog>
   <dialog id="reset-data-dialog" class="reset-data-dialog" aria-labelledby="reset-dialog-title">
     <h2 id="reset-dialog-title">Konfirmasi Reset Data</h2>

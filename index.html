@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#CB0D28">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.svg">
   <title>INFINITY 8 · ApotekKU</title>
-  <link rel="stylesheet" href="/styles.css?v=wo056-countdown-reference-2">
+  <link rel="stylesheet" href="/styles.css?v=wo060-drive-player-1">
 </head>
 
 <body>
@@ -168,7 +168,9 @@
           id="video-modal-close" type="button" aria-label="Tutup pratinjau">×</button></div>
       <div class="video-modal-preview" aria-hidden="true"><span class="play-button">▶</span></div>
       <video id="video-modal-player" controls playsinline hidden></video>
-      <a class="button button-outline" id="video-modal-external" hidden target="_blank" rel="noopener noreferrer">Buka video</a>
+      <iframe id="video-modal-frame" title="Pemutar video Google Drive" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" hidden></iframe>
+      <p id="video-modal-loading" class="video-modal-loading" role="status" aria-live="polite" hidden>Memuat pemutar Google Drive…</p>
+      <a class="button button-outline" id="video-modal-external" hidden target="_blank" rel="noopener noreferrer">Buka di Google Drive</a>
       <h2 id="video-modal-title">Video</h2>
       <p id="video-modal-description"></p>
     </dialog>
@@ -224,7 +226,7 @@
         </svg><span>RSVP</span>
       </a>
     </nav>
-  <script src="/app.js?v=wo052-countdown-reference-2"></script>
+  <script src="/app.js?v=wo060-drive-player-1"></script>
 </body>
 
 </html>
