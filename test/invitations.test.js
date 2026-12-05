@@ -176,9 +176,17 @@ test('RSVP frontend remains usable when randomUUID and modern Intl date styles a
 test('administrator assets are cache-busted and dashboard has an Intl fallback', async () => {
   const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
   const dashboard = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
+  const css = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   for (const asset of ['manager.css', 'manager.js', 'dashboard.js']) {
-    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo052-[a-z0-9-]+`, 'u'));
+    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo057-admin-[a-z0-9-]+`, 'u'));
   }
-  assert.match(html, /manager-core\.js\?v=wo052-production-session-hotfix/);
+  assert.match(html, /manager-core\.js\?v=wo057-admin-[a-z0-9-]+/);
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;?\s*\}/u);
+  assert.match(html, /id="auth-checking"[\s\S]*id="login-panel"[\s\S]*id="manager-content"/u);
+  assert.match(html, /class="login-logo" src="\/assets\/logo\/logo\.png"/u);
+  assert.doesNotMatch(css, /filter:\s*brightness\(0\)\s*invert\(1\)/u);
+  for (const view of ['overview', 'invitations', 'guests', 'rsvp', 'messages', 'exports', 'website-content', 'settings', 'audit']) {
+    assert.match(html, new RegExp(`data-admin-view="${view}"`, 'u'));
+  }
   assert.match(dashboard, /catch \{\s*dateFormatter = new Intl\.DateTimeFormat/s);
 });

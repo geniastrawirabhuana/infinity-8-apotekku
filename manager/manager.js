@@ -14,6 +14,7 @@
   let isGenerating = false;
   let toastTimer = 0;
   let csrfToken = '';
+  let authGeneration = 0;
   let configurationError = '';
 
   const $ = (selector) => document.querySelector(selector);
@@ -39,17 +40,22 @@
   const loginError = $('#login-error');
 
   async function showAuthenticatedManager(token) {
+    const generation = ++authGeneration;
     csrfToken = token;
+    $('#auth-checking').hidden = true;
     loginPanel.hidden = true;
     managerContent.hidden = false;
     $('#logout-button').hidden = false;
     await loadConfig();
+    if (generation !== authGeneration || !csrfToken) return;
     window.dispatchEvent(new CustomEvent('manager-authenticated', { detail: { csrfToken: token } }));
   }
 
   function showLogin(message = '') {
+    authGeneration += 1;
     csrfToken = '';
     managerContent.hidden = true;
+    $('#auth-checking').hidden = true;
     loginPanel.hidden = false;
     $('#logout-button').hidden = true;
     loginError.textContent = message;
@@ -72,18 +78,12 @@
         showLogin('Sesi tidak dapat diverifikasi. Silakan masuk kembali.');
         return;
       }
-      if (response.status !== 404 && response.status !== 405) {
-        showLogin('Panel tidak dapat dimuat. Muat ulang halaman atau hubungi administrator.');
-        return;
-      }
+      showLogin('Panel tidak dapat memverifikasi sesi. Muat ulang halaman atau hubungi administrator.');
+      return;
     } catch {
       showLogin('Panel tidak dapat dihubungi. Periksa koneksi lalu muat ulang halaman.');
       return;
     }
-    loginPanel.hidden = true;
-    managerContent.hidden = false;
-    $('#logout-button').hidden = true;
-    await loadConfig();
   }
 
   loginForm.addEventListener('submit', async (event) => {
@@ -131,6 +131,15 @@
       showToast('Keluar belum berhasil. Periksa koneksi lalu coba lagi.');
     }
   });
+
+  window.addEventListener('manager-session-expired', () => showLogin('Sesi berakhir. Silakan masuk kembali.'));
+  window.setInterval(async () => {
+    if (managerContent.hidden || !csrfToken) return;
+    try {
+      const response = await fetch(Core.adminPath('/api/auth/session'), { cache: 'no-store', credentials: 'same-origin' });
+      if (response.status === 401) window.dispatchEvent(new Event('manager-session-expired'));
+    } catch { /* A transient network failure must not discard an otherwise valid session. */ }
+  }, 60_000);
 
   const showToast = (message) => {
     const toast = $('#toast');
@@ -644,5 +653,9 @@
 
   $('#search-name').addEventListener('input', renderInvitations);
   renderInvitations();
+  $('#auth-checking').hidden = false;
+  loginPanel.hidden = true;
+  managerContent.hidden = true;
+  $('#logout-button').hidden = true;
   initializeAuthentication();
 })();

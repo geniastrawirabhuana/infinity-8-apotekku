@@ -5,46 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo052-admin-4">
-  <script src="manager-core.js?v=wo052-production-session-hotfix" defer></script>
-  <script src="manager.js?v=wo052-admin-4" defer></script>
-  <script src="dashboard.js?v=wo052-admin-4" defer></script>
+  <link rel="stylesheet" href="manager.css?v=wo057-admin-2">
+  <script src="manager-core.js?v=wo057-admin-2" defer></script>
+  <script src="manager.js?v=wo057-admin-2" defer></script>
+  <script src="dashboard.js?v=wo057-admin-2" defer></script>
 </head>
 <body>
   <main class="manager-shell">
-    <header class="page-header">
-      <p class="eyebrow">APOTEKKU · PANEL PANITIA</p>
-      <h1>INFINITY 8 <span>Event Management Dashboard</span></h1>
-      <p>Kelola undangan, konfirmasi kehadiran, dan ucapan.</p>
-      <button id="logout-button" class="button button-secondary logout-button" type="button" hidden>Keluar</button>
-    </header>
-
-    <section id="login-panel" class="panel login-panel" aria-labelledby="login-title" hidden>
-      <div class="login-brand"><img src="/assets/logo/logo.png" alt="Logo ApotekKU"><p class="eyebrow">INFINITY 8 · 8TH ANNIVERSARY</p><h2>Event Command Center</h2><p>Ruang kerja panitia untuk mengelola undangan, RSVP, ucapan, dan publikasi konten.</p></div>
-      <div class="panel-heading"><span class="step">01</span><div><h2 id="login-title">Login panitia</h2><p>Masuk untuk mengelola undangan personal.</p></div></div>
-      <form id="login-form" class="login-form">
-        <label for="login-username">Username</label>
-        <input id="login-username" name="username" autocomplete="username" maxlength="128" required>
-        <label for="login-password">Password</label>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
-        <p id="login-error" class="error-message" role="status" aria-live="polite"></p>
-        <button class="button button-primary" type="submit">Masuk</button>
-      </form>
+    <section id="auth-checking" class="auth-checking" role="status" aria-live="polite"><span class="loading-mark"></span><strong>Memeriksa sesi administrator...</strong></section>
+    <section id="login-panel" class="login-screen" aria-labelledby="login-title" hidden>
+      <div class="login-brand"><div class="brand-lockup"><span class="brand-mark">8</span><span><strong>INFINITY 8</strong><small>APOTEKKU - 8TH ANNIVERSARY</small></span></div><div class="login-story"><p class="eyebrow">EVENT MANAGEMENT</p><h1>Semua momen<br>penting, dalam<br><em>satu kendali.</em></h1><p>Ruang kerja panitia untuk mengelola undangan, kehadiran, ucapan, dan publikasi acara.</p></div><div class="login-brand-foot">APOTEKKU <span>-</span> PEDULI TANPA HENTI</div></div>
+      <div class="login-form-wrap"><div class="login-card"><img class="login-logo" src="/assets/logo/logo.png" alt="ApotekKU"><p class="eyebrow">PANEL PANITIA</p><h2 id="login-title">Selamat datang</h2><p class="login-subtitle">Masuk untuk melanjutkan ke ruang kerja INFINITY 8.</p>
+        <form id="login-form" class="login-form"><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" maxlength="128" required placeholder="Masukkan username"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Masukkan password"><p id="login-error" class="error-message" role="status" aria-live="polite"></p><button class="button button-primary" type="submit">Masuk ke dashboard <span aria-hidden="true">&#8594;</span></button></form><p class="login-security">Akses aman untuk administrator terdaftar.</p></div></div>
     </section>
 
-    <div id="manager-content" hidden>
-    <button type="button" class="button button-secondary dashboard-menu-toggle" id="dashboard-menu-toggle" aria-expanded="false" aria-controls="dashboard-nav">Menu administrasi</button>
-    <nav class="dashboard-nav" id="dashboard-nav" aria-label="Menu administrasi">
-      <button type="button" data-admin-view="overview"><span class="nav-icon" aria-hidden="true">⌂</span><span>Dashboard</span></button>
-      <button type="button" data-admin-view="invitations"><span class="nav-icon" aria-hidden="true">✦</span><span>Invitation Manager</span></button>
-      <button type="button" data-admin-view="rsvp"><span class="nav-icon" aria-hidden="true">✓</span><span>RSVP Management</span></button>
-      <button type="button" data-admin-view="messages"><span class="nav-icon" aria-hidden="true">✉</span><span>Ucapan &amp; Doa</span></button>
-      <button type="button" data-admin-view="exports"><span class="nav-icon" aria-hidden="true">⇩</span><span>Export Data</span></button>
-      <button type="button" data-admin-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Pengaturan Sistem</span></button>
-      <button type="button" data-admin-view="website-content"><span class="nav-icon" aria-hidden="true">▣</span><span>Pengaturan Website</span></button>
-      <button type="button" data-admin-view="audit"><span class="nav-icon" aria-hidden="true">◷</span><span>Audit Log</span></button>
-    </nav>
-    <div class="dashboard-main">
+    <div id="manager-content" class="admin-app" hidden>
+      <div class="drawer-scrim" id="drawer-scrim" hidden></div>
+      <aside class="dashboard-nav" id="dashboard-nav" aria-label="Menu administrasi">
+        <div class="sidebar-brand"><span class="brand-mark">8</span><span><strong>INFINITY 8</strong><small>ADMIN CONSOLE</small></span></div>
+        <div class="nav-caption">PENGELOLAAN ACARA</div>
+        <button type="button" data-admin-view="overview"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></svg></span><span>Dashboard</span></button>
+        <button type="button" data-admin-view="invitations"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.8 7.5 16.3a4 4 0 0 1-5.7-5.7l4-4a4 4 0 0 1 5.7 0"/><path d="m14 10.2 2.5-2.5a4 4 0 0 1 5.7 5.7l-4 4a4 4 0 0 1-5.7 0"/><path d="m8.5 15.5 7-7"/></svg></span><span>Undangan &amp; URL</span></button>
+        <button type="button" data-admin-view="guests"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="4"/><path d="M20.5 20v-1.5a4 4 0 0 0-3-3.9M16 3.2a4 4 0 0 1 0 7.6"/></svg></span><span>Daftar Tamu</span></button>
+        <button type="button" data-admin-view="rsvp"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.5 2.5L16.5 9"/></svg></span><span>RSVP Management</span></button>
+        <button type="button" data-admin-view="messages"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-2 2v-7.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M7 11h.01M12 11h.01M17 11h.01"/></svg></span><span>Ucapan &amp; Doa</span></button>
+        <button type="button" data-admin-view="exports"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></span><span>Export Data</span></button>
+        <div class="nav-caption nav-caption-secondary">KONFIGURASI</div>
+        <button type="button" data-admin-view="website-content"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span><span>Pengaturan Website</span></button>
+        <button type="button" data-admin-view="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M2 14h4M10 8h4M18 16h4"/></svg></span><span>Pengaturan Sistem</span></button>
+        <button type="button" data-admin-view="audit"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit Log</span></button>
+        <div class="sidebar-footer"><span class="admin-avatar">A</span><span><strong>Administrator</strong><small>ApotekKU</small></span></div>
+      </aside>
+      <div class="admin-workspace">
+        <header class="topbar"><button type="button" class="menu-toggle" id="dashboard-menu-toggle" aria-expanded="false" aria-controls="dashboard-nav" aria-label="Buka menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="topbar-context"><span>INFINITY 8</span><span class="topbar-separator">/</span><span class="topbar-current">Dashboard</span></div><div class="topbar-actions"><span class="admin-avatar top-avatar">A</span><span class="topbar-user">Administrator</span><button id="logout-button" class="button button-secondary logout-button" type="button" hidden>Keluar</button></div></header>
+      <div class="dashboard-main">
     <div class="dashboard-pagebar"><p class="breadcrumb">Workspace / Overview</p><div><h2>Event command center</h2><p>Kelola tamu, RSVP, ucapan, dan konten INFINITY 8 dari satu ruang kerja.</p></div><div class="pagebar-actions"><button type="button" class="button button-secondary" data-admin-view="exports">Export Center</button><button type="button" class="button button-primary" data-admin-view="invitations">Tambah penerima</button></div></div>
     <div id="dashboard-overview" class="dashboard-view panel" hidden><h2>Dashboard</h2><div id="dashboard-stats" class="dashboard-stats" aria-live="polite"></div><p id="dashboard-completeness" class="field-note">Rekap hanya mencakup undangan yang terdaftar.</p></div>
     <aside class="session-notice" role="status">
@@ -116,7 +110,7 @@
       <fieldset><legend>Footer dan media sosial</legend><div class="form-grid"><label>Kontak resmi<input data-content-path="footer.contact" maxlength="160"></label><label>Instagram URL<input data-content-path="footer.instagram" type="url" maxlength="2048"></label><label>Website URL<input data-content-path="footer.website" type="url" maxlength="2048"></label></div><div id="website-footer-links-editor"></div><button type="button" class="button button-secondary" id="website-footer-link-add">Tambah tautan sosial</button></fieldset>
       <div class="toolbar"><button class="button button-secondary" id="website-content-save" type="button">Simpan Draft</button><button class="button button-secondary" id="website-content-preview" type="button">Preview</button><button class="button button-primary" id="website-content-publish" type="button">Publikasikan</button></div><p id="website-content-status" role="status" aria-live="polite"></p></form></section>
     <section id="dashboard-audit" class="dashboard-view panel" hidden><h2>Audit Log</h2><div id="dashboard-audit-list" class="dashboard-table"></div><button id="audit-next" class="button button-secondary" type="button">Halaman berikutnya</button></section>
-    </div>
+    </div></div>
     </div>
   </main>
 

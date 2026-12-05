@@ -3,7 +3,8 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const nav = $('.dashboard-nav');
-  const invitationElements = [...document.querySelectorAll('.dashboard-main > .panel:not(.dashboard-view), .dashboard-main > .session-notice, .dashboard-main > .configuration-notice, .dashboard-main > .toast')];
+  const guestRegistry = $('#registered-guests-panel');
+  const invitationElements = [...document.querySelectorAll('.dashboard-main > .panel:not(.dashboard-view), .dashboard-main > .session-notice, .dashboard-main > .configuration-notice, .dashboard-main > .toast')].filter((element) => element !== guestRegistry);
   let csrfToken = '';
   let rsvpPage = 1;
   let messagePage = 1;
@@ -44,6 +45,7 @@
   async function api(path, options = {}) {
     const response = await fetch(adminPath(path), { credentials: 'same-origin', cache: 'no-store', ...options,
       headers: { ...(options.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}), ...options.headers } });
+    if (response.status === 401) window.dispatchEvent(new Event('manager-session-expired'));
     if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Permintaan gagal.');
     return response.json();
   }
@@ -392,8 +394,16 @@
     nav.querySelectorAll('button').forEach((button) => button.setAttribute('aria-current', button.dataset.adminView === view ? 'page' : 'false'));
     invitationElements.forEach((element) => { element.hidden = view !== 'invitations'; });
     document.querySelectorAll('.dashboard-view').forEach((element) => { element.hidden = element.id !== `dashboard-${view}`; });
+    guestRegistry.hidden = view !== 'guests';
+    const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'] };
+    const [title, description] = labels[view] || labels.overview;
+    $('.dashboard-pagebar h2').textContent = title;
+    $('.dashboard-pagebar .breadcrumb').textContent = `Workspace / ${title}`;
+    $('.dashboard-pagebar > div:nth-child(2) > p').textContent = description;
+    $('.topbar-current').textContent = title;
     if (view === 'overview') void loadOverview();
     if (view === 'invitations') void loadGuests();
+    if (view === 'guests') void loadGuests();
     if (view === 'rsvp') void loadRsvp();
     if (view === 'messages') void loadMessages();
     if (view === 'settings') void loadSettings();
@@ -406,11 +416,22 @@
       show(button.dataset.adminView);
       nav.classList.remove('is-open');
       $('#dashboard-menu-toggle').setAttribute('aria-expanded', 'false');
+      $('#drawer-scrim').hidden = true;
     }
   });
   $('#dashboard-menu-toggle').addEventListener('click', () => {
     const open = nav.classList.toggle('is-open');
     $('#dashboard-menu-toggle').setAttribute('aria-expanded', String(open));
+    $('#drawer-scrim').hidden = !open;
+  });
+  $('#drawer-scrim').addEventListener('click', () => {
+    nav.classList.remove('is-open');
+    $('#dashboard-menu-toggle').setAttribute('aria-expanded', 'false');
+    $('#drawer-scrim').hidden = true;
+  });
+  $('.dashboard-pagebar').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-admin-view]');
+    if (button) show(button.dataset.adminView);
   });
   $('#rsvp-refresh').addEventListener('click', () => { rsvpPage = 1; void loadRsvp(); });
   $('#registered-refresh').addEventListener('click', () => { guestPage = 1; void loadGuests(); });

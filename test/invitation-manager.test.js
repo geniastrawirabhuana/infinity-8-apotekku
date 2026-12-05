@@ -102,7 +102,7 @@ test('manager reports unavailable configuration without returning any secret and
     const page = await fetch(origin);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy'), /default-src 'self'/u);
-    assert.match(await page.text(), /Invitation Manager/u);
+    assert.match(await page.text(), /Undangan &amp; URL/u);
     const coreScript = await fetch(`${origin}/manager-core.js`);
     assert.equal(coreScript.status, 200);
     assert.match(await coreScript.text(), /normalizeGuestName/u);
