@@ -115,6 +115,7 @@
   // Keep the form inert until the POST-only JavaScript handler is ready.
   const loginFields = $('#login-fields');
   loginFields.disabled = false;
+  loginForm.querySelector('button[type="submit"]').disabled = false;
   loginForm.dataset.authReady = 'true';
 
   $('#logout-button').addEventListener('click', async () => {

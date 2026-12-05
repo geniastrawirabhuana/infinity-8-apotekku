@@ -185,7 +185,7 @@ test('administrator assets are cache-busted and dashboard has an Intl fallback',
   assert.match(html, /<fieldset id="login-fields" disabled>/u);
   assert.match(html, /type="submit" disabled>Masuk ke dashboard/u);
   const managerScript = await fs.readFile(require.resolve('../manager/manager.js'), 'utf8');
-  assert.match(managerScript, /loginFields\.disabled = false;[\s\S]*loginForm\.dataset\.authReady = 'true'/u);
+  assert.match(managerScript, /loginFields\.disabled = false;\s*loginForm\.querySelector\('button\[type="submit"\]'\)\.disabled = false;[\s\S]*loginForm\.dataset\.authReady = 'true'/u);
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;?\s*\}/u);
   assert.match(html, /id="auth-checking"[\s\S]*id="login-panel"[\s\S]*id="manager-content"/u);
   assert.match(html, /class="login-logo" src="\/assets\/logo\/logo\.png"/u);
