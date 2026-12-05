@@ -39,6 +39,8 @@ test('WO-060 loads allowlisted Google Drive playback on demand and clears the if
   assert.match(html, /id="video-modal-loading"/u);
   assert.match(app, /videoModalFrame\.src = drivePreviewUrl/u);
   assert.match(app, /videoModalFrame\.removeAttribute\('src'\)/u);
+  assert.match(app, /videoLoadTimer = window\.setTimeout/u);
+  assert.match(app, /\}, 12_000\)/u);
   const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   assert.match(styles, /#video-modal-frame\[hidden\][\s\S]{0,40}\{\s*display:\s*none/u);
   assert.match(server, /frame-src https:\/\/www\.google\.com https:\/\/drive\.google\.com/u);
@@ -51,5 +53,6 @@ test('WO-060 loads allowlisted Google Drive playback on demand and clears the if
   assert.doesNotMatch(adminHtml, /id="gallery-preview-frame"[^>]*\ssrc=/u);
   assert.match(dashboard, /normalizeGoogleDriveVideoUrl\(item\.videoUrl\)/u);
   assert.match(dashboard, /frame\.removeAttribute\('src'\)/u);
-  assert.match(adminHtml, /manager\.js\?v=wo060-drive-player-1/u);
+  assert.match(dashboard, /galleryPreviewTimer = window\.setTimeout/u);
+  assert.match(adminHtml, /manager\.js\?v=wo060-drive-player-2/u);
 });

@@ -262,6 +262,7 @@ const videoModalPreview = videoModal.querySelector('.video-modal-preview');
 const videoModalExternal = document.querySelector('#video-modal-external');
 const videoGrid = document.querySelector('#video-grid');
 let modalCloseTimer = 0;
+let videoLoadTimer = 0;
 function normalizeGoogleDriveVideoUrl(value) {
   if (typeof value !== 'string' || !value || value.length > 2048) return '';
   let url;
@@ -284,8 +285,15 @@ function googleDriveViewUrl(previewUrl) {
   if (match[2]) view.searchParams.set('resourcekey', match[2]);
   return view.toString();
 }
-videoModalFrame.addEventListener('load', () => { if (videoModalFrame.hasAttribute('src')) videoModalLoading.hidden = true; });
+videoModalFrame.addEventListener('load', () => {
+  if (!videoModalFrame.hasAttribute('src')) return;
+  window.clearTimeout(videoLoadTimer);
+  videoLoadTimer = 0;
+  videoModalLoading.hidden = true;
+});
 function stopGoogleDrivePlayer() {
+  window.clearTimeout(videoLoadTimer);
+  videoLoadTimer = 0;
   videoModalFrame.removeAttribute('src');
   videoModalFrame.hidden = true;
   videoModalLoading.hidden = true;
@@ -358,6 +366,10 @@ function activateGalleryCard(card) {
     videoModalLoading.hidden = false;
     videoModalFrame.title = videoModalTitle.textContent;
     videoModalFrame.src = drivePreviewUrl;
+    videoLoadTimer = window.setTimeout(() => {
+      videoLoadTimer = 0;
+      videoModalLoading.hidden = true;
+    }, 12_000);
   } else if (videoUrl && !isDirectVideo) {
     videoModalExternal.href = videoUrl;
     videoModalExternal.textContent = 'Buka video';

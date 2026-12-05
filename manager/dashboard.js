@@ -450,6 +450,7 @@
         const viewUrl = driveUrl.replace('/preview', '/view');
         frame.title = item.title || 'Preview video Google Drive';
         frame.hidden = false; loading.hidden = false; frame.src = driveUrl;
+        galleryPreviewTimer = window.setTimeout(() => { galleryPreviewTimer = 0; loading.hidden = true; }, 12_000);
         external.href = viewUrl; external.textContent = 'Buka di Google Drive'; external.hidden = false;
       } else {
         let parsed;
@@ -482,12 +483,18 @@
     card.querySelector('[data-row-action="preview-gallery"]').disabled = !event.target.value.trim();
   });
   const galleryPreviewDialog = $('#website-gallery-video-preview');
+  let galleryPreviewTimer = 0;
   const clearGalleryPreview = () => {
+    window.clearTimeout(galleryPreviewTimer); galleryPreviewTimer = 0;
     const player = $('#gallery-preview-player'); player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
     const frame = $('#gallery-preview-frame'); frame.removeAttribute('src'); frame.hidden = true;
     $('#gallery-preview-loading').hidden = true;
   };
-  $('#gallery-preview-frame').addEventListener('load', () => { if ($('#gallery-preview-frame').hasAttribute('src')) $('#gallery-preview-loading').hidden = true; });
+  $('#gallery-preview-frame').addEventListener('load', () => {
+    if (!$('#gallery-preview-frame').hasAttribute('src')) return;
+    window.clearTimeout(galleryPreviewTimer); galleryPreviewTimer = 0;
+    $('#gallery-preview-loading').hidden = true;
+  });
   $('#gallery-preview-player').addEventListener('loadeddata', () => { $('#gallery-preview-loading').hidden = true; });
   $('#gallery-preview-player').addEventListener('error', () => { $('#gallery-preview-loading').hidden = true; $('#gallery-preview-note').textContent = 'Video tidak dapat dimuat. Periksa URL dan izin aksesnya.'; });
   galleryPreviewDialog.querySelector('[data-gallery-preview-close]').addEventListener('click', () => galleryPreviewDialog.close());
