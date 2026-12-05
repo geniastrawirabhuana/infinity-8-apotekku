@@ -13,6 +13,34 @@
   let websiteDraft = null;
   const adminPath = (value) => window.InvitationManagerCore.adminPath(value);
 
+  function setupWebsiteSettingsTabs() {
+    const tabs = $('#website-settings-tabs');
+    const form = $('#website-content-form');
+    if (!tabs || !form || tabs.dataset.ready) return;
+    tabs.dataset.ready = 'true';
+    const categoryFor = (legend) => {
+      const text = legend.textContent.toLowerCase();
+      if (text.includes('rundown')) return 'rundown';
+      if (text.includes('lokasi')) return 'location';
+      if (text.includes('kontak')) return 'contact';
+      if (text.includes('galeri')) return 'gallery';
+      if (text.includes('footer')) return 'footer';
+      return 'event';
+    };
+    const fields = [...form.querySelectorAll(':scope > fieldset')];
+    fields.forEach((field) => { field.dataset.settingsCategory = categoryFor(field.querySelector('legend')); });
+    const select = (category) => {
+      tabs.querySelectorAll('[data-settings-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.settingsTab === category)));
+      fields.forEach((field) => { field.hidden = field.dataset.settingsCategory !== category; });
+    };
+    tabs.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-settings-tab]');
+      if (tab) select(tab.dataset.settingsTab);
+    });
+    form.addEventListener('input', () => { form.classList.add('is-dirty'); });
+    select('event');
+  }
+
   async function api(path, options = {}) {
     const response = await fetch(adminPath(path), { credentials: 'same-origin', cache: 'no-store', ...options,
       headers: { ...(options.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}), ...options.headers } });
@@ -142,6 +170,7 @@
   }
 
   async function loadWebsiteContent() {
+    setupWebsiteSettingsTabs();
     const status = $('#website-content-status');
     status.textContent = 'Memuat draft website…';
     try {
