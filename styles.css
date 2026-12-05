@@ -2090,28 +2090,39 @@ body::after,
   overflow: hidden;
   perspective: 420px;
   transform-style: preserve-3d;
-  backface-visibility: hidden;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
   will-change: transform;
 }
 .countdown-digit-face {
-  display: grid;
-  height: 1em;
-  place-items: center;
-  transform-origin: 50% 50%;
-  backface-visibility: hidden;
-}
-.countdown-digit::before,
-.countdown-digit::after {
   position: absolute;
   inset: 0;
   display: grid;
+  height: 1em;
   place-items: center;
-  content: attr(data-digit);
-  pointer-events: none;
+  overflow: hidden;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  transform-origin: 50% 50%;
   backface-visibility: hidden;
+  transform-style: preserve-3d;
 }
-.countdown-digit::before { clip-path: inset(0 0 50%); transform-origin: 50% 100%; }
-.countdown-digit::after { clip-path: inset(50% 0 0); transform-origin: 50% 0; }
+.countdown-digit-face.old-top,
+.countdown-digit-face.new-top { clip-path: inset(0 0 50%); transform-origin: 50% 100%; }
+.countdown-digit-face.old-bottom,
+.countdown-digit-face.new-bottom { clip-path: inset(50% 0 0); transform-origin: 50% 0; }
+.countdown-digit-face.new-top { transform: rotateX(90deg); }
+.countdown-digit.is-flipping .old-top { animation: split-flap-old-top 250ms ease-in forwards; }
+.countdown-digit.is-flipping .new-top { animation: split-flap-new-top 250ms 250ms ease-out forwards; }
+.countdown-digit.is-flipping .old-bottom { animation: split-flap-old-bottom 250ms ease-in forwards; }
+.countdown-digit.is-flipping .new-bottom { animation: split-flap-new-bottom 250ms 250ms ease-out forwards; }
+@keyframes split-flap-old-top { to { transform: rotateX(-90deg); } }
+@keyframes split-flap-new-top { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+@keyframes split-flap-old-bottom { to { transform: rotateX(90deg); } }
+@keyframes split-flap-new-bottom { from { transform: rotateX(-90deg); } to { transform: rotateX(0deg); } }
 
 .countdown-days-block b {
   margin-top: .25rem;
@@ -2120,7 +2131,7 @@ body::after,
 }
 
 .countdown-unit,
-.countdown-clock-grid span {
+.countdown-clock-grid > div > span {
   color: var(--color-muted);
   font-size: .64rem;
   font-weight: 700;
@@ -2140,9 +2151,13 @@ body::after,
 }
 
 .countdown-clock-grid b {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font: 600 clamp(1.85rem, 5vw, 3.1rem)/1 var(--font-display);
   letter-spacing: -.04em;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .countdown-card > .muted {

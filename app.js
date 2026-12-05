@@ -421,22 +421,30 @@ const updateCountdownNumber = (element, value) => {
   if (countdownValues.get(element) === value) return;
   const previous = countdownValues.get(element) || element.textContent || '--';
   countdownValues.set(element, value);
+  const oldDigits = [...element.children];
   const digits = [...value].map((digit, index) => {
-    const wrapper = document.createElement('span');
+    const wrapper = oldDigits[index] || document.createElement('span');
     wrapper.className = 'countdown-digit';
-    wrapper.dataset.digit = digit;
     wrapper.setAttribute('aria-hidden', 'true');
-    const face = document.createElement('span');
-    face.className = 'countdown-digit-face';
-    face.textContent = digit;
-    wrapper.append(face);
-    if (!motionPreference.matches && countdownIsVisible && document.visibilityState === 'visible' && typeof wrapper.animate === 'function' && previous[index] !== digit && previous !== '--') {
-      countdownAnimations.get(wrapper)?.cancel();
-      countdownAnimations.set(wrapper, wrapper.animate([
-        { transform: 'perspective(420px) rotateX(0deg)', opacity: 1 },
-        { transform: 'perspective(420px) rotateX(-90deg)', opacity: .72, offset: .48 },
-        { transform: 'perspective(420px) rotateX(-180deg)', opacity: 1 }
-      ], { duration: 500, easing: 'cubic-bezier(.22,.61,.36,1)' }));
+    if (!oldDigits[index]) {
+      for (const part of ['old-top', 'old-bottom', 'new-top', 'new-bottom']) {
+        const face = document.createElement('span');
+        face.className = `countdown-digit-face ${part}`;
+        wrapper.append(face);
+      }
+    }
+    const changed = previous[index] !== digit && previous !== '--';
+    wrapper.dataset.digit = digit;
+    wrapper.querySelector('.old-top').textContent = previous[index] || digit;
+    wrapper.querySelector('.old-bottom').textContent = previous[index] || digit;
+    wrapper.querySelector('.new-top').textContent = digit;
+    wrapper.querySelector('.new-bottom').textContent = digit;
+    wrapper.classList.remove('is-flipping');
+    if (!motionPreference.matches && countdownIsVisible && document.visibilityState === 'visible' && changed) {
+      countdownAnimations.get(wrapper)?.cancel?.();
+      wrapper.classList.add('is-flipping');
+      const timer = window.setTimeout(() => wrapper.classList.remove('is-flipping'), 520);
+      countdownAnimations.set(wrapper, { cancel: () => window.clearTimeout(timer) });
     }
     return wrapper;
   });
