@@ -2054,6 +2054,40 @@ body::after,
   font-variant-numeric: tabular-nums;
 }
 
+/* WO-056: each numeral owns an independent clipped split-flap layer. */
+.countdown-days-block b,
+.countdown-clock-grid b { display: inline-flex; align-items: center; white-space: nowrap; }
+.countdown-digit {
+  position: relative;
+  display: inline-grid;
+  min-width: .56em;
+  height: 1em;
+  overflow: hidden;
+  perspective: 420px;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.countdown-digit-face {
+  display: grid;
+  height: 1em;
+  place-items: center;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+.countdown-digit::before,
+.countdown-digit::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  content: attr(data-digit);
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.countdown-digit::before { clip-path: inset(0 0 50%); transform-origin: 50% 100%; }
+.countdown-digit::after { clip-path: inset(50% 0 0); transform-origin: 50% 0; }
+
 .countdown-days-block b {
   margin-top: .25rem;
   font: 500 clamp(3.2rem, 8vw, 5rem)/.95 var(--font-display);

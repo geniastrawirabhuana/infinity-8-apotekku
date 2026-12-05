@@ -407,6 +407,7 @@ const countdownMinutes = document.querySelector('#countdown-minutes');
 const countdownSeconds = document.querySelector('#countdown-seconds');
 const countdownClock = document.querySelector('#countdown-clock');
 const countdownAnimations = new WeakMap();
+const countdownValues = new WeakMap();
 let countdownIsVisible = false;
 if ('IntersectionObserver' in window) {
   const countdownVisibility = new IntersectionObserver(([entry]) => {
@@ -417,15 +418,30 @@ if ('IntersectionObserver' in window) {
   countdownIsVisible = true;
 }
 const updateCountdownNumber = (element, value) => {
-  if (element.textContent === value) return;
-  const wasInitialized = element.textContent !== '--';
-  element.textContent = value;
-  if (!wasInitialized || motionPreference.matches || !countdownIsVisible || document.visibilityState !== 'visible' || typeof element.animate !== 'function') return;
-  countdownAnimations.get(element)?.cancel();
-  countdownAnimations.set(element, element.animate([
-    { opacity: .55, transform: 'translateY(5px)' },
-    { opacity: 1, transform: 'translateY(0)' }
-  ], { duration: 240, easing: 'ease-out' }));
+  if (countdownValues.get(element) === value) return;
+  const previous = countdownValues.get(element) || element.textContent || '--';
+  countdownValues.set(element, value);
+  const digits = [...value].map((digit, index) => {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'countdown-digit';
+    wrapper.dataset.digit = digit;
+    wrapper.setAttribute('aria-hidden', 'true');
+    const face = document.createElement('span');
+    face.className = 'countdown-digit-face';
+    face.textContent = digit;
+    wrapper.append(face);
+    if (!motionPreference.matches && countdownIsVisible && document.visibilityState === 'visible' && typeof wrapper.animate === 'function' && previous[index] !== digit && previous !== '--') {
+      countdownAnimations.get(wrapper)?.cancel();
+      countdownAnimations.set(wrapper, wrapper.animate([
+        { transform: 'perspective(420px) rotateX(0deg)', opacity: 1 },
+        { transform: 'perspective(420px) rotateX(-90deg)', opacity: .72, offset: .48 },
+        { transform: 'perspective(420px) rotateX(-180deg)', opacity: 1 }
+      ], { duration: 500, easing: 'cubic-bezier(.22,.61,.36,1)' }));
+    }
+    return wrapper;
+  });
+  element.replaceChildren(...digits);
+  element.setAttribute('aria-label', value);
 };
 const updateCountdown = () => {
   if (!Number.isFinite(eventDate)) return;
