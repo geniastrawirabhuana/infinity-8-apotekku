@@ -29,7 +29,7 @@ test('WO-052 preserves the approved invitation shell and three gallery cards', (
   assert.match(html, /id="site-nav"/u);
 });
 
-test('WO-060 uses lazy, allowlisted Google Drive playback and clears the iframe on modal close', () => {
+test('WO-060 loads allowlisted Google Drive playback on demand and clears the iframe on modal close', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
