@@ -406,8 +406,7 @@ const countdownHours = document.querySelector('#countdown-hours');
 const countdownMinutes = document.querySelector('#countdown-minutes');
 const countdownSeconds = document.querySelector('#countdown-seconds');
 const countdownClock = document.querySelector('#countdown-clock');
-const countdownAnimations = new WeakMap();
-const countdownValues = new WeakMap();
+const countdownDigitState = new WeakMap();
 let countdownIsVisible = false;
 if ('IntersectionObserver' in window) {
   const countdownVisibility = new IntersectionObserver(([entry]) => {
@@ -417,34 +416,87 @@ if ('IntersectionObserver' in window) {
 } else {
   countdownIsVisible = true;
 }
-const updateCountdownNumber = (element, value) => {
-  if (countdownValues.get(element) === value) return;
-  const previous = countdownValues.get(element) || element.textContent || '--';
-  countdownValues.set(element, value);
-  const oldDigits = [...element.children].filter((node) => node.classList.contains('countdown-digit'));
-  const digits = [...value].map((digit, index) => {
-    const wrapper = oldDigits[index] || document.createElement('span');
-    wrapper.className = 'countdown-digit';
-    wrapper.setAttribute('aria-hidden', 'true');
-    let current = wrapper.querySelector('.countdown-digit-current');
-    if (!current) { current = document.createElement('span'); current.className = 'countdown-digit-current'; wrapper.append(current); }
-    const changed = previous[index] !== digit && previous !== '--';
-    const oldDigit = current.textContent || previous[index] || digit;
-    current.textContent = digit;
-    wrapper.querySelector('.countdown-flip')?.remove();
-    if (!motionPreference.matches && countdownIsVisible && document.visibilityState === 'visible' && changed) {
-      const flip = document.createElement('span'); flip.className = 'countdown-flip';
-      for (const part of ['old-top', 'old-bottom', 'new-top', 'new-bottom']) {
-        const face = document.createElement('span'); face.className = `countdown-digit-face ${part}`; face.textContent = part.startsWith('old') ? oldDigit : digit; flip.append(face);
-      }
-      wrapper.append(flip);
-      window.setTimeout(() => { flip.remove(); current.textContent = digit; }, 520);
-    }
-    return wrapper;
-  });
-  element.replaceChildren(...digits);
-  element.setAttribute('aria-label', value);
-};
+function createCountdownDigit(value) {
+  const digit = document.createElement('span');
+  digit.className = 'digit';
+  digit.setAttribute('aria-hidden', 'true');
+  const idle = document.createElement('span');
+  idle.className = 'digit-idle';
+  idle.textContent = value;
+  digit.append(idle);
+  countdownDigitState.set(digit, { value, job: null });
+  return digit;
+}
+function settleCountdownDigit(digit, value) {
+  const state = countdownDigitState.get(digit);
+  if (!state) return;
+  if (state.job) {
+    state.job.animations.forEach((animation) => animation.cancel());
+    state.job = null;
+  }
+  digit.querySelectorAll('.flap').forEach((layer) => layer.remove());
+  digit.querySelector('.digit-idle').textContent = value;
+  digit.removeAttribute('aria-busy');
+  state.value = value;
+}
+function makeCountdownFlap(position, value) {
+  const layer = document.createElement('span');
+  layer.className = `flap ${position}`;
+  const glyph = document.createElement('span');
+  glyph.className = 'glyph';
+  glyph.textContent = value;
+  layer.append(glyph);
+  return layer;
+}
+function updateCountdownDigit(digit, next, animate) {
+  const state = countdownDigitState.get(digit);
+  if (state.value === next) return;
+  const previous = state.value;
+  settleCountdownDigit(digit, previous);
+  if (!animate || motionPreference.matches || !countdownIsVisible || document.hidden || typeof digit.animate !== 'function') {
+    settleCountdownDigit(digit, next);
+    return;
+  }
+  const duration = 500;
+  const oldTop = makeCountdownFlap('top', previous);
+  const oldBottom = makeCountdownFlap('bottom', previous);
+  const newTop = makeCountdownFlap('top', next);
+  const newBottom = makeCountdownFlap('bottom', next);
+  digit.append(oldTop, oldBottom, newTop, newBottom);
+  digit.setAttribute('aria-busy', 'true');
+  state.value = next;
+  const options = { duration, fill: 'both', easing: 'linear' };
+  const animations = [
+    oldTop.animate([
+      { transform: 'rotateX(0deg)', visibility: 'visible', offset: 0 },
+      { transform: 'rotateX(-90deg)', visibility: 'visible', offset: .4999 },
+      { transform: 'rotateX(-90deg)', visibility: 'hidden', offset: .5 },
+      { transform: 'rotateX(-90deg)', visibility: 'hidden', offset: 1 }
+    ], options),
+    oldBottom.animate([{ visibility: 'visible', offset: 0 }, { visibility: 'visible', offset: .4999 }, { visibility: 'hidden', offset: .5 }, { visibility: 'hidden', offset: 1 }], options),
+    newTop.animate([{ visibility: 'hidden', offset: 0 }, { visibility: 'hidden', offset: .4999 }, { visibility: 'visible', offset: .5 }, { visibility: 'visible', offset: 1 }], options),
+    newBottom.animate([
+      { transform: 'rotateX(90deg)', visibility: 'hidden', offset: 0 },
+      { transform: 'rotateX(90deg)', visibility: 'hidden', offset: .4999 },
+      { transform: 'rotateX(90deg)', visibility: 'visible', offset: .5 },
+      { transform: 'rotateX(0deg)', visibility: 'visible', offset: 1 }
+    ], options)
+  ];
+  const job = { animations };
+  state.job = job;
+  Promise.all(animations.map((animation) => animation.finished))
+    .then(() => { if (state.job === job) settleCountdownDigit(digit, next); })
+    .catch(() => { if (state.job === job) settleCountdownDigit(digit, next); });
+}
+function paintCountdownNumber(element, number, unit, animate = true) {
+  const value = String(number).padStart(2, '0');
+  if (element.children.length !== value.length || ![...element.children].every((digit) => countdownDigitState.has(digit))) {
+    element.replaceChildren(...Array.from(value, createCountdownDigit));
+  } else {
+    [...value].forEach((digit, index) => updateCountdownDigit(element.children[index], digit, animate));
+  }
+  element.setAttribute('aria-label', `${value} ${unit}`);
+}
 const updateCountdown = () => {
   if (!Number.isFinite(eventDate)) return;
   const remainingSeconds = Math.max(0, Math.floor((eventDate - (Date.now() + serverClockOffset)) / 1000));
@@ -452,15 +504,21 @@ const updateCountdown = () => {
   const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
   const seconds = remainingSeconds % 60;
-  updateCountdownNumber(countdownDays, String(days).padStart(2, '0'));
-  updateCountdownNumber(countdownHours, String(hours).padStart(2, '0'));
-  updateCountdownNumber(countdownMinutes, String(minutes).padStart(2, '0'));
-  updateCountdownNumber(countdownSeconds, String(seconds).padStart(2, '0'));
+  paintCountdownNumber(countdownDays, days, 'hari');
+  paintCountdownNumber(countdownHours, hours, 'jam');
+  paintCountdownNumber(countdownMinutes, minutes, 'menit');
+  paintCountdownNumber(countdownSeconds, seconds, 'detik');
   const clockText = `${String(hours).padStart(2, '0')} JAM · ${String(minutes).padStart(2, '0')} MENIT · ${String(seconds).padStart(2, '0')} DETIK`;
   if (countdownClock.textContent !== clockText) countdownClock.textContent = clockText;
 };
 updateCountdown();
 window.setInterval(updateCountdown, 1000);
+motionPreference.addEventListener?.('change', () => {
+  if (motionPreference.matches) document.querySelectorAll('.digit').forEach((digit) => settleCountdownDigit(digit, countdownDigitState.get(digit)?.value));
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) document.querySelectorAll('.digit').forEach((digit) => settleCountdownDigit(digit, countdownDigitState.get(digit)?.value));
+});
 
 const locationDirections = document.querySelector('#location-directions');
 

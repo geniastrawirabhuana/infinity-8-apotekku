@@ -2059,143 +2059,131 @@ body::after,
 }
 
 .countdown-days-block {
-  display: grid;
-  justify-items: start;
-  align-content: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
   padding-right: clamp(.6rem, 2vw, 1rem);
   border-right: 1px solid rgb(203 13 40 / 18%);
+  gap: 3px;
 }
 
-.countdown-days-block .card-label {
-  font-size: .68rem;
+.clock-heading,
+.clock-label {
+  display: block;
+  color: var(--color-muted);
+  font: 700 .64rem/1.4 var(--font-body);
   letter-spacing: .12em;
   white-space: nowrap;
 }
 
-.countdown-days-block b,
-.countdown-clock-grid b {
+.clock-heading {
+  font-size: .68rem;
+}
+
+.clock-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font: 600 clamp(1.85rem, 5vw, 3.1rem)/1.22 var(--font-display);
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
-/* WO-056: each numeral owns an independent clipped split-flap layer. */
-.countdown-days-block b,
-.countdown-clock-grid b { display: inline-flex; align-items: center; white-space: nowrap; }
-.countdown-digit {
+.countdown-days-block .clock-number {
+  font-size: clamp(3.2rem, 8vw, 5rem);
+  font-weight: 500;
+}
+
+/* Directly adapted split-flap layers from the provided WO-056 reference. */
+.digit {
   position: relative;
   display: inline-block;
-  min-width: .56em;
-  height: 1em;
+  width: .62em;
+  height: 1.22em;
+  perspective: 550px;
+  flex: none;
   font: inherit;
-  line-height: inherit;
   color: inherit;
-  font-variant-numeric: tabular-nums;
-  vertical-align: top;
 }
-.countdown-digit-current {
+.digit-idle {
   display: block;
-  width: 100%;
-  height: 1em;
+  position: absolute;
+  inset: 0;
+  line-height: 1.22;
   text-align: center;
-}
-.countdown-flip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  perspective: 420px;
-  transform-style: preserve-3d;
-  pointer-events: none;
-}
-.countdown-digit-face {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  height: 1em;
   font: inherit;
-  line-height: inherit;
   color: inherit;
+}
+.digit[aria-busy="true"] .digit-idle { visibility: hidden; }
+.flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
   backface-visibility: hidden;
-  transform-style: preserve-3d;
+  pointer-events: none;
+  line-height: 1.22;
+  font: inherit;
+  color: inherit;
 }
-.countdown-digit-face.old-top,
-.countdown-digit-face.new-top { clip-path: inset(0 0 50%); transform-origin: 50% 100%; }
-.countdown-digit-face.old-bottom,
-.countdown-digit-face.new-bottom { clip-path: inset(50% 0 0); transform-origin: 50% 0; }
-.countdown-digit-face.new-top { transform: rotateX(90deg); }
-.countdown-flip .old-top { animation: split-flap-old-top 250ms ease-in forwards; }
-.countdown-flip .new-top { animation: split-flap-new-top 250ms 250ms ease-out forwards; }
-.countdown-flip .old-bottom { animation: split-flap-old-bottom 250ms ease-in forwards; }
-.countdown-flip .new-bottom { animation: split-flap-new-bottom 250ms 250ms ease-out forwards; }
-@keyframes split-flap-old-top { to { transform: rotateX(-90deg); } }
-@keyframes split-flap-new-top { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
-@keyframes split-flap-old-bottom { to { transform: rotateX(90deg); } }
-@keyframes split-flap-new-bottom { from { transform: rotateX(-90deg); } to { transform: rotateX(0deg); } }
-
-.countdown-days-block b {
-  margin-top: .25rem;
-  font: 500 clamp(3.2rem, 8vw, 5rem)/.95 var(--font-display);
-  letter-spacing: -.06em;
+.flap.top { top: 0; transform-origin: 50% 100%; }
+.flap.bottom { bottom: 0; transform-origin: 50% 0; }
+.glyph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  text-align: center;
+  font: inherit;
+  color: inherit;
+  line-height: 1.22;
 }
+.flap.top .glyph { top: 0; }
+.flap.bottom .glyph { bottom: 0; }
 
-.countdown-unit,
-.countdown-clock-grid > div > span {
-  color: var(--color-muted);
-  font-size: .64rem;
-  font-weight: 700;
-  letter-spacing: .12em;
+.clock-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 5px;
 }
-
 .countdown-clock-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(.35rem, 1.5vw, .8rem);
   text-align: center;
+  align-items: center;
 }
-
-.countdown-clock-grid > div {
+.countdown-clock-grid > .clock-unit {
   min-width: 0;
   padding: .35rem .2rem;
 }
-
-.countdown-clock-grid b {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font: 600 clamp(1.85rem, 5vw, 3.1rem)/1 var(--font-display);
-  letter-spacing: -.04em;
-  color: var(--color-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 .countdown-card > .muted {
   margin-top: 1.15rem;
   text-align: center;
 }
 
 @media (max-width: 520px) {
-  .countdown-layout {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
+  .countdown-layout { grid-template-columns: 1fr; gap: 1rem; }
   .countdown-days-block {
-    justify-items: center;
     padding-right: 0;
     padding-bottom: .85rem;
     border-right: 0;
     border-bottom: 1px solid rgb(203 13 40 / 18%);
   }
-
-  .countdown-days-block b {
-    font-size: clamp(3.8rem, 18vw, 5rem);
-  }
-
-  .countdown-clock-grid b {
-    font-size: clamp(2rem, 10vw, 2.7rem);
-  }
+  .countdown-days-block .clock-number { font-size: clamp(3.8rem, 18vw, 5rem); }
+  .clock-number { font-size: clamp(2rem, 10vw, 2.7rem); }
 }
+
+/* Hide permanent legacy countdown markup from the former component. */
+.countdown-legacy { display: none; }
 
 /* WO-040 Phase 2: keep the supplied Bali artwork in one compositor layer
    behind the centered invitation shell. The cover itself is an explicit
