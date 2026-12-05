@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo058-reset-2">
-  <script src="manager-core.js?v=wo058-reset-2" defer></script>
-  <script src="manager.js?v=wo058-reset-2" defer></script>
-  <script src="dashboard.js?v=wo058-reset-2" defer></script>
+  <link rel="stylesheet" href="manager.css?v=wo059-security-1">
+  <script src="manager-core.js?v=wo059-security-1" defer></script>
+  <script src="manager.js?v=wo059-security-1" defer></script>
+  <script src="dashboard.js?v=wo059-security-1" defer></script>
 </head>
 <body>
   <main class="manager-shell">
@@ -16,7 +16,7 @@
     <section id="login-panel" class="login-screen" aria-labelledby="login-title" hidden>
       <div class="login-brand"><div class="brand-lockup"><span class="brand-mark">8</span><span><strong>INFINITY 8</strong><small>APOTEKKU - 8TH ANNIVERSARY</small></span></div><div class="login-story"><p class="eyebrow">EVENT MANAGEMENT</p><h1>Semua momen<br>penting, dalam<br><em>satu kendali.</em></h1><p>Ruang kerja panitia untuk mengelola undangan, kehadiran, ucapan, dan publikasi acara.</p></div><div class="login-brand-foot">APOTEKKU <span>-</span> PEDULI TANPA HENTI</div></div>
       <div class="login-form-wrap"><div class="login-card"><img class="login-logo" src="/assets/logo/logo.png" alt="ApotekKU"><p class="eyebrow">PANEL PANITIA</p><h2 id="login-title">Selamat datang</h2><p class="login-subtitle">Masuk untuk melanjutkan ke ruang kerja INFINITY 8.</p>
-        <form id="login-form" class="login-form"><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" maxlength="128" required placeholder="Masukkan username"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Masukkan password"><p id="login-error" class="error-message" role="status" aria-live="polite"></p><button class="button button-primary" type="submit">Masuk ke dashboard <span aria-hidden="true">&#8594;</span></button></form><p class="login-security">Akses aman untuk administrator terdaftar.</p></div></div>
+        <form id="login-form" class="login-form" method="post" action="/admin/api/auth/login"><fieldset id="login-fields" disabled><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" maxlength="128" required placeholder="Masukkan username"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Masukkan password"><p id="login-error" class="error-message" role="status" aria-live="polite"></p><button class="button button-primary" type="submit" disabled>Masuk ke dashboard <span aria-hidden="true">&#8594;</span></button></fieldset></form><p class="login-security">Akses aman untuk administrator terdaftar.</p></div></div>
     </section>
 
     <div id="manager-content" class="admin-app" hidden>

@@ -84,6 +84,11 @@ test('public manager enforces login, secure cookie, CSRF, logout and requires pe
   const app = await launch({ pool: null });
   t.after(app.close);
 
+  const getLogin = await request(app.port, '/api/auth/login?username=synthetic-user&password=synthetic-password');
+  assert.equal(getLogin.status, 405);
+  assert.equal(getLogin.headers.location, undefined);
+  assert.doesNotMatch(getLogin.text, /synthetic-(?:user|password)/u);
+
   const unauthenticated = await request(app.port, '/api/status');
   assert.equal(unauthenticated.status, 401);
   assert.equal(unauthenticated.headers['cache-control'].includes('no-store'), true);
