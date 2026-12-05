@@ -8,6 +8,7 @@ const { createPublicInvitationManagerServer } = require('../lib/invitation-manag
 const { hashPassword } = require('../lib/invitation-manager-auth');
 const { issueInvitation } = require('../lib/invitations');
 const { guestForToken, myRsvp, resolveInvitation, submitRsvp, tokenDigest } = require('../lib/event-public-api');
+const { handleAdminApi } = require('../lib/event-admin-api');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -55,6 +56,51 @@ function makeManager(pool) {
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, origin: `http://127.0.0.1:${server.address().port}` })));
 }
+
+test('WO-058 reset summary succeeds with infinity8_admin production grants', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
+  const pool = createEventPool(databaseUrl);
+  const adminRolePool = {
+    async query(sql, values) {
+      const client = await pool.connect();
+      try {
+        await client.query('SET ROLE infinity8_admin');
+        return await client.query(sql, values);
+      } finally { client.release(); }
+    }
+  };
+  try {
+    await pool.query(`GRANT SELECT ON guests, guest_token_claims, invitation_short_links,
+      rsvp_responses, guestbook_messages TO infinity8_admin`);
+    const denied = await assert.rejects(
+      () => adminRolePool.query('SELECT count(*) FROM rsvp_idempotency'),
+      (error) => error.code === '42501' && /permission denied for table rsvp_idempotency/u.test(error.message)
+    );
+    assert.equal(denied, undefined);
+    const internalGrants = await pool.query(`SELECT
+      has_table_privilege('infinity8_admin', 'rsvp_idempotency', 'SELECT') AS rsvp_select,
+      has_table_privilege('infinity8_admin', 'direct_rsvp_idempotency', 'SELECT') AS direct_select`);
+    assert.deepEqual(internalGrants.rows[0], { rsvp_select: false, direct_select: false });
+
+    let statusCode;
+    let body;
+    const handled = await handleAdminApi({
+      request: { method: 'GET', url: '/api/admin/reset-data/summary', resume() {} },
+      response: {},
+      pathname: '/api/admin/reset-data/summary',
+      pool: adminRolePool,
+      session: { id: 'wo058-summary-test-session' },
+      auth: {},
+      sendJson(_response, status, result) { statusCode = status; body = result; }
+    });
+    assert.equal(handled, true);
+    assert.equal(statusCode, 200);
+    assert.equal(Number.isInteger(body.guests), true);
+    assert.equal(Number.isInteger(body.rsvp_responses), true);
+    assert.equal(Number.isInteger(body.guestbook_messages), true);
+    assert.equal(Object.hasOwn(body, 'rsvp_idempotency'), false);
+    assert.equal(Object.hasOwn(body, 'direct_rsvp_idempotency'), false);
+  } finally { await pool.end(); }
+});
 
 async function login(origin) {
   const response = await fetch(`${origin}/api/auth/login`, {

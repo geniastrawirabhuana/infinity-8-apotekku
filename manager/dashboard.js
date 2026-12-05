@@ -204,10 +204,10 @@
   function resetCounts(scope) {
     const s = resetSummary || {};
     const keys = scope === 'invitations'
-      ? ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_idempotency', 'rsvp_responses', 'personal_guestbook_messages']
-      : scope === 'rsvp' ? ['rsvp_responses', 'rsvp_idempotency', 'direct_rsvp_idempotency']
+      ? ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_responses', 'personal_guestbook_messages']
+      : scope === 'rsvp' ? ['rsvp_responses']
         : scope === 'guestbook' ? ['guestbook_messages']
-          : ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_idempotency', 'direct_rsvp_idempotency', 'rsvp_responses', 'guestbook_messages'];
+          : ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_responses', 'guestbook_messages'];
     return keys.map((key) => [key, Number(scope === 'invitations' && key === 'rsvp_responses' ? s.personal_rsvp
       : scope === 'invitations' && key === 'guestbook_messages' ? s.personal_guestbook_messages : s[key] || 0)]);
   }
