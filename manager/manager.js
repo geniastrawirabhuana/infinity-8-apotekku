@@ -652,6 +652,22 @@
   });
 
   $('#search-name').addEventListener('input', renderInvitations);
+  window.addEventListener('manager-data-reset', async (event) => {
+    if (!['invitations', 'all'].includes(event.detail?.category)) return;
+    invitations.splice(0);
+    registeredIds.clear();
+    recoverableGuests = [];
+    bulkPreview = null;
+    importPreview = null;
+    importReady = false;
+    $('#search-name').value = '';
+    $('#bulk-preview').replaceChildren();
+    $('#import-preview').replaceChildren();
+    $('#registry-import-preview').replaceChildren();
+    $('#registered-search').value = '';
+    renderInvitations();
+    await loadConfig();
+  });
   renderInvitations();
   $('#auth-checking').hidden = false;
   loginPanel.hidden = true;

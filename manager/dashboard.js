@@ -12,6 +12,10 @@
   let guestPage = 1;
   let registryCsv = '';
   let websiteDraft = null;
+  let resetSummary = null;
+  let resetScope = '';
+  let resetRequiredExports = [];
+  const resetExported = new Set();
   const adminPath = (value) => window.InvitationManagerCore.adminPath(value);
 
   function setupWebsiteSettingsTabs() {
@@ -169,6 +173,126 @@
       for (const [key, value] of Object.entries(settings)) if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value;
       $('#settings-status').textContent = '';
     } catch (error) { $('#settings-status').textContent = error.message; }
+    await loadResetSummary();
+  }
+
+  const resetLabels = { guests: 'Tamu', invitation_short_links: 'Short URL', guest_token_claims: 'Klaim token lama', rsvp_responses: 'RSVP', rsvp_idempotency: 'Kunci idempotensi RSVP', direct_rsvp_idempotency: 'Kunci idempotensi RSVP umum', guestbook_messages: 'Ucapan & doa', personal_guestbook_messages: 'Ucapan personal' };
+  const number = (value) => new Intl.NumberFormat('id-ID').format(Number(value || 0));
+
+  async function loadResetSummary() {
+    const box = $('#reset-data-summary');
+    if (!box) return;
+    resetSummary = null;
+    box.textContent = 'Memuat jumlah data…';
+    try {
+      resetSummary = await api('/api/admin/reset-data/summary');
+      const cards = [
+        ['Undangan & URL', `${number(resetSummary.guests)} tamu · ${number(resetSummary.invitation_short_links)} URL`, `${number(resetSummary.guest_token_claims)} klaim token`],
+        ['Konfirmasi RSVP', `${number(resetSummary.rsvp_responses)} RSVP`, `${number(resetSummary.personal_rsvp)} personal · ${number(resetSummary.general_rsvp)} umum`],
+        ['Ucapan & Doa', `${number(resetSummary.guestbook_messages)} ucapan`, `${number(resetSummary.guestbook_pending)} pending · ${number(resetSummary.guestbook_published)} published`]
+      ];
+      box.replaceChildren(...cards.map(([label, value, note]) => {
+        const card = document.createElement('div'); card.className = 'reset-summary-card';
+        const title = document.createElement('span'); title.textContent = label;
+        const count = document.createElement('strong'); count.textContent = value;
+        const detail = document.createElement('small'); detail.textContent = note;
+        card.append(title, count, detail); return card;
+      }));
+    } catch (error) { resetSummary = null; box.textContent = `Jumlah data tidak dapat dimuat: ${error.message}`; }
+  }
+
+  function resetCounts(scope) {
+    const s = resetSummary || {};
+    const keys = scope === 'invitations'
+      ? ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_idempotency', 'rsvp_responses', 'personal_guestbook_messages']
+      : scope === 'rsvp' ? ['rsvp_responses', 'rsvp_idempotency', 'direct_rsvp_idempotency']
+        : scope === 'guestbook' ? ['guestbook_messages']
+          : ['guests', 'invitation_short_links', 'guest_token_claims', 'rsvp_idempotency', 'direct_rsvp_idempotency', 'rsvp_responses', 'guestbook_messages'];
+    return keys.map((key) => [key, Number(scope === 'invitations' && key === 'rsvp_responses' ? s.personal_rsvp
+      : scope === 'invitations' && key === 'guestbook_messages' ? s.personal_guestbook_messages : s[key] || 0)]);
+  }
+
+  function updateResetConfirmation() {
+    const ready = resetRequiredExports.every((type) => resetExported.has(type))
+      && $('#reset-export-confirm').checked && $('#reset-admin-password').value.length > 0
+      && $('#reset-confirm-word').value === 'RESET';
+    $('#reset-confirm-button').disabled = !ready;
+  }
+
+  async function openResetDialog(scope) {
+    await loadResetSummary();
+    if (!resetSummary) return;
+    resetScope = scope;
+    resetExported.clear();
+    const config = {
+      invitations: ['Reset Undangan & URL', ['guests', 'rsvp', 'messages'], 'RSVP personal dan ucapan yang terhubung ke tamu ikut dihapus. RSVP serta ucapan umum tanpa penerima tetap dipertahankan.'],
+      rsvp: ['Reset Konfirmasi Kehadiran RSVP', ['rsvp'], 'RSVP personal dan umum serta kunci idempotensinya akan dihapus. Tamu, URL, dan ucapan tetap dipertahankan.'],
+      guestbook: ['Reset Ucapan & Doa', ['messages'], 'Semua ucapan di setiap status, termasuk pending, published, hidden, rejected, dan deleted, akan dihapus. Data lain tetap dipertahankan.'],
+      all: ['Reset Semua Data Acara', ['guests', 'rsvp', 'messages'], 'Seluruh tamu dan URL, RSVP personal dan umum, seluruh ucapan, token mapping, serta kunci idempotensi akan dihapus.']
+    }[scope];
+    $('#reset-dialog-title').textContent = config[0];
+    $('#reset-dialog-scope').textContent = 'Jumlah aktual yang akan dihapus berdasarkan data saat ini:';
+    const rows = resetCounts(scope);
+    $('#reset-dialog-counts').replaceChildren(...rows.map(([key, count]) => {
+      const row = document.createElement('div'); row.className = 'reset-count-row';
+      const label = document.createElement('span'); label.textContent = resetLabels[key] || key;
+      const value = document.createElement('strong'); value.textContent = number(count);
+      row.append(label, value); return row;
+    }));
+    $('#reset-dialog-dependency').textContent = config[2];
+    resetRequiredExports = config[1];
+    $('#reset-export-confirm').checked = false;
+    $('#reset-export-confirm').disabled = false;
+    $('#reset-export-status').textContent = `Ekspor ${resetRequiredExports.length} kategori sebelum melanjutkan.`;
+    document.querySelectorAll('[data-reset-export]').forEach((button) => { button.hidden = !resetRequiredExports.includes(button.dataset.resetExport); button.disabled = false; });
+    $('#reset-admin-password').value = '';
+    $('#reset-confirm-word').value = '';
+    $('#reset-dialog-status').textContent = '';
+    updateResetConfirmation();
+    $('#reset-data-dialog').showModal();
+  }
+
+  async function exportBeforeReset(type, button) {
+    button.disabled = true;
+    $('#reset-export-status').textContent = `Mengunduh ekspor ${type}…`;
+    try {
+      const response = await fetch(adminPath(`/api/admin/export?type=${encodeURIComponent(type)}`), { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('Ekspor gagal.');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `infinity8-${type}-pre-reset.csv`; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      resetExported.add(type);
+      const remaining = resetRequiredExports.filter((item) => !resetExported.has(item));
+      $('#reset-export-status').textContent = remaining.length ? `Ekspor tersimpan. Masih perlu: ${remaining.join(', ')}.` : 'Semua ekspor terkait selesai diunduh.';
+      $('#reset-export-confirm').disabled = remaining.length > 0;
+      updateResetConfirmation();
+    } catch (error) { $('#reset-export-status').textContent = error.message; button.disabled = false; }
+  }
+
+  async function performReset() {
+    const button = $('#reset-confirm-button');
+    button.disabled = true;
+    $('#reset-dialog-status').textContent = 'Memverifikasi dan menghapus dalam satu transaksi…';
+    const payload = { category: resetScope, confirmation: $('#reset-confirm-word').value, password: $('#reset-admin-password').value };
+    $('#reset-admin-password').value = '';
+    try {
+      const result = await api('/api/admin/reset-data', { method: 'POST', body: JSON.stringify(payload) });
+      payload.password = '';
+      $('#reset-data-dialog').close();
+      const removed = Object.entries(result.deleted).map(([key, count]) => `${resetLabels[key] || key}: ${number(count)}`).join(' · ');
+      $('#reset-data-status').textContent = `Reset berhasil. ${removed}`;
+      $('#reset-data-status').dataset.state = 'success';
+      resetSummary = null;
+      await loadResetSummary();
+      rsvpPage = 1; messagePage = 1; guestPage = 1; auditPage = 1;
+      window.dispatchEvent(new CustomEvent('manager-data-reset', { detail: { category: resetScope } }));
+      await Promise.all([loadOverview(), loadGuests(), loadRsvp(), loadMessages(), loadAudit()]);
+    } catch (error) {
+      payload.password = '';
+      $('#reset-dialog-status').textContent = error.message;
+      button.disabled = false;
+    }
   }
 
   async function loadWebsiteContent() {
@@ -501,6 +625,20 @@
     } catch (error) { $('#settings-status').textContent = error.message; }
     finally { button.disabled = false; }
   });
+  document.querySelectorAll('[data-reset-scope]').forEach((button) => button.addEventListener('click', () => { void openResetDialog(button.dataset.resetScope); }));
+  document.querySelectorAll('[data-reset-export]').forEach((button) => button.addEventListener('click', () => { void exportBeforeReset(button.dataset.resetExport, button); }));
+  $('#reset-export-confirm').addEventListener('change', updateResetConfirmation);
+  $('#reset-admin-password').addEventListener('input', updateResetConfirmation);
+  $('#reset-confirm-word').addEventListener('input', updateResetConfirmation);
+  $('#reset-cancel').addEventListener('click', () => $('#reset-data-dialog').close());
+  $('#reset-data-dialog').addEventListener('close', () => {
+    $('#reset-admin-password').value = '';
+    $('#reset-confirm-word').value = '';
+    $('#reset-export-confirm').checked = false;
+    $('#reset-dialog-status').textContent = '';
+    updateResetConfirmation();
+  });
+  $('#reset-confirm-button').addEventListener('click', () => { if (!$('#reset-confirm-button').disabled) void performReset(); });
   document.querySelectorAll('[data-export]').forEach((button) => button.addEventListener('click', async () => {
     try {
       const params = new URLSearchParams({ type: button.dataset.export });
@@ -515,5 +653,12 @@
   }));
   window.addEventListener('manager-authenticated', (event) => { csrfToken = event.detail.csrfToken; show('overview'); });
   window.addEventListener('manager-logged-out', () => { csrfToken = ''; });
-  show('overview');
+  window.addEventListener('manager-data-reset', () => {
+    rsvpPage = 1; messagePage = 1; auditPage = 1; guestPage = 1;
+    registryCsv = '';
+    $('#registry-import-confirm').disabled = true;
+    $('#registry-import-file').value = '';
+    $('#registry-import-preview').replaceChildren();
+    $('#registry-import-status').textContent = '';
+  });
 })();
