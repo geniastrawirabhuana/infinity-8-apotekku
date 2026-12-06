@@ -40,6 +40,7 @@ openInvitationButton.addEventListener('click', () => {
     invitationIsOpen = true;
     invitationOpening = false;
     openInvitationButton.classList.remove('is-opening');
+    openInvitationButton.hidden = true;
     document.querySelector('#cover').classList.remove('is-opening');
     document.documentElement.classList.remove('invitation-gate-closed');
     gatedSections.forEach((section) => { section.inert = false; });
