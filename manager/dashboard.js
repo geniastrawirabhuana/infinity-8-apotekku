@@ -10,6 +10,7 @@
   let messagePage = 1;
   let auditPage = 1;
   let guestPage = 1;
+  let shortLinkPage = 1;
   let registryCsv = '';
   let websiteDraft = null;
   let resetSummary = null;
@@ -85,7 +86,7 @@
     box.textContent = 'Memuat statistik…';
     try {
       const stats = await api('/api/admin/dashboard');
-      const fields = [['Undangan terdaftar', stats.invitations], ['Hadir', stats.attending], ['Tidak hadir', stats.not_attending],
+      const fields = [['Undangan terdaftar', stats.invitations], ['Total orang hadir', stats.attending], ['RSVP hadir', stats.attending_responses], ['Tidak hadir', stats.not_attending],
         ['Belum konfirmasi', stats.unconfirmed], ['Konfirmasi', `${stats.confirmationPercent}%`], ['Total ucapan', stats.messages],
         ['Published', stats.published], ['Pending', stats.pending], ['Hidden', stats.hidden], ['Rejected', stats.rejected],
         ['Deleted', stats.deleted], ['Mode publikasi', stats.publication_mode]];
@@ -108,7 +109,7 @@
         tr.append(cell(item.guest_id || 'Langsung'), cell(item.guest_name), cell(item.attendance_status || 'Belum konfirmasi'), cell(item.guest_count ?? '—'), cell(item.invitation_source === 'personal' ? 'Personal' : 'Langsung'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status || '—'));
         return tr;
       });
-      box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'Kehadiran', 'Jumlah tamu', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
+      box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'Kehadiran', 'Jumlah kehadiran', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
       $('#rsvp-next').disabled = responses.length < 25;
     } catch (error) { box.textContent = error.message; }
   }
@@ -126,6 +127,75 @@
       box.replaceChildren(makeTable(['ID', 'Nama', 'Undangan', 'RSVP', 'Dibuat'], rows));
       $('#registered-next').disabled = guests.length < 25;
     } catch (error) { box.textContent = error.message; }
+  }
+
+  function witaParts(timestamp) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(timestamp));
+    const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return { date: `${value.year}-${value.month}-${value.day}`, time: `${value.hour}:${value.minute}` };
+  }
+
+  function updateShortLinkSelection() {
+    const selected = $('#short-links-list').querySelectorAll('[data-short-link-code]:checked').length;
+    $('#short-links-selected-count').textContent = `(${number(selected)})`;
+    $('#short-links-extend-selected').disabled = selected === 0;
+  }
+
+  async function loadShortLinks() {
+    const box = $('#short-links-list');
+    if (!box) return;
+    box.textContent = 'Memuat URL undangan…';
+    try {
+      const params = new URLSearchParams({ page: String(shortLinkPage), search: $('#short-link-search').value });
+      const { invitations, total } = await api(`/api/admin/short-links?${params}`);
+      const rows = invitations.map((item) => {
+        const tr = document.createElement('tr');
+        const selection = document.createElement('td');
+        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.shortLinkCode = item.code;
+        checkbox.setAttribute('aria-label', `Pilih URL ${item.guest_id} ${item.guest_name}`); selection.append(checkbox);
+        const expiryDate = document.createElement('input'); expiryDate.type = 'date'; expiryDate.required = true; expiryDate.value = witaParts(new Date(item.expires_at).getTime()).date; expiryDate.setAttribute('aria-label', `Tanggal kedaluwarsa ${item.guest_name}`);
+        const expiryTime = document.createElement('input'); expiryTime.type = 'time'; expiryTime.required = true; expiryTime.value = witaParts(new Date(item.expires_at).getTime()).time; expiryTime.setAttribute('aria-label', `Jam kedaluwarsa ${item.guest_name}`);
+        const edit = document.createElement('div'); edit.className = 'short-link-expiry-edit'; edit.append(expiryDate, expiryTime);
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'table-action'; save.textContent = 'Simpan';
+        save.addEventListener('click', async () => {
+          save.disabled = true;
+          try {
+            const result = await api('/api/admin/short-links/expiry', { method: 'POST', body: JSON.stringify({ codes: [item.code], date: expiryDate.value, time: expiryTime.value, mode: 'replace' }) });
+            $('#short-links-status').textContent = `Masa berlaku URL ${item.guest_id} diperbarui ke ${date(result.expiresAt)}.`;
+            await Promise.all([loadShortLinks(), loadInvitationExpirySummary()]);
+          } catch (error) { $('#short-links-status').textContent = error.message; save.disabled = false; }
+        });
+        const expiryCell = document.createElement('td'); expiryCell.append(edit, save);
+        const badge = document.createElement('span'); badge.className = `url-expiry-status url-expiry-status-${item.url_status}`; badge.textContent = item.url_status === 'active' ? 'Aktif' : 'Kedaluwarsa';
+        const statusCell = document.createElement('td'); statusCell.append(badge, document.createElement('br'), document.createTextNode(date(item.expires_at)));
+        const link = document.createElement('a'); link.href = item.invitation_url; link.textContent = item.invitation_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        const urlCell = document.createElement('td'); urlCell.className = 'short-link-url'; urlCell.append(link);
+        tr.append(selection, cell(item.guest_id), cell(item.guest_name), urlCell, statusCell, expiryCell);
+        return tr;
+      });
+      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku'], rows));
+      if (!rows.length) box.textContent = 'Belum ada short URL yang terdaftar.';
+      $('#short-links-next').disabled = shortLinkPage * 25 >= total;
+      updateShortLinkSelection();
+    } catch (error) { box.textContent = error.message; }
+  }
+
+  async function loadInvitationExpirySummary() {
+    try {
+      const summary = await api('/api/admin/invitation-expiry/summary');
+      $('#invitation-expiry-date').value = summary.date;
+      $('#invitation-expiry-time').value = summary.time;
+      $('#invitation-expiry-impact').dataset.existingUrlCount = String(summary.existingUrlCount);
+      updateInvitationExpiryImpact();
+    } catch (error) { $('#invitation-expiry-impact').textContent = `Ringkasan masa berlaku tidak dapat dimuat: ${error.message}`; }
+  }
+
+  function updateInvitationExpiryImpact() {
+    const count = number($('#invitation-expiry-impact').dataset.existingUrlCount || 0);
+    const scope = document.querySelector('[name="invitation-expiry-scope"]:checked')?.value || 'all';
+    $('#invitation-expiry-impact').textContent = scope === 'all'
+      ? `${count} URL terdaftar akan diperbarui dan masa berlaku ini menjadi default untuk URL baru.`
+      : `0 URL terdaftar berubah; masa berlaku ini menjadi default untuk URL baru.`;
   }
 
   async function updateMessage(id, status) {
@@ -173,7 +243,7 @@
       for (const [key, value] of Object.entries(settings)) if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value;
       $('#settings-status').textContent = '';
     } catch (error) { $('#settings-status').textContent = error.message; }
-    await loadResetSummary();
+    await Promise.all([loadResetSummary(), loadInvitationExpirySummary()]);
   }
 
   const resetLabels = { guests: 'Tamu', invitation_short_links: 'Short URL', guest_token_claims: 'Klaim token lama', rsvp_responses: 'RSVP', rsvp_idempotency: 'Kunci idempotensi RSVP', direct_rsvp_idempotency: 'Kunci idempotensi RSVP umum', guestbook_messages: 'Ucapan & doa', personal_guestbook_messages: 'Ucapan personal' };
@@ -594,7 +664,7 @@
     $('.dashboard-pagebar > div:nth-child(2) > p').textContent = description;
     $('.topbar-current').textContent = title;
     if (view === 'overview') void loadOverview();
-    if (view === 'invitations') void loadGuests();
+    if (view === 'invitations') { void loadGuests(); void loadShortLinks(); }
     if (view === 'guests') void loadGuests();
     if (view === 'rsvp') void loadRsvp();
     if (view === 'messages') void loadMessages();
@@ -628,6 +698,25 @@
   $('#rsvp-refresh').addEventListener('click', () => { rsvpPage = 1; void loadRsvp(); });
   $('#registered-refresh').addEventListener('click', () => { guestPage = 1; void loadGuests(); });
   $('#registered-next').addEventListener('click', () => { guestPage += 1; void loadGuests(); });
+  $('#short-links-refresh').addEventListener('click', () => { shortLinkPage = 1; void loadShortLinks(); });
+  $('#short-links-next').addEventListener('click', () => { shortLinkPage += 1; void loadShortLinks(); });
+  $('#short-link-search').addEventListener('input', () => {
+    window.clearTimeout($('#short-link-search')._searchTimer);
+    $('#short-link-search')._searchTimer = window.setTimeout(() => { shortLinkPage = 1; void loadShortLinks(); }, 180);
+  });
+  $('#short-links-list').addEventListener('change', updateShortLinkSelection);
+  $('#short-links-extend-selected').addEventListener('click', async () => {
+    const button = $('#short-links-extend-selected');
+    const codes = [...$('#short-links-list').querySelectorAll('[data-short-link-code]:checked')].map((input) => input.dataset.shortLinkCode);
+    if (!codes.length) return;
+    button.disabled = true;
+    try {
+      const result = await api('/api/admin/short-links/expiry', { method: 'POST', body: JSON.stringify({ codes, date: $('#short-links-bulk-date').value, time: $('#short-links-bulk-time').value, mode: 'extend' }) });
+      $('#short-links-status').textContent = `${number(result.updatedUrlCount)} URL terpilih diperpanjang hingga ${date(result.expiresAt)}.`;
+      await Promise.all([loadShortLinks(), loadInvitationExpirySummary()]);
+    } catch (error) { $('#short-links-status').textContent = error.message; }
+    finally { updateShortLinkSelection(); }
+  });
   $('#registry-import-file').addEventListener('change', async (event) => {
     registryCsv = '';
     $('#registry-import-confirm').disabled = true;
@@ -691,6 +780,21 @@
       await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify(data) });
       $('#settings-status').textContent = 'Pengaturan tersimpan.';
     } catch (error) { $('#settings-status').textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  document.querySelectorAll('[name="invitation-expiry-scope"]').forEach((radio) => radio.addEventListener('change', updateInvitationExpiryImpact));
+  $('#invitation-expiry-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type=submit]'); button.disabled = true;
+    const status = $('#invitation-expiry-status'); status.textContent = 'Menyimpan masa berlaku…';
+    try {
+      const scope = document.querySelector('[name="invitation-expiry-scope"]:checked').value;
+      const result = await api('/api/admin/invitation-expiry', { method: 'POST', body: JSON.stringify({ date: $('#invitation-expiry-date').value, time: $('#invitation-expiry-time').value, scope }) });
+      status.textContent = scope === 'all'
+        ? `Tersimpan. ${number(result.updatedUrlCount)} URL lama diperbarui; URL baru mengikuti tanggal ini.`
+        : 'Tersimpan. URL lama tetap seperti semula; URL baru mengikuti tanggal ini.';
+      await Promise.all([loadInvitationExpirySummary(), loadShortLinks()]);
+    } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   });
   document.querySelectorAll('[data-reset-scope]').forEach((button) => button.addEventListener('click', () => { void openResetDialog(button.dataset.resetScope); }));

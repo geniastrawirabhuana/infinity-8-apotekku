@@ -12,6 +12,29 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 const now = Date.UTC(2026, 11, 3, 12);
 const secret = crypto.randomBytes(32).toString('hex');
 
+test('WO-063 stores configured attendance counts 1, 5, 10 and 25 and enforces status rules', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
+  const pool = createEventPool(databaseUrl);
+  try {
+    await pool.query('TRUNCATE direct_rsvp_idempotency, rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    for (const guestCount of [1, 5, 10, 25]) {
+      const result = await submitRsvp(pool, {
+        submissionId: crypto.randomUUID(), name: `Tamu ${guestCount}`, attendance: 'attending', guestCount,
+        message: '', idempotencyKey: crypto.randomUUID()
+      }, secret, now);
+      assert.equal(result.saved, true);
+      assert.equal(result.guestCount, guestCount);
+    }
+    assert.deepEqual((await pool.query('SELECT guest_count FROM rsvp_responses ORDER BY guest_count')).rows.map((row) => row.guest_count), [1, 5, 10, 25]);
+    const base = { name: 'Tidak Valid', message: '' };
+    assert.equal((await submitRsvp(pool, { ...base, submissionId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), attendance: 'attending', guestCount: 0 }, secret, now)).statusCode, 400);
+    assert.equal((await submitRsvp(pool, { ...base, submissionId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), attendance: 'attending', guestCount: 1.5 }, secret, now)).statusCode, 400);
+    assert.equal((await submitRsvp(pool, { ...base, submissionId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), attendance: 'not_attending', guestCount: 1 }, secret, now)).statusCode, 400);
+  } finally {
+    await pool.query('TRUNCATE direct_rsvp_idempotency, rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    await pool.end();
+  }
+});
+
 test('universal RSVP isolates submissions sharing one personal invitation', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
   const pool = createEventPool(databaseUrl);
   try {
@@ -49,7 +72,7 @@ test('WO-044 database RSVP, publication, moderation, pagination and persistence'
     assert.equal((await myRsvp(pool, v1, secret, now)).statusCode, 403);
     const key = crypto.randomUUID();
     const first = await submitRsvp(pool, { token, attendance: 'attending', guestCount: 2, message: 'Semoga sukses!', idempotencyKey: key }, secret, now);
-    assert.deepEqual(first, { saved: true, attendance: 'attending', publication: 'pending' });
+    assert.deepEqual(first, { saved: true, attendance: 'attending', guestCount: 2, publication: 'pending' });
     assert.deepEqual(await submitRsvp(pool, { token, attendance: 'attending', guestCount: 2, message: 'Semoga sukses!', idempotencyKey: key }, secret, now), first);
     assert.equal((await submitRsvp(pool, { token, attendance: 'not_attending', guestCount: 0, message: '', idempotencyKey: key }, secret, now)).statusCode, 409);
     assert.equal((await pool.query('SELECT count(*)::int AS count FROM guestbook_messages')).rows[0].count, 1);

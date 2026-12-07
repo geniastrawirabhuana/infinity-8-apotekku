@@ -431,6 +431,10 @@ async function resolveGuestFromToken(token) {
     });
     if (!response.ok) throw new Error('Personal invitation lookup failed.');
     const result = await response.json();
+    if (result?.expired === true) {
+      window.location.replace('/undangan-telah-berakhir');
+      return;
+    }
     if (result?.valid !== true || typeof result.guest?.name !== 'string') throw new Error('Personal invitation is invalid.');
     const name = result.guest.name.trim();
     if (!name || Array.from(name).length > 80) throw new Error('Personal invitation name is invalid.');
@@ -584,6 +588,8 @@ const locationDirections = document.querySelector('#location-directions');
 
 const form = document.querySelector('#rsvp-form');
 const attendance = document.querySelector('#attendance');
+const guestCountInput = document.querySelector('#guest-count');
+const guestCountHelp = document.querySelector('#guest-count-help');
 const messageInput = document.querySelector('#rsvp-message');
 const messageLabel = document.querySelector('#guestbook-message-label');
 const messageCounter = document.querySelector('#message-counter');
@@ -595,6 +601,39 @@ const guestbookTotal = document.querySelector('#guestbook-total');
 const guestbookMore = document.querySelector('#guestbook-more');
 const guestbookLoading = document.querySelector('#guestbook-loading');
 let rsvpReady = false;
+let maxAttendanceCount = 25;
+let savedGuestCount = null;
+function populateGuestCountOptions(preferredValue = '') {
+  const isAttending = attendance.value === 'Hadir';
+  const isNotAttending = attendance.value === 'Tidak Hadir';
+  const options = [];
+  if (isNotAttending) {
+    const zero = document.createElement('option'); zero.value = '0'; zero.textContent = '0 — Tidak hadir'; zero.selected = true; options.push(zero);
+  } else {
+    const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Pilih jumlah kehadiran'; options.push(placeholder);
+    for (let count = 1; count <= maxAttendanceCount; count += 1) {
+      const option = document.createElement('option'); option.value = String(count); option.textContent = `${count} orang`; options.push(option);
+    }
+  }
+  guestCountInput.replaceChildren(...options);
+  const preferred = String(preferredValue || '');
+  if (isAttending && Number(preferred) >= 1 && Number(preferred) <= maxAttendanceCount) guestCountInput.value = preferred;
+  else if (!isNotAttending) guestCountInput.value = '';
+}
+function syncGuestCount({ focus = false } = {}) {
+  const isAttending = attendance.value === 'Hadir';
+  const previousValue = isAttending ? (guestCountInput.value || savedGuestCount || '') : '0';
+  guestCountInput.disabled = !isAttending;
+  guestCountInput.required = isAttending;
+  populateGuestCountOptions(previousValue);
+  guestCountInput.setCustomValidity('');
+  guestCountHelp.textContent = isAttending
+    ? `Pilih jumlah orang yang akan hadir, maksimal ${maxAttendanceCount} orang.`
+    : attendance.value === 'Tidak Hadir' ? 'Jumlah otomatis 0 saat memilih Tidak Hadir.' : 'Pilih status kehadiran terlebih dahulu.';
+  if (focus && isAttending) guestCountInput.focus({ preventScroll: true });
+}
+attendance.addEventListener('change', () => syncGuestCount({ focus: attendance.value === 'Hadir' }));
+syncGuestCount();
 function createClientUuid() {
   const secureCrypto = window.crypto;
   if (secureCrypto && typeof secureCrypto.randomUUID === 'function') {
@@ -635,6 +674,8 @@ async function loadMyRsvp() {
     if (!response.ok) return;
     const state = await response.json();
     attendance.value = state.attendance === 'attending' ? 'Hadir' : state.attendance === 'not_attending' ? 'Tidak Hadir' : '';
+    savedGuestCount = state.attendance === 'attending' ? Number(state.guestCount || 1) : 0;
+    syncGuestCount();
   } catch { /* The invitation remains readable while RSVP is unavailable. */ }
 }
 
@@ -644,6 +685,8 @@ async function loadGuestbookConfig() {
     if (!response.ok) throw new Error('unavailable');
     const config = await response.json();
     rsvpReady = true;
+    maxAttendanceCount = Math.min(100, Math.max(1, Number(config.maxAttendanceCount) || 25));
+    syncGuestCount();
     messageInput.maxLength = Math.min(500, Number(config.maxMessageLength) || 500);
     messageLabel.hidden = !config.guestbookEnabled;
     messageCounter.hidden = !config.guestbookEnabled;
@@ -799,6 +842,7 @@ form.addEventListener('submit', async (event) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...(invitationToken ? { token: invitationToken } : {}), ...(invitationCode ? { invitationCode } : {}), name: rsvpNameInput.value,
         submissionId, attendance: attendance.value === 'Hadir' ? 'attending' : 'not_attending',
+        guestCount: attendance.value === 'Hadir' ? Number(guestCountInput.value) : 0,
         message: messageInput.disabled ? '' : messageInput.value,
         idempotencyKey })
     });

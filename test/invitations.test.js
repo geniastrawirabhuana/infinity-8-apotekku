@@ -71,6 +71,15 @@ test('expired token and expiry policy mismatch are rejected', () => {
   assert.equal(validateInvitationToken(expiredV2, SECRET, EVENT_EXPIRY_MS).valid, false);
 });
 
+test('new V2 tokens honor a configurable embedded expiry after the legacy cutoff', () => {
+  const issuedAt = Date.parse('2027-01-02T12:00:00+08:00');
+  const expiresAt = Date.parse('2027-01-10T12:00:00+08:00');
+  const token = issueInvitation(guest, SECRET, issuedAt, expiresAt);
+  assert.equal(validateInvitationToken(token, SECRET, issuedAt).valid, true);
+  const expired = require('../lib/invitations').validateInvitationClaims(token, SECRET, expiresAt);
+  assert.deepEqual(expired, { valid: false, guest: null, expired: true });
+});
+
 test('unknown payload versions, malformed JSON, invalid timestamps and claims are rejected', () => {
   const payloads = [
     { version: 2, guestId: 'G', guestName: 'Guest', issuedAt: NOW, expiresAt: EVENT_EXPIRY_MS },
@@ -170,7 +179,7 @@ test('RSVP frontend remains usable when randomUUID and modern Intl date styles a
   assert.match(source, /void loadGuestbookConfig\(\);/);
   assert.doesNotMatch(source, /(?:let|const) (?:idempotencyKey|submissionId) = crypto\.randomUUID\(\)/);
   assert.match(html, /id="rsvp-submit"[\s\S]*id="rsvp-status"/);
-  assert.match(html, /app\.js\?v=wo060-[a-z0-9-]+/u);
+  assert.match(html, /app\.js\?v=wo0\d{2}-[a-z0-9-]+/u);
 });
 
 test('administrator assets are cache-busted and dashboard has an Intl fallback', async () => {
@@ -178,9 +187,9 @@ test('administrator assets are cache-busted and dashboard has an Intl fallback',
   const dashboard = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
   const css = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   for (const asset of ['manager.css', 'manager.js', 'dashboard.js']) {
-    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo060-[a-z0-9-]+`, 'u'));
+    assert.match(html, new RegExp(`${asset.replace('.', '\\.')}\\?v=wo0\\d{2}-[a-z0-9-]+`, 'u'));
   }
-  assert.match(html, /manager-core\.js\?v=wo060-[a-z0-9-]+/);
+  assert.match(html, /manager-core\.js\?v=wo062-[a-z0-9-]+/);
   assert.match(html, /<form id="login-form"[^>]*method="post"[^>]*action="\/admin\/api\/auth\/login"/u);
   assert.match(html, /<fieldset id="login-fields" disabled>/u);
   assert.match(html, /type="submit" disabled>Masuk ke dashboard/u);

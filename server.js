@@ -197,13 +197,30 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
     }
 
     const shortPath = /^\/u\/((?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16})$/u.exec(pathname);
+    if (pathname === '/undangan-telah-berakhir') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end(); return; }
+      try {
+        const html = await fs.promises.readFile(path.join(ROOT, 'expired.html'), 'utf8');
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+        response.end(request.method === 'HEAD' ? undefined : html);
+      } catch {
+        response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+      }
+      return;
+    }
     if (shortPath) {
       if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end(); return; }
       if (!pool) { response.writeHead(503, { 'Cache-Control': 'no-store' }).end('Undangan sementara tidak tersedia.'); return; }
       try {
-        const result = await pool.query(`SELECT g.guest_name FROM invitation_short_links s JOIN guests g ON g.id = s.guest_ref
-          WHERE s.code = $1 AND s.expires_at > now() AND g.invitation_status <> 'void'`, [shortPath[1]]);
+        const result = await pool.query(`SELECT g.guest_name, s.expires_at FROM invitation_short_links s JOIN guests g ON g.id = s.guest_ref
+          WHERE s.code = $1 AND g.invitation_status <> 'void'`, [shortPath[1]]);
         if (!result.rows.length) { response.writeHead(404, { 'Cache-Control': 'no-store' }).end('Undangan tidak ditemukan atau sudah tidak aktif.'); return; }
+        if (new Date(result.rows[0].expires_at).getTime() <= now()) {
+          const expired = await fs.promises.readFile(path.join(ROOT, 'expired.html'), 'utf8');
+          response.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(expired), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+          response.end(request.method === 'HEAD' ? undefined : expired);
+          return;
+        }
         const template = await fs.promises.readFile(path.join(ROOT, 'index.html'), 'utf8');
         const safeName = escapeHtml(result.rows[0].guest_name);
         const html = replaceElementTextById(replaceElementTextById(template, 'cover-guest-name', safeName), 'guest-name', safeName)
@@ -271,7 +288,8 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
           sendJson(response, 200, { published: Boolean(content.rows[0]?.published), content: content.rows[0]?.published || null, serverNow: new Date(now()).toISOString() });
         } else if (pathname === '/api/guestbook/config') {
           const config = await readSettings(pool);
-          sendJson(response, 200, { guestbookEnabled: config.guestbookEnabled, maxMessageLength: config.maxMessageLength, publicPageSize: 5 });
+          sendJson(response, 200, { guestbookEnabled: config.guestbookEnabled, maxMessageLength: config.maxMessageLength,
+            maxAttendanceCount: config.maxAttendanceCount, publicPageSize: 5 });
         } else if (pathname === '/api/guestbook/messages') {
           const cursor = new URL(request.url, 'http://localhost').searchParams.get('cursor');
           sendJson(response, 200, await publicMessages(pool, cursor));

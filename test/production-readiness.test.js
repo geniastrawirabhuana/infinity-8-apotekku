@@ -101,9 +101,11 @@ test('WO-060 public CSP allows only the existing map and Google Drive frame host
 });
 
 test('universal RSVP accepts a named direct submission and rejects missing identity', () => {
-  const settings = { guestbookEnabled: true, maxMessageLength: 500 };
+  const settings = { guestbookEnabled: true, maxMessageLength: 500, maxAttendanceCount: 10 };
   const valid = validateSubmission({ submissionId: '11111111-1111-4111-8111-111111111111', idempotencyKey: '22222222-2222-4222-8222-222222222222', name: 'Tamu Langsung', attendance: 'attending', guestCount: 1, message: '' }, settings);
   assert.equal(valid, null);
   const invalid = validateSubmission({ idempotencyKey: '22222222-2222-4222-8222-222222222222', attendance: 'attending', guestCount: 1, message: '' }, settings);
   assert.equal(invalid, 'Nama tamu/perusahaan wajib diisi dan maksimal 80 karakter.');
+  const overLimit = validateSubmission({ submissionId: '11111111-1111-4111-8111-111111111111', idempotencyKey: '22222222-2222-4222-8222-222222222222', name: 'Tamu Langsung', attendance: 'attending', guestCount: 11, message: '' }, settings);
+  assert.equal(overLimit, 'Jumlah kehadiran maksimal 10.');
 });

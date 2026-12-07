@@ -120,14 +120,16 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
       const newCode = new URL(renamed.body.invitations[0].invitationUrl).pathname.split('/').at(-1);
       assert.equal((await myRsvpByShortCode(pool, oldCode, now)).attendance, null);
       const saved = await submitRsvp(pool, { invitationCode: newCode, submissionId: crypto.randomUUID(), name: 'RSVP Name', attendance: 'attending',
-        message: 'Synthetic wish', idempotencyKey: crypto.randomUUID() }, secret, now);
+        guestCount: 1, message: 'Synthetic wish', idempotencyKey: crypto.randomUUID() }, secret, now);
       assert.equal(saved.saved, true);
       assert.equal((await myRsvpByShortCode(pool, oldCode, now)).attendance, 'attending');
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 150);
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM guestbook_messages')).rows[0].count, 1);
       const exported = await app.request('/api/admin/export?type=guests');
       assert.equal(exported.status, 200);
-      assert.equal(exported.body.trim().split('\r\n').length, 151);
+      const expectedExportRows = await pool.query(`SELECT count(*)::int AS count FROM guests g
+        LEFT JOIN invitation_short_links s ON s.guest_ref = g.id WHERE g.invitation_status <> 'void'`);
+      assert.equal(exported.body.trim().split('\r\n').length, expectedExportRows.rows[0].count + 1);
       assert.match(exported.body, /invitation_url/u);
       assert.match(exported.body, new RegExp(renamed.body.invitations[0].invitationUrl.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u'));
     } finally {

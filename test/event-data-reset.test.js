@@ -155,7 +155,7 @@ test('WO-058 invitation reset removes only invitation-linked records, invalidate
       const newCode = new URL(body.invitations[0].invitationUrl).pathname.split('/').at(-1);
       assert.equal((await resolveInvitation(pool, { code: fixture.oldCode }, secret, now())).valid, false);
       assert.equal((await resolveInvitation(pool, { code: newCode }, secret, now())).guest.name, 'Guest Lama');
-      const newRsvp = await submitRsvp(pool, { invitationCode: newCode, submissionId: crypto.randomUUID(), name: 'Tamu Baru', attendance: 'attending', message: '', idempotencyKey: crypto.randomUUID() }, secret, now());
+      const newRsvp = await submitRsvp(pool, { invitationCode: newCode, submissionId: crypto.randomUUID(), name: 'Tamu Baru', attendance: 'attending', guestCount: 1, message: '', idempotencyKey: crypto.randomUUID() }, secret, now());
       assert.equal(newRsvp.saved, true, JSON.stringify(newRsvp));
     } finally { await new Promise((resolve) => manager.server.close(resolve)); }
   } finally { await clearFixture(pool); await pool.end(); }
@@ -190,8 +190,8 @@ test('WO-058 RSVP-only, guestbook-only, all and empty resets preserve unrelated 
     const before = await pool.query("SELECT reset_event_transaction('all', $1) AS deleted", [admin]);
     assert.ok(Object.values(before.rows[0].deleted).every((count) => count === 0));
 
-    const postReset = await submitRsvp(pool, { submissionId: crypto.randomUUID(), name: 'Tamu Baru', attendance: 'attending', message: 'Salam sejahtera', idempotencyKey: crypto.randomUUID() }, secret, now());
-    assert.deepEqual(postReset, { saved: true, attendance: 'attending', publication: 'pending' });
+    const postReset = await submitRsvp(pool, { submissionId: crypto.randomUUID(), name: 'Tamu Baru', attendance: 'attending', guestCount: 1, message: 'Salam sejahtera', idempotencyKey: crypto.randomUUID() }, secret, now());
+    assert.deepEqual(postReset, { saved: true, attendance: 'attending', guestCount: 1, publication: 'pending' });
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM rsvp_responses')).rows[0].n, 1);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM guestbook_messages')).rows[0].n, 1);
     assert.deepEqual((await pool.query('SELECT draft, published FROM website_content_state WHERE singleton = true')).rows.length, 1);

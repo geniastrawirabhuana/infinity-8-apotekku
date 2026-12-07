@@ -54,5 +54,5 @@ test('WO-060 loads allowlisted Google Drive playback on demand and clears the if
   assert.match(dashboard, /normalizeGoogleDriveVideoUrl\(item\.videoUrl\)/u);
   assert.match(dashboard, /frame\.removeAttribute\('src'\)/u);
   assert.match(dashboard, /galleryPreviewTimer = window\.setTimeout/u);
-  assert.match(adminHtml, /manager\.js\?v=wo060-drive-player-2/u);
+  assert.match(adminHtml, /manager\.js\?v=wo0\d{2}-[a-z0-9-]+/u);
 });

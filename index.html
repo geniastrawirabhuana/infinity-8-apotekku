@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#CB0D28">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.svg">
   <title>INFINITY 8 · ApotekKU</title>
-  <link rel="stylesheet" href="/styles.css?v=wo060-drive-player-2">
+  <link rel="stylesheet" href="/styles.css?v=wo063-rsvp-dropdown-2">
 </head>
 
 <body>
@@ -145,6 +145,10 @@
                 <option value="Hadir">Hadir</option>
                 <option value="Tidak Hadir">Tidak Hadir</option>
               </select></label>
+            <label class="rsvp-count-field">Jumlah Kehadiran<select id="guest-count" name="guestCount" disabled required>
+                <option value="">Pilih jumlah kehadiran</option>
+              </select>
+              <span class="field-help" id="guest-count-help">Pilih status kehadiran terlebih dahulu.</span></label>
             <label id="guestbook-message-label">Ucapan &amp; Doa untuk ApotekKU <span class="optional-label">(opsional)</span><textarea id="rsvp-message" name="message" rows="4" maxlength="500"
                 placeholder="Tuliskan doa dan harapan terbaik Anda untuk ApotekKU..."></textarea></label>
             <p class="form-note" id="message-counter">0 / 500 karakter</p>
@@ -164,15 +168,13 @@
 
     </main>
     <dialog class="video-modal" id="video-modal" aria-labelledby="video-modal-title">
-      <div class="video-modal-head"><span class="section-index">PRATINJAU VIDEO</span><button class="modal-close"
+      <div class="video-modal-head"><div><span class="section-index">PRATINJAU VIDEO</span><h2 id="video-modal-title">Video</h2></div><button class="modal-close"
           id="video-modal-close" type="button" aria-label="Tutup pratinjau">×</button></div>
       <div class="video-modal-preview" aria-hidden="true"><span class="play-button">▶</span></div>
       <video id="video-modal-player" controls playsinline hidden></video>
       <iframe id="video-modal-frame" title="Pemutar video Google Drive" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
       <p id="video-modal-loading" class="video-modal-loading" role="status" aria-live="polite" hidden>Memuat pemutar Google Drive…</p>
-      <a class="button button-outline" id="video-modal-external" hidden target="_blank" rel="noopener noreferrer">Buka di Google Drive</a>
-      <h2 id="video-modal-title">Video</h2>
-      <p id="video-modal-description"></p>
+      <div class="video-modal-meta"><p id="video-modal-description"></p><a class="button button-outline" id="video-modal-external" hidden target="_blank" rel="noopener noreferrer">Buka di Google Drive</a></div>
     </dialog>
     <footer class="site-footer" id="penutup"><span class="footer-ornament" aria-hidden="true"></span>
       <div class="footer-inner"><a class="brand brand-footer" href="#cover"
@@ -226,7 +228,7 @@
         </svg><span>RSVP</span>
       </a>
     </nav>
-  <script src="/app.js?v=wo060-open-button-hide-1"></script>
+  <script src="/app.js?v=wo063-rsvp-dropdown-2"></script>
 </body>
 
 </html>

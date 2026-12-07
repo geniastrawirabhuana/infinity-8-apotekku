@@ -463,6 +463,13 @@
       status.className = 'status-label';
       status.textContent = item.invitationUrl ? 'Token dibuat · URL personal' : 'Menunggu token';
       statusCell.append(status);
+      if (item.invitationUrl && item.expiresAt) {
+        const expiry = document.createElement('small');
+        const expired = Date.parse(item.expiresAt) <= Date.now();
+        expiry.className = expired ? 'url-expiry-status url-expiry-status-expired' : 'url-expiry-status url-expiry-status-active';
+        expiry.textContent = `${expired ? 'Kedaluwarsa' : 'Aktif'} · ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Makassar' }).format(new Date(item.expiresAt))} WITA`;
+        statusCell.append(expiry);
+      }
       if (item.invitationUrl) {
         const link = document.createElement('a');
         link.className = 'invitation-url';
@@ -557,6 +564,7 @@
       const replacement = result[0];
       item.guestName = replacement.guestName;
       item.invitationUrl = replacement.invitationUrl;
+      item.expiresAt = replacement.expiresAt;
       editDialog.close();
       renderInvitations();
       showToast('Nama diperbarui dan URL baru dibuat.');
@@ -622,6 +630,7 @@
         if (!result) continue;
         item.guestName = result.guestName;
         item.invitationUrl = result.invitationUrl;
+        item.expiresAt = result.expiresAt;
       }
       await loadConfig();
       showToast(`${created.length} URL personal siap diekspor.`);

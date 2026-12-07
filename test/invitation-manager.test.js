@@ -91,7 +91,7 @@ test('CSV export preserves Unicode, quotes fields, and neutralizes formula-like 
     { guestId: 'G001', guestName: '=HYPERLINK("x")', invitationUrl: 'https://example.test/#/undangan/token', status: 'Token dibuat' },
     { guestId: 'G002', guestName: '会社, "青葉"', invitationUrl: '', status: 'Menunggu token' }
   ]);
-  assert.match(csv, /^\uFEFF"guestId","guestName","invitationUrl","status"/u);
+  assert.match(csv, /^\uFEFF"guestId","guestName","invitationUrl","status","expiresAt","urlStatus"/u);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/u);
   assert.match(csv, /会社, ""青葉""/u);
   assert.match(csv, /invitationUrl/);

@@ -69,9 +69,12 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal(importedGuests.length, 3);
     assert.equal(importedGuests.find((guest) => guest.guest_name === 'Synthetic Name Only').guest_id, 'G002');
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 200);
-    const settings = await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie, csrf);
+    const settings = await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto', max_attendance_count: '25' }, cookie, csrf);
     assert.deepEqual(await settings.json(), { saved: true });
-    assert.equal((await (await request('/api/admin/settings', 'GET', undefined, cookie)).json()).publication_mode, 'auto');
+    const savedSettings = await (await request('/api/admin/settings', 'GET', undefined, cookie)).json();
+    assert.equal(savedSettings.publication_mode, 'auto');
+    assert.equal(savedSettings.max_attendance_count, '25');
+    assert.equal((await request('/api/admin/settings', 'PATCH', { max_attendance_count: '101' }, cookie, csrf)).status, 400);
     const contentResponse = await request('/api/admin/website-content', 'GET', undefined, cookie);
     const contentState = await contentResponse.json();
     websiteContentBefore = structuredClone(contentState);
@@ -111,7 +114,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const contentRows = (await pool.query('SELECT draft->\'event\'->>\'tagline\' AS draft_tagline, published->\'event\'->>\'tagline\' AS published_tagline FROM website_content_state WHERE singleton = true')).rows[0];
     assert.equal(contentRows.draft_tagline, 'Draft only');
     assert.equal(contentRows.published_tagline, publishedTagline);
-    const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
+    const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', guestCount: 5, message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
     assert.equal(saved.saved, true);
     assert.equal(saved.publication, 'published');
     const messages = await request('/api/admin/guestbook/messages', 'GET', undefined, cookie);
@@ -123,7 +126,9 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const bulk = await request('/api/admin/guestbook/bulk-moderation', 'POST', { ids: [messageId], status: 'published' }, cookie, csrf);
     assert.equal((await bulk.json()).updated, 1);
     const dashboard = await request('/api/admin/dashboard', 'GET', undefined, cookie);
-    assert.equal((await dashboard.json()).attending, 1);
+    const dashboardPayload = await dashboard.json();
+    assert.equal(dashboardPayload.attending, 5);
+    assert.equal(dashboardPayload.attending_responses, 1);
     const unconfirmed = await request('/api/admin/rsvp?status=unconfirmed&search=G002', 'GET', undefined, cookie);
     assert.equal((await unconfirmed.json()).responses[0].guest_id, 'G002');
     const unconfirmedCsv = await request('/api/admin/export?type=rsvp&status=unconfirmed', 'GET', undefined, cookie);
@@ -144,7 +149,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
-    await pool.query("UPDATE event_settings SET setting_value = 'manual' WHERE setting_key = 'publication_mode'");
+    await pool.query("UPDATE event_settings SET setting_value = CASE WHEN setting_key = 'publication_mode' THEN 'manual' ELSE '25' END WHERE setting_key IN ('publication_mode','max_attendance_count')");
     if (websiteContentBefore) await pool.query('UPDATE website_content_state SET draft = $1::jsonb, published = $2::jsonb, published_at = $3 WHERE singleton = true', [JSON.stringify(websiteContentBefore.draft), websiteContentBefore.published ? JSON.stringify(websiteContentBefore.published) : null, websiteContentBefore.published_at]);
     await pool.end();
   }
