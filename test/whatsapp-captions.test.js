@@ -36,6 +36,33 @@ test('WhatsApp template supports the approved variables and WITA event details',
   assert.throws(() => validateWhatsAppTemplate('Unknown {token_secret}'), /variabel/u);
 });
 
+test('WO-066 default template keeps emoji placeholders ASCII and renders exact approved Unicode code points', () => {
+  const expected = [0x1F4C5, 0x1F558, 0x1F565, 0x1F4CD, 0x1F454, 0x1F4DE, 0x1F517, 0x2764, 0xFE0F];
+  const template = DEFAULT_WHATSAPP_INVITATION_TEMPLATE;
+  for (const key of ['calendar', 'registration', 'event', 'location', 'dresscode', 'phone', 'link', 'heart']) {
+    assert.ok(template.includes(`{emoji_${key}}`));
+  }
+  assert.equal(template.includes('\uFFFD'), false);
+  const rendered = renderWhatsAppCaption(template, content, { guest_name: 'Synthetic', invitation_url: 'https://infinity8.apotekku.com/u/synthetic' });
+  for (const point of expected) assert.ok(rendered.includes(String.fromCodePoint(point)), `Missing U+${point.toString(16).toUpperCase()}`);
+  assert.equal([...rendered].some((character) => character.codePointAt(0) === 0xFFFD), false);
+  assert.equal(new URL(`https://wa.me/?text=${encodeURIComponent(rendered)}`).searchParams.get('text'), rendered);
+  const [row] = prepareInvitationRows([{ guest_id: 'G098', guest_name: 'Synthetic', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/synthetic', expires_at: '2027-01-01T00:00:00Z' }], content, Date.parse('2026-12-01T00:00:00Z'));
+  const csv = exportCaptionsCsv([row]);
+  assert.ok(csv.includes(String.fromCodePoint(0x1F4C5)));
+  const xlsx = exportCaptionsXlsx([row]);
+  assert.ok(readZipEntries(xlsx).get('xl/worksheets/sheet1.xml').includes(String.fromCodePoint(0x1F4C5)));
+});
+
+test('WO-066 damaged final values are blocked from sharing and export', () => {
+  assert.throws(() => renderWhatsAppCaption('{nama_penerima}', content, { guest_name: 'Bad\uFFFDName' }), /Unicode rusak/u);
+  assert.throws(() => renderWhatsAppCaption('{nama_penerima}', content, { guest_name: `Bad${String.fromCharCode(0xD800)}Name` }), /Unicode rusak/u);
+  const [row] = prepareInvitationRows([{ guest_id: 'G099', guest_name: 'Bad\uFFFDName', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/synthetic', expires_at: '2027-01-01T00:00:00Z' }], content, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(row.caption, null);
+  assert.equal(row.share_url, null);
+  assert.match(row.warning, /Unicode rusak/u);
+});
+
 test('WhatsApp shares target the recipient phone, or opens the recipient chooser when no phone is stored', () => {
   const row = { guest_id: 'G001', guest_name: 'Tamu', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/tamu', expires_at: '2027-01-01T00:00:00Z' };
   const [targeted] = prepareInvitationRows([row], content, Date.parse('2026-12-01T00:00:00Z'));

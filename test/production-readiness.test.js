@@ -51,11 +51,13 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
     assert.equal(request.headers.host, 'invite.example.test');
     assert.equal(request.headers['x-forwarded-host'], 'invite.example.test');
     assert.equal(request.headers['x-forwarded-proto'], 'https');
-    response.writeHead(200, { 'Content-Type': 'text/plain', 'Set-Cookie': [
+    response.writeHead(200, { 'Content-Type': request.url === '/api/admin/unicode' ? 'application/json; charset=utf-8' : 'text/plain', 'Set-Cookie': [
       '__Host-infinity8_manager=ok; Path=/; Secure; HttpOnly; SameSite=Strict',
       'admin-preference=ok; Path=/; Secure; SameSite=Strict'
     ] });
-    response.end('admin');
+    if (request.url === '/api/admin/unicode') {
+      response.end(JSON.stringify({ caption: String.fromCodePoint(0x1F4C5, 0x1F558, 0x1F565, 0x1F4CD, 0x1F454, 0x1F4DE, 0x1F517, 0x2764, 0xFE0F) }));
+    } else response.end('admin');
   });
   await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const port = upstream.address().port;
@@ -78,6 +80,15 @@ test('single-domain admin proxy preserves public host and strips spoofed forward
     assert.match(proxied.headers['set-cookie'][0], /^__Host-infinity8_manager=.*Path=\/;/u);
     assert.doesNotMatch(proxied.headers['set-cookie'][0], /Path=\/admin\//u);
     assert.match(proxied.headers['set-cookie'][1], /Path=\/admin\//u);
+    const proxiedUnicode = await new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: appPort, path: '/admin/api/admin/unicode', headers: { host: 'invite.example.test' } }, resolve).on('error', reject);
+    });
+    const proxiedUnicodeChunks = [];
+    for await (const chunk of proxiedUnicode) proxiedUnicodeChunks.push(chunk);
+    const proxiedUnicodeBytes = Buffer.concat(proxiedUnicodeChunks);
+    const proxiedCaption = JSON.parse(proxiedUnicodeBytes.toString('utf8')).caption;
+    assert.equal(proxiedCaption, String.fromCodePoint(0x1F4C5, 0x1F558, 0x1F565, 0x1F4CD, 0x1F454, 0x1F4DE, 0x1F517, 0x2764, 0xFE0F));
+    assert.ok(proxiedUnicodeBytes.includes(Buffer.from(String.fromCodePoint(0x1F4C5), 'utf8')));
   } finally {
     await new Promise((resolve) => app.close(resolve));
     await new Promise((resolve) => upstream.close(resolve));

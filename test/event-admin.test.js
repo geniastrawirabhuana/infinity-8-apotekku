@@ -100,13 +100,13 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal(contentResponse.status, 200);
     assert.equal(contentState.published, null);
     const websiteDraft = contentState.draft;
-    assert.match(contentState.defaultWhatsAppTemplate, /📅[\s\S]*🕘[\s\S]*🕥[\s\S]*📍[\s\S]*👔[\s\S]*📞[\s\S]*🔗[\s\S]*❤️/u);
-    const damagedContent = structuredClone(websiteDraft); damagedContent.whatsappInvitation.template = 'Template rusak � {nama_penerima}';
+    for (const key of ['calendar', 'registration', 'event', 'location', 'dresscode', 'phone', 'link', 'heart']) assert.ok(contentState.defaultWhatsAppTemplate.includes('{emoji_' + key + '}'));
+    const damagedContent = structuredClone(websiteDraft); damagedContent.whatsappInvitation.template = 'Template rusak \uFFFD {nama_penerima}';
     assert.equal((await request('/api/admin/website-content', 'PUT', { content: damagedContent }, cookie, csrf)).status, 400);
     websiteDraft.event.visible = true;
     websiteDraft.event.tagline = 'Peduli Tanpa Henti';
     websiteDraft.event.dressCode = 'Batik';
-    websiteDraft.whatsappInvitation.template = 'Yth. {nama_penerima}: {url_undangan} · {dress_code}';
+    websiteDraft.whatsappInvitation.template = 'Yth. {nama_penerima}: {url_undangan} {emoji_calendar} {emoji_registration} {emoji_event} {emoji_location} {emoji_dresscode} {emoji_phone} {emoji_link} {emoji_heart} {dress_code}';
     const savedDraft = await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
     assert.deepEqual(await savedDraft.json(), { saved: true });
     const preview = await request('/api/admin/website-content/preview', 'POST', { content: websiteDraft }, cookie, csrf);
@@ -141,12 +141,17 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     await pool.query('UPDATE invitation_short_links SET expires_at = now() + interval \'10 days\'');
     const captionResponse = await request('/api/admin/whatsapp-captions?guestId=G001', 'GET', undefined, cookie);
     assert.equal(captionResponse.status, 200);
+    const captionResponseBytes = Buffer.from(await captionResponse.clone().arrayBuffer());
+    assert.ok(captionResponseBytes.toString('ascii').includes('\\ud83d\\udcc5'));
     const captionRows = await captionResponse.json();
     assert.equal(captionRows.invitations[0].guest_name, 'Synthetic One');
     assert.equal(captionRows.invitations[0].phone_number, '6281312345678');
     assert.equal(new URL(captionRows.invitations[0].share_url).pathname, '/6281312345678');
     assert.match(captionRows.invitations[0].caption, /\/u\/synthetic-one/u);
     assert.match(captionRows.invitations[0].caption, /Batik/u);
+    for (const codePoint of [0x1F4C5, 0x1F558, 0x1F565, 0x1F4CD, 0x1F454, 0x1F4DE, 0x1F517, 0x2764, 0xFE0F]) {
+      assert.ok(captionRows.invitations[0].caption.includes(String.fromCodePoint(codePoint)));
+    }
     const previewCaption = await request('/api/admin/whatsapp-captions/preview', 'POST', { content: websiteDraft }, cookie, csrf);
     assert.equal((await previewCaption.json()).preview.caption.includes('Batik'), true);
     const captionsCsv = await request('/api/admin/whatsapp-captions?format=csv&guestId=G001', 'GET', undefined, cookie);
@@ -156,6 +161,21 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const captionsXlsx = await request('/api/admin/whatsapp-captions?format=xlsx&guestId=G001', 'GET', undefined, cookie);
     assert.equal(captionsXlsx.status, 200);
     assert.equal(Buffer.from(await captionsXlsx.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+    const savedPublished = (await pool.query('SELECT published FROM website_content_state WHERE singleton = true')).rows[0].published;
+    try {
+      const corruptedPublished = structuredClone(savedPublished);
+      corruptedPublished.whatsappInvitation.template = 'Caption tidak diketahui \uFFFD {nama_penerima}';
+      await pool.query('UPDATE website_content_state SET published = $1::jsonb WHERE singleton = true', [JSON.stringify(corruptedPublished)]);
+      const blockedCaptionResponse = await request('/api/admin/whatsapp-captions?guestId=G001', 'GET', undefined, cookie);
+      const blockedCaptionRaw = await blockedCaptionResponse.text();
+      const blockedCaption = JSON.parse(blockedCaptionRaw).invitations[0];
+      assert.equal(blockedCaption.caption, null);
+      assert.equal(blockedCaption.share_url, null);
+      assert.match(blockedCaption.warning, /karakter rusak|Unicode rusak/u);
+      assert.doesNotMatch(blockedCaptionRaw, /\\ufffd/iu);
+    } finally {
+      await pool.query('UPDATE website_content_state SET published = $1::jsonb WHERE singleton = true', [JSON.stringify(savedPublished)]);
+    }
     const xlsxImport = buildXlsx([['Nama Penerima'], ['Excel Preview Guest']]);
     const xlsxPreview = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: xlsxImport.toString('base64') }, cookie, csrf);
     assert.equal(xlsxPreview.status, 200, await xlsxPreview.clone().text());
