@@ -195,7 +195,8 @@
       registeredIds = new Set(Array.isArray(status.registeredIds) ? status.registeredIds : []);
       recoverableGuests = Array.isArray(status.recoverableGuests) ? status.recoverableGuests : [];
       for (const item of invitations) {
-        if (!item.invitationUrl && recoverableGuests.some((guest) => guest.guestId === item.guestId && guest.guestName === item.guestName)) item.recovered = true;
+        const persisted = recoverableGuests.find((guest) => guest.guestId === item.guestId && guest.guestName === item.guestName);
+        if (persisted) { item.guestUuid = persisted.guestUuid; if (!item.invitationUrl) item.recovered = true; }
       }
     } catch (error) {
       serverAvailable = false;
@@ -601,9 +602,9 @@
       try {
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-        const response = await fetch(Core.adminPath(`/api/admin/guests/${encodeURIComponent(item.guestId)}`), {
-          method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers, body: '{}'
-        });
+        const response = item.guestUuid
+          ? await fetch(Core.adminPath('/api/admin/guests/delete'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers, body: JSON.stringify({ ids: [item.guestUuid] }) })
+          : await fetch(Core.adminPath(`/api/admin/guests/${encodeURIComponent(item.guestId)}`), { method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers, body: '{}' });
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || 'Undangan tidak dapat dihapus.');
       } catch (error) { item.isDeleting = false; if (button) button.disabled = false; showToast(error.message); return; }
@@ -729,7 +730,7 @@
     const byId = new Map(created.map((result) => [result.guestId, result]));
     for (const item of pending) {
       const result = byId.get(item.guestId);
-      if (result) Object.assign(item, { guestName: result.guestName, phoneNumber: result.phoneNumber || item.phoneNumber || '', invitationUrl: result.invitationUrl, expiresAt: result.expiresAt });
+      if (result) Object.assign(item, { guestUuid: result.guestUuid || item.guestUuid || '', guestName: result.guestName, phoneNumber: result.phoneNumber || item.phoneNumber || '', invitationUrl: result.invitationUrl, expiresAt: result.expiresAt });
     }
     await loadConfig();
     renderInvitations();
@@ -752,7 +753,7 @@
       return;
     }
     if (!window.confirm(`Tambahkan ${candidates.length} undangan terdaftar ke daftar halaman? URL lama tetap berlaku. Membuat URL nama tidak menambah tamu registry.`)) return;
-    for (const guest of candidates) invitations.push({ guestId: guest.guestId, guestName: guest.guestName, phoneNumber: guest.phoneNumber || '', invitationUrl: '', recovered: true });
+    for (const guest of candidates) invitations.push({ guestUuid: guest.guestUuid || '', guestId: guest.guestId, guestName: guest.guestName, phoneNumber: guest.phoneNumber || '', invitationUrl: '', recovered: true });
     renderInvitations();
     showToast(`${candidates.length} undangan terdaftar siap dibuat ulang URL-nya.`);
   });

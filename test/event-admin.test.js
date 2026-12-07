@@ -68,7 +68,9 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal((await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie)).status, 403);
     const generated = await request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One', phoneNumber: '081312345678' }] }, cookie, csrf);
     assert.equal(generated.status, 200);
-    const invitationUrl = (await generated.json()).invitations[0].invitationUrl;
+    const generatedInvitation = (await generated.json()).invitations[0];
+    const invitationUrl = generatedInvitation.invitationUrl;
+    assert.match(generatedInvitation.guestUuid, /^[0-9a-f-]{36}$/iu);
     assert.match(invitationUrl, /^http:\/\/localhost:3000\/u\//u);
     const invitationCode = new URL(invitationUrl).pathname.split('/').at(-1);
     const duplicateImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestId,guestName\nG001,Another Synthetic\n' }, cookie, csrf);
@@ -98,6 +100,9 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal(contentResponse.status, 200);
     assert.equal(contentState.published, null);
     const websiteDraft = contentState.draft;
+    assert.match(contentState.defaultWhatsAppTemplate, /📅[\s\S]*🕘[\s\S]*🕥[\s\S]*📍[\s\S]*👔[\s\S]*📞[\s\S]*🔗[\s\S]*❤️/u);
+    const damagedContent = structuredClone(websiteDraft); damagedContent.whatsappInvitation.template = 'Template rusak � {nama_penerima}';
+    assert.equal((await request('/api/admin/website-content', 'PUT', { content: damagedContent }, cookie, csrf)).status, 400);
     websiteDraft.event.visible = true;
     websiteDraft.event.tagline = 'Peduli Tanpa Henti';
     websiteDraft.event.dressCode = 'Batik';
@@ -217,11 +222,14 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
     const newCookie = newLogin.headers.get('set-cookie').split(';', 1)[0];
     const newCsrf = (await newLogin.clone().json()).csrfToken;
-    const csrfDeniedDelete = await request('/api/admin/guests/G001', 'DELETE', {}, newCookie);
+    const guestUuid = importedGuests.find((guest) => guest.guest_id === 'G001').id;
+    const csrfDeniedDelete = await request('/api/admin/guests/delete', 'POST', { ids: [guestUuid] }, newCookie);
     assert.equal(csrfDeniedDelete.status, 403);
-    const deleteResponse = await request('/api/admin/guests/G001', 'DELETE', {}, newCookie, newCsrf);
+    const deleteResponse = await request('/api/admin/guests/delete', 'POST', { ids: [guestUuid] }, newCookie, newCsrf);
     assert.equal(deleteResponse.status, 200, await deleteResponse.clone().text());
-    assert.deepEqual((await deleteResponse.json()).retained, { rsvp: 1, messages: 1 });
+    assert.equal((await deleteResponse.json()).deletedCount, 1);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM rsvp_responses WHERE guest_ref = $1', [guestUuid])).rows[0].count, 1);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM guestbook_messages WHERE guest_ref = $1', [guestUuid])).rows[0].count, 1);
     assert.equal((await resolveInvitation(pool, { code: invitationCode }, secret, now)).valid, false);
     const blockedRsvp = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', guestCount: 1, message: '', idempotencyKey: crypto.randomUUID() }, secret, now);
     assert.equal(blockedRsvp.statusCode, 403);

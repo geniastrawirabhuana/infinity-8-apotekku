@@ -13,6 +13,7 @@
   let shortLinkPage = 1;
   let registryCsv = '';
   let websiteDraft = null;
+  let whatsappDefaultTemplate = '';
   let selectedCaption = null;
   let resetSummary = null;
   let resetScope = '';
@@ -69,7 +70,7 @@
     headers.forEach((label) => { const th = document.createElement('th'); th.textContent = label; tr.append(th); });
     head.append(tr);
     const body = document.createElement('tbody');
-    rows.forEach((row) => body.append(row));
+    rows.forEach((row) => { [...row.cells].forEach((td, index) => { td.dataset.label = headers[index] || ''; }); body.append(row); });
     table.append(head, body);
     return table;
   }
@@ -126,10 +127,23 @@
         tr.append(cell(item.guest_id), cell(item.guest_name), cell(item.phone_number ? `+${item.phone_number}` : '—'), cell(item.invitation_status), cell(item.attendance_status || 'Belum konfirmasi'), cell(date(item.created_at)));
         return tr;
       });
-      box.replaceChildren(makeTable(['ID', 'Nama', 'No. WhatsApp', 'Undangan', 'RSVP', 'Dibuat'], rows));
+      const table = makeTable(['ID', 'Nama', 'No. WhatsApp', 'Undangan', 'RSVP', 'Dibuat'], rows);
+      table.tHead.rows[0].insertCell(0).append(Object.assign(document.createElement('input'), { type: 'checkbox', ariaLabel: 'Pilih semua tamu pada halaman' }));
+      table.tHead.rows[0].insertCell(-1).textContent = 'Aksi';
+      guests.forEach((item, index) => {
+        const tr = table.tBodies[0].rows[index];
+        const selectCell = tr.insertCell(0); const select = document.createElement('input'); select.type = 'checkbox'; select.dataset.guestUuid = item.id; select.setAttribute('aria-label', `Pilih ${item.guest_name}`); selectCell.append(select);
+        const actionCell = tr.insertCell(-1); const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'table-action button-danger'; remove.textContent = 'Hapus'; remove.addEventListener('click', () => { void voidGuestRows([item.id], `${item.guest_name} (${item.guest_id})`); }); actionCell.append(remove);
+        [...tr.cells].forEach((td, cellIndex) => { td.dataset.label = ['', 'ID', 'Nama', 'No. WhatsApp', 'Undangan', 'RSVP', 'Dibuat', 'Aksi'][cellIndex]; });
+        [...tr.cells].forEach((td, cellIndex) => { td.dataset.label = ['', 'ID', 'Nama', 'No. WhatsApp', 'Undangan', 'RSVP', 'Dibuat', 'Aksi'][cellIndex]; });
+      });
+      table.tHead.rows[0].cells[0].firstElementChild.addEventListener('change', (event) => { box.querySelectorAll('[data-guest-uuid]').forEach((input) => { input.checked = event.currentTarget.checked; }); updateGuestSelection(); });
+      box.replaceChildren(table);
       $('#registered-next').disabled = guests.length < 25;
     } catch (error) { box.textContent = error.message; }
   }
+
+  function updateGuestSelection() { $('#registered-delete-selected').disabled = !$('#registered-guests-list').querySelector('[data-guest-uuid]:checked'); }
 
   function witaParts(timestamp) {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(timestamp));
@@ -140,7 +154,9 @@
   function updateShortLinkSelection() {
     const selected = $('#short-links-list').querySelectorAll('[data-short-link-code]:checked').length;
     $('#short-links-selected-count').textContent = `(${number(selected)})`;
+    $('#short-links-delete-count').textContent = `(${number(selected)})`;
     $('#short-links-extend-selected').disabled = selected === 0;
+    $('#short-links-delete-selected').disabled = selected === 0;
     document.querySelectorAll('[data-caption-scope="selected"]').forEach((button) => { button.disabled = selected === 0; });
   }
 
@@ -154,35 +170,41 @@
       const rows = invitations.map((item) => {
         const tr = document.createElement('tr');
         const selection = document.createElement('td');
-        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.shortLinkCode = item.code; checkbox.dataset.shortLinkGuestId = item.guest_id;
+        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.shortLinkCode = item.code; checkbox.dataset.shortLinkGuestId = item.guest_id; checkbox.dataset.shortLinkUuid = item.guest_uuid;
         checkbox.setAttribute('aria-label', `Pilih URL ${item.guest_id} ${item.guest_name}`); selection.append(checkbox);
-        const expiryDate = document.createElement('input'); expiryDate.type = 'date'; expiryDate.required = true; expiryDate.value = witaParts(new Date(item.expires_at).getTime()).date; expiryDate.setAttribute('aria-label', `Tanggal kedaluwarsa ${item.guest_name}`);
-        const expiryTime = document.createElement('input'); expiryTime.type = 'time'; expiryTime.required = true; expiryTime.value = witaParts(new Date(item.expires_at).getTime()).time; expiryTime.setAttribute('aria-label', `Jam kedaluwarsa ${item.guest_name}`);
-        const edit = document.createElement('div'); edit.className = 'short-link-expiry-edit'; edit.append(expiryDate, expiryTime);
-        const save = document.createElement('button'); save.type = 'button'; save.className = 'table-action'; save.textContent = 'Simpan';
-        save.addEventListener('click', async () => {
-          save.disabled = true;
-          try {
-            const result = await api('/api/admin/short-links/expiry', { method: 'POST', body: JSON.stringify({ codes: [item.code], date: expiryDate.value, time: expiryTime.value, mode: 'replace' }) });
-            $('#short-links-status').textContent = `Masa berlaku URL ${item.guest_id} diperbarui ke ${date(result.expiresAt)}.`;
-            await Promise.all([loadShortLinks(), loadInvitationExpirySummary()]);
-          } catch (error) { $('#short-links-status').textContent = error.message; save.disabled = false; }
-        });
-        const expiryCell = document.createElement('td'); expiryCell.append(edit, save);
+        const expiryCell = document.createElement('td');
+        const expiryButton = document.createElement('button'); expiryButton.type = 'button'; expiryButton.className = 'table-action'; expiryButton.textContent = 'Ubah Masa Berlaku'; expiryButton.addEventListener('click', () => openExpiryEditor(item)); expiryCell.append(expiryButton);
         const badge = document.createElement('span'); badge.className = `url-expiry-status url-expiry-status-${item.url_status}`; badge.textContent = item.url_status === 'active' ? 'Aktif' : 'Kedaluwarsa';
         const statusCell = document.createElement('td'); statusCell.append(badge, document.createElement('br'), document.createTextNode(date(item.expires_at)));
-        const link = document.createElement('a'); link.href = item.invitation_url; link.textContent = item.invitation_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        const urlCell = document.createElement('td'); urlCell.className = 'short-link-url'; urlCell.append(link);
+        const link = document.createElement('a'); link.href = item.invitation_url; link.textContent = new URL(item.invitation_url).pathname; link.title = item.invitation_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        const urlCell = document.createElement('td'); urlCell.className = 'short-link-url';
+        const copyUrlButton = document.createElement('button'); copyUrlButton.type = 'button'; copyUrlButton.className = 'table-action'; copyUrlButton.textContent = 'Salin URL'; copyUrlButton.addEventListener('click', async () => { try { await copyText(item.invitation_url); $('#short-links-status').textContent = `URL ${item.guest_id} disalin.`; } catch (error) { $('#short-links-status').textContent = error.message; } });
+        urlCell.append(link, copyUrlButton);
         const actions = document.createElement('td');
+        const actionMenu = document.createElement('select'); actionMenu.className = 'short-link-action-menu'; actionMenu.setAttribute('aria-label', `Tindakan ${item.guest_name}`); actionMenu.add(new Option('Tindakan…', '')); actionMenu.add(new Option('Edit Nama', 'rename')); actionMenu.add(new Option('Ubah Masa Berlaku', 'expiry')); actionMenu.add(new Option('Hapus', 'delete'));
+        actionMenu.addEventListener('change', async () => {
+          const action = actionMenu.value; actionMenu.value = '';
+          if (action === 'expiry') openExpiryEditor(item);
+          else if (action === 'delete') await voidGuestRows([item.guest_uuid], `${item.guest_name} (${item.guest_id})`);
+          else if (action === 'rename') await renameShortLinkGuest(item);
+        });
+        actions.append(actionMenu);
+        const captionMenu = document.createElement('details'); captionMenu.className = 'caption-action-menu'; const captionToggle = document.createElement('summary'); captionToggle.textContent = 'Caption'; captionMenu.append(captionToggle);
         for (const [label, action] of [['Preview Caption', 'preview'], ['Salin Caption', 'copy'], ['Bagikan WhatsApp', 'share']]) {
           const button = document.createElement('button'); button.type = 'button'; button.className = 'table-action'; button.textContent = label;
           button.addEventListener('click', (event) => { void handleCaptionAction(item.guest_id, action, event.currentTarget); });
-          actions.append(button);
+          captionMenu.append(button);
         }
-        tr.append(selection, cell(item.guest_id), cell(item.guest_name), cell(item.phone_number ? `+${item.phone_number}` : '—'), urlCell, statusCell, expiryCell, actions);
+        actions.append(captionMenu);
+        const identity = document.createElement('td'); identity.className = 'short-link-identity'; const name = document.createElement('strong'); name.textContent = item.guest_name; const meta = document.createElement('small'); meta.textContent = `${item.guest_id} · ${item.phone_number ? `+${item.phone_number}` : 'Tanpa nomor WhatsApp'}`; identity.append(name, meta);
+        tr.append(selection, identity, urlCell, statusCell, expiryCell, actions);
         return tr;
       });
-      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'No. WhatsApp Tujuan', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku', 'Caption WhatsApp'], rows));
+      const table = makeTable(['', 'Penerima · Kontak', 'URL Undangan', 'Status · Kedaluwarsa', 'Masa Berlaku', 'Caption WhatsApp'], rows);
+      const selectAll = document.createElement('input'); selectAll.type = 'checkbox'; selectAll.setAttribute('aria-label', 'Pilih semua URL pada halaman');
+      selectAll.addEventListener('change', () => { box.querySelectorAll('[data-short-link-code]').forEach((input) => { input.checked = selectAll.checked; }); updateShortLinkSelection(); });
+      table.tHead.rows[0].cells[0].append(selectAll);
+      box.replaceChildren(table);
       if (!rows.length) box.textContent = 'Belum ada short URL yang terdaftar.';
       $('#short-links-next').disabled = shortLinkPage * 25 >= total;
       updateShortLinkSelection();
@@ -193,6 +215,42 @@
     if (guestId instanceof URLSearchParams) return api(`/api/admin/whatsapp-captions?${guestId}`);
     const query = new URLSearchParams(); if (guestId) query.set('guestId', guestId);
     return api(`/api/admin/whatsapp-captions${query.size ? `?${query}` : ''}`);
+  }
+
+  function openExpiryEditor(item) {
+    const dialog = $('#short-link-edit-dialog');
+    const fields = $('#short-link-edit-fields'); fields.replaceChildren();
+    $('#short-link-edit-title').textContent = `Masa berlaku · ${item.guest_name}`;
+    const dateLabel = document.createElement('label'); dateLabel.textContent = 'Tanggal kedaluwarsa (WITA)';
+    const dateInput = document.createElement('input'); dateInput.name = 'date'; dateInput.type = 'date'; dateInput.required = true; dateInput.value = witaParts(new Date(item.expires_at).getTime()).date; dateLabel.append(dateInput);
+    const timeLabel = document.createElement('label'); timeLabel.textContent = 'Jam kedaluwarsa (WITA)';
+    const timeInput = document.createElement('input'); timeInput.name = 'time'; timeInput.type = 'time'; timeInput.required = true; timeInput.value = witaParts(new Date(item.expires_at).getTime()).time; timeLabel.append(timeInput);
+    fields.append(dateLabel, timeLabel); $('#short-link-edit-status').textContent = '';
+    dialog.dataset.mode = 'expiry'; dialog.dataset.code = item.code; dialog.showModal(); dateInput.focus();
+  }
+
+  async function voidGuestRows(ids, label) {
+    const selected = [...new Set(ids.filter((id) => /^[0-9a-f-]{36}$/iu.test(String(id || ''))))];
+    if (!selected.length) { $('#short-links-status').textContent = 'UUID penerima tidak tersedia. Perbarui daftar lalu coba lagi.'; return; }
+    if (!window.confirm(`Nonaktifkan ${label}? URL dan alias tidak akan dapat dibuka lagi. Riwayat RSVP dan ucapan tetap disimpan.`)) return;
+    const status = $('#short-links-status'); status.textContent = 'Menonaktifkan undangan…';
+    try {
+      const result = await api('/api/admin/guests/delete', { method: 'POST', body: JSON.stringify({ ids: selected }) });
+      if (!result.deleted) throw new Error(result.error || 'Undangan tidak dapat dihapus.');
+      status.textContent = `${number(result.deletedCount)} undangan berhasil dinonaktifkan; riwayat tetap tersimpan.`;
+      shortLinkPage = 1;
+      await Promise.all([loadShortLinks(), loadGuests(), loadOverview(), loadRsvp(), loadMessages(), loadInvitationExpirySummary()]);
+    } catch (error) { status.textContent = error.message; }
+  }
+
+  async function renameShortLinkGuest(item) {
+    const dialog = $('#short-link-edit-dialog'); const fields = $('#short-link-edit-fields'); fields.replaceChildren();
+    $('#short-link-edit-title').textContent = `Edit penerima · ${item.guest_id}`;
+    const label = document.createElement('label'); label.textContent = 'Nama penerima';
+    const input = document.createElement('input'); input.name = 'guestName'; input.type = 'text'; input.maxLength = 240; input.required = true; input.value = item.guest_name; label.append(input); fields.append(label);
+    const note = document.createElement('p'); note.className = 'field-note'; note.textContent = 'Slug akan mengikuti nama baru. URL lama tetap menjadi alias penerima yang sama.'; fields.append(note);
+    dialog.dataset.mode = 'rename'; dialog.dataset.guestId = item.guest_id; dialog.dataset.code = item.code; dialog.dataset.phone = item.phone_number || '';
+    $('#short-link-edit-status').textContent = ''; dialog.showModal(); input.focus();
   }
 
   async function handleCaptionAction(guestId, action, button) {
@@ -423,6 +481,7 @@
     try {
       const state = await api('/api/admin/website-content');
       websiteDraft = state.draft;
+      whatsappDefaultTemplate = state.defaultWhatsAppTemplate || '';
       const form = $('#website-content-form');
       form.querySelectorAll('[data-content-path]').forEach((input) => {
         const value = readPath(websiteDraft, input.dataset.contentPath);
@@ -434,6 +493,10 @@
       updateOverrideAgendaOptions(websiteDraft.rundown || [], websiteDraft.rundownOverride?.agendaId || '');
       renderGalleryEditor(websiteDraft.gallery || []);
       renderFooterLinks(websiteDraft.footer?.links || []);
+      const integrity = $('#whatsapp-template-integrity');
+      integrity.textContent = state.draftTemplateNeedsRepair || state.publishedTemplateNeedsRepair
+        ? 'Template tersimpan terdeteksi mengandung karakter rusak. Isi belum diubah. Pulihkan template default secara manual, periksa, lalu Simpan Draft dan Publikasikan jika sudah sesuai.'
+        : 'Encoding template tersimpan terverifikasi.';
       status.textContent = state.published_at ? `Versi publik terakhir: ${date(state.published_at)}.` : 'Belum ada konten website yang dipublikasikan.';
     } catch (error) { status.textContent = error.message; }
   }
@@ -661,6 +724,16 @@
     } catch (error) { $('#website-content-status').textContent = error.message; }
   });
 
+  $('#whatsapp-template-restore').addEventListener('click', () => {
+    if (!whatsappDefaultTemplate) { $('#website-content-status').textContent = 'Template default belum termuat.'; return; }
+    if (!window.confirm('Isi editor dengan template WhatsApp default lengkap WO-065? Perubahan ini hanya mengisi editor; belum disimpan atau dipublikasikan.')) return;
+    const editor = $('[data-content-path="whatsappInvitation.template"]');
+    editor.value = whatsappDefaultTemplate;
+    $('#website-content-form').classList.add('is-dirty');
+    $('#whatsapp-template-integrity').textContent = 'Template default lengkap dimuat ke editor. Periksa, lalu pilih Simpan Draft dan Publikasikan untuk menerapkannya.';
+    $('#website-content-status').textContent = 'Template di editor saja; versi published belum berubah.';
+  });
+
   $('#website-content-save').addEventListener('click', async () => {
     const status = $('#website-content-status');
     try {
@@ -827,6 +900,11 @@
   });
   $('#rsvp-refresh').addEventListener('click', () => { rsvpPage = 1; void loadRsvp(); });
   $('#registered-refresh').addEventListener('click', () => { guestPage = 1; void loadGuests(); });
+  $('#registered-guests-list').addEventListener('change', updateGuestSelection);
+  $('#registered-delete-selected').addEventListener('click', async () => {
+    const ids = [...$('#registered-guests-list').querySelectorAll('[data-guest-uuid]:checked')].map((input) => input.dataset.guestUuid);
+    await voidGuestRows(ids, `${ids.length} tamu terpilih`);
+  });
   $('#registered-next').addEventListener('click', () => { guestPage += 1; void loadGuests(); });
   $('#short-links-refresh').addEventListener('click', () => { shortLinkPage = 1; void loadShortLinks(); });
   $('#short-links-next').addEventListener('click', () => { shortLinkPage += 1; void loadShortLinks(); });
@@ -835,6 +913,32 @@
     $('#short-link-search')._searchTimer = window.setTimeout(() => { shortLinkPage = 1; void loadShortLinks(); }, 180);
   });
   $('#short-links-list').addEventListener('change', updateShortLinkSelection);
+  $('#short-links-delete-selected').addEventListener('click', async () => {
+    const ids = [...$('#short-links-list').querySelectorAll('[data-short-link-code]:checked')].map((input) => input.dataset.shortLinkUuid);
+    await voidGuestRows(ids, `${ids.length} undangan terpilih`);
+  });
+  $('#short-link-edit-cancel').addEventListener('click', () => $('#short-link-edit-dialog').close());
+  $('#short-link-edit-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const dialog = $('#short-link-edit-dialog'); const form = event.currentTarget;
+    const button = $('#short-link-edit-save'); button.disabled = true;
+    try {
+      if (dialog.dataset.mode === 'rename') {
+        const guestName = form.elements.namedItem('guestName').value.trim();
+        if (!guestName) throw new Error('Nama penerima wajib diisi.');
+        await api('/api/generate', { method: 'POST', body: JSON.stringify({ guests: [{ guestId: dialog.dataset.guestId, guestName, phoneNumber: dialog.dataset.phone || '', previousCode: dialog.dataset.code }] }) });
+        $('#short-link-edit-status').textContent = 'Nama dan slug diperbarui; URL lama tetap menjadi alias.';
+        await Promise.all([loadShortLinks(), loadGuests(), loadOverview()]);
+      } else {
+        const dateInput = form.elements.namedItem('date'); const timeInput = form.elements.namedItem('time');
+        const result = await api('/api/admin/short-links/expiry', { method: 'POST', body: JSON.stringify({ codes: [dialog.dataset.code], date: dateInput.value, time: timeInput.value, mode: 'replace' }) });
+        $('#short-link-edit-status').textContent = `Masa berlaku disimpan sampai ${date(result.expiresAt)}.`;
+        await Promise.all([loadShortLinks(), loadInvitationExpirySummary()]);
+      }
+      dialog.close();
+    } catch (error) { $('#short-link-edit-status').textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   $('#short-links-extend-selected').addEventListener('click', async () => {
     const button = $('#short-links-extend-selected');
     const codes = [...$('#short-links-list').querySelectorAll('[data-short-link-code]:checked')].map((input) => input.dataset.shortLinkCode);

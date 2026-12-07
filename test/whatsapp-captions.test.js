@@ -76,7 +76,7 @@ test('WhatsApp caption repairs replacement-character icons from older administra
 test('WhatsApp caption repairs UTF-8 emoji mojibake from saved administrator templates', () => {
   const broken = '\u00ef\u00bf\u00bd *{tanggal_acara}*\n\u00ef\u00bf\u00bd *Registrasi: {jam_registrasi}*\n*Panitia INFINITY 8 ApotekKU*\u00ef\u00bf\u00bd';
   const repaired = renderWhatsAppCaption(broken, content, { guest_name: 'Synthetic Guest', invitation_url: 'https://infinity8.apotekku.com/u/synthetic-guest' });
-  assert.match(repaired, /📅 \*3 Januari 2027\*/u);
+  assert.match(repaired, /📅 \*Minggu, 3 Januari 2027\*/u);
   assert.match(repaired, /🕘 \*Registrasi:/u);
   assert.match(repaired, /❤️$/u);
   assert.doesNotMatch(repaired, /\uFFFD|\u00ef\u00bf\u00bd/u);
@@ -110,4 +110,13 @@ test('CSV uses UTF-8 BOM and protects formula cells; XLSX is text-only and wraps
   assert.match(entries.get('xl/worksheets/sheet1.xml'), /s="1"/u);
   assert.match(entries.get('xl/styles.xml'), /wrapText="1"/u);
   assert.match(parseXlsxGuestCsv(xlsx), /=2\+2/u);
+});
+
+test('damaged template cannot be saved and the WhatsApp URL decodes exactly to its caption', () => {
+  assert.throws(() => validateWhatsAppTemplate('Template rusak \uFFFD {nama_penerima}'), /karakter rusak/u);
+  const [row] = prepareInvitationRows([{ guest_id: 'G009', guest_name: 'PT Contoh ❤️', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/pt-contoh', expires_at: '2027-01-01T00:00:00Z' }], content, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(new URL(row.share_url).searchParams.get('text'), row.caption);
+  for (const emoji of ['📅', '🕘', '🕥', '📍', '👔', '📞', '🔗', '❤️']) assert.ok(row.caption.includes(emoji));
+  assert.match(row.caption, /Minggu, 3 Januari 2027/u);
+  assert.match(row.caption, /10:00 WITA/u);
 });
