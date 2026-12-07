@@ -36,12 +36,16 @@ test('WhatsApp template supports the approved variables and WITA event details',
   assert.throws(() => validateWhatsAppTemplate('Unknown {token_secret}'), /variabel/u);
 });
 
-test('WhatsApp shares target the configured active contact number and omit an unavailable number', () => {
+test('WhatsApp shares target the recipient phone, or opens the recipient chooser when no phone is stored', () => {
   const row = { guest_id: 'G001', guest_name: 'Tamu', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/tamu', expires_at: '2027-01-01T00:00:00Z' };
   const [targeted] = prepareInvitationRows([row], content, Date.parse('2026-12-01T00:00:00Z'));
   const target = new URL(targeted.share_url);
-  assert.equal(target.pathname, '/6281234567890');
+  assert.equal(target.pathname, '/');
   assert.match(target.searchParams.get('text'), /Narahubung: \+6281234567890/u);
+
+  const [recipientTarget] = prepareInvitationRows([{ ...row, phone_number: '6281398765432' }], content, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(new URL(recipientTarget.share_url).pathname, '/6281398765432');
+  assert.equal(recipientTarget.phone_number, '6281398765432');
 
   const [generic] = prepareInvitationRows([row], { ...content, contact: { whatsapp: '081234567890', active: false } }, Date.parse('2026-12-01T00:00:00Z'));
   assert.equal(new URL(generic.share_url).pathname, '/');
@@ -67,6 +71,15 @@ test('WhatsApp caption repairs replacement-character icons from older administra
   assert.match(repaired, /🔗/u);
   assert.match(repaired, /❤️$/u);
   assert.doesNotMatch(repaired, /\uFFFD/u);
+});
+
+test('WhatsApp caption repairs UTF-8 emoji mojibake from saved administrator templates', () => {
+  const broken = '\u00ef\u00bf\u00bd *{tanggal_acara}*\n\u00ef\u00bf\u00bd *Registrasi: {jam_registrasi}*\n*Panitia INFINITY 8 ApotekKU*\u00ef\u00bf\u00bd';
+  const repaired = renderWhatsAppCaption(broken, content, { guest_name: 'Synthetic Guest', invitation_url: 'https://infinity8.apotekku.com/u/synthetic-guest' });
+  assert.match(repaired, /📅 \*3 Januari 2027\*/u);
+  assert.match(repaired, /🕘 \*Registrasi:/u);
+  assert.match(repaired, /❤️$/u);
+  assert.doesNotMatch(repaired, /\uFFFD|\u00ef\u00bf\u00bd/u);
 });
 
 test('expired, inactive and missing invitation URLs never get ready-to-send captions', () => {

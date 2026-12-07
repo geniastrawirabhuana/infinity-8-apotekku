@@ -66,7 +66,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const cookie = login.headers.get('set-cookie').split(';', 1)[0];
     const csrf = (await login.json()).csrfToken;
     assert.equal((await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto' }, cookie)).status, 403);
-    const generated = await request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One' }] }, cookie, csrf);
+    const generated = await request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One', phoneNumber: '081312345678' }] }, cookie, csrf);
     assert.equal(generated.status, 200);
     const invitationUrl = (await generated.json()).invitations[0].invitationUrl;
     assert.match(invitationUrl, /^http:\/\/localhost:3000\/u\//u);
@@ -76,14 +76,15 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const namedImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestName\nSynthetic Name Only\n' }, cookie, csrf);
     assert.equal(namedImport.status, 200);
     assert.equal((await namedImport.json()).imported, 1);
-    const legacyToken = issueInvitationV1({ guestId: 'G001', guestName: 'Legacy Synthetic' }, secret, now);
-    const legacyCsv = `guestId,guestName,invitationUrl\nG001,Legacy Synthetic,https://legacy.example/#/undangan/${legacyToken}\n`;
+    const legacyToken = issueInvitationV1({ guestId: 'G003', guestName: 'Legacy Synthetic' }, secret, now);
+    const legacyCsv = `guestId,guestName,invitationUrl\nG003,Legacy Synthetic,https://legacy.example/#/undangan/${legacyToken}\n`;
     const legacyImport = await request('/api/admin/guests/import', 'POST', { csv: legacyCsv }, cookie, csrf);
     assert.equal((await legacyImport.json()).imported, 1);
     const registry = await request('/api/admin/guests', 'GET', undefined, cookie);
     const importedGuests = (await registry.json()).guests;
     assert.equal(importedGuests.length, 3);
     assert.equal(importedGuests.find((guest) => guest.guest_name === 'Synthetic Name Only').guest_id, 'G002');
+    assert.equal(importedGuests.find((guest) => guest.guest_id === 'G001' && guest.guest_name === 'Synthetic One').phone_number, '6281312345678');
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 200);
     const settings = await request('/api/admin/settings', 'PATCH', { publication_mode: 'auto', max_attendance_count: '25' }, cookie, csrf);
     assert.deepEqual(await settings.json(), { saved: true });
@@ -137,6 +138,8 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal(captionResponse.status, 200);
     const captionRows = await captionResponse.json();
     assert.equal(captionRows.invitations[0].guest_name, 'Synthetic One');
+    assert.equal(captionRows.invitations[0].phone_number, '6281312345678');
+    assert.equal(new URL(captionRows.invitations[0].share_url).pathname, '/6281312345678');
     assert.match(captionRows.invitations[0].caption, /\/u\/synthetic-one/u);
     assert.match(captionRows.invitations[0].caption, /Batik/u);
     const previewCaption = await request('/api/admin/whatsapp-captions/preview', 'POST', { content: websiteDraft }, cookie, csrf);
@@ -183,7 +186,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.match(await exportResponse.text(), /Synthetic greeting/u);
     const audit = await request('/api/admin/audit-logs', 'GET', undefined, cookie);
     assert.ok((await audit.json()).logs.length >= 2);
-    const remaining = Array.from({ length: 147 }, (_, index) => ({ guestId: `G${String(index + 3).padStart(3, '0')}`, guestName: `Synthetic Capacity ${index + 3}` }));
+    const remaining = Array.from({ length: 147 }, (_, index) => ({ guestId: `G${String(index + 4).padStart(3, '0')}`, guestName: `Synthetic Capacity ${index + 4}` }));
     const capacity = await request('/api/generate', 'POST', { guests: remaining }, cookie, csrf);
     assert.equal((await capacity.json()).invitations.length, 147);
     assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 150);

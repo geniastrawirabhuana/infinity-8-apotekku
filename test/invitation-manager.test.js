@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const { randomBytes } = require('node:crypto');
-const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeGuestName, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
+const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeGuestName, normalizeGuestPhone, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
 const { createInvitationManagerServer } = require('../lib/invitation-manager-server');
 const { issueInvitationV1, validateInvitationToken } = require('../lib/invitations');
 
@@ -86,12 +86,24 @@ test('manager imports two-column and one-column CSV with quotes, commas, BOM, CR
   assert.deepEqual(parseCsv('guestId,guestName\nG001,A\n'), [['guestId', 'guestName'], ['G001', 'A']]);
 });
 
+test('manager accepts common company and phone headers and normalizes recipient WhatsApp numbers', () => {
+  assert.equal(normalizeGuestPhone('0813 1234-5678'), '6281312345678');
+  assert.equal(normalizeGuestPhone('+62 (813) 1234 5678'), '6281312345678');
+  assert.equal(normalizeGuestPhone(''), '');
+  assert.throws(() => normalizeGuestPhone('08-ABC'), /tidak valid/u);
+  const imported = previewImport('Nama Tamu/Perusahaan,No Telp\r\nRatih Dyantari,0813-1234-5678\r\nPT ApotekKU,6281234567890');
+  assert.deepEqual(imported.map(({ guestName, guestId, phoneNumber }) => ({ guestName, guestId, phoneNumber })), [
+    { guestId: 'G001', guestName: 'Ratih Dyantari', phoneNumber: '6281312345678' },
+    { guestId: 'G002', guestName: 'PT ApotekKU', phoneNumber: '6281234567890' }
+  ]);
+});
+
 test('CSV export preserves Unicode, quotes fields, and neutralizes formula-like cells', () => {
   const csv = exportCsv([
     { guestId: 'G001', guestName: '=HYPERLINK("x")', invitationUrl: 'https://example.test/#/undangan/token', status: 'Token dibuat' },
     { guestId: 'G002', guestName: '会社, "青葉"', invitationUrl: '', status: 'Menunggu token' }
   ]);
-  assert.match(csv, /^\uFEFF"guestId","guestName","invitationUrl","status","expiresAt","urlStatus"/u);
+  assert.match(csv, /^\uFEFF"guestId","guestName","phoneNumber","invitationUrl","status","expiresAt","urlStatus"/u);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/u);
   assert.match(csv, /会社, ""青葉""/u);
   assert.match(csv, /invitationUrl/);
@@ -185,14 +197,14 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
   assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);
   assert.match(html, /id="download-import-template"[^>]*>Unduh Template CSV/u);
-  assert.match(html, /Gunakan satu kolom Nama Penerima\. ID tamu akan dibuat otomatis/u);
+  assert.match(html, /Gunakan kolom Nama Penerima dan, bila tersedia, No Telepon/u);
   assert.match(html, /class="import-file-row"/u);
   assert.match(html, /class="slug-option"/u);
   assert.match(source, /button button-secondary table-action row-button/u);
   assert.match(source, /await createUrlsFor\(\[addedItem\]/u);
   assert.match(source, /await createUrlsFor\(added,/u);
   assert.match(source, /method: 'DELETE'/u);
-  assert.match(source, /Nama Penerima\\r\\n/u);
+  assert.match(source, /Nama Penerima,No Telepon\\r\\n/u);
   assert.match(source, /template-impor-undangan-infinity8\.csv/u);
   assert.doesNotMatch(apiSource, /writeFile|appendFile|localStorage|sessionStorage|sqlite|mongodb|mysql|postgres/iu);
   assert.match(serverSource, /server\.listen\(port, '127\.0\.0\.1'/u);

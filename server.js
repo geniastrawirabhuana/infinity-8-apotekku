@@ -241,7 +241,14 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         }
         const template = await fs.promises.readFile(path.join(ROOT, 'index.html'), 'utf8');
         const safeName = escapeHtml(result.rows[0].guest_name);
-        const html = replaceElementTextById(replaceElementTextById(template, 'cover-guest-name', safeName), 'guest-name', safeName)
+        let personalized = replaceElementTextById(replaceElementTextById(template, 'cover-guest-name', safeName), 'guest-name', safeName);
+        if (result.rows[0].is_name_slug) {
+          personalized = personalized.replace(/<input id="rsvp-name"([^>]*)>/u, (_match, attributes) => {
+            const safeAttributes = attributes.replace(/\sreadonly(?:="[^"]*")?/giu, '').replace(/\svalue="[^"]*"/giu, '').replace(/\sautocomplete="[^"]*"/giu, '');
+            return `<input id="rsvp-name"${safeAttributes} value="${safeName}" autocomplete="off" readonly aria-readonly="true">`;
+          });
+        }
+        const html = personalized
           .replace('<html lang="id"', `<html lang="id" data-invitation-code="${shortPath[1]}" data-invitation-type="${result.rows[0].is_name_slug ? 'name' : 'legacy'}"`);
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
         response.end(request.method === 'HEAD' ? undefined : html);

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo065-whatsapp-caption-4">
+  <link rel="stylesheet" href="manager.css?v=wo068-recipient-phone-1">
   <script src="manager-core.js?v=wo062-dynamic-expiry-1" defer></script>
-  <script src="manager.js?v=wo067-auto-invitation-1" defer></script>
-  <script src="dashboard.js?v=wo066-admin-password-1" defer></script>
+  <script src="manager.js?v=wo068-recipient-phone-1" defer></script>
+  <script src="dashboard.js?v=wo068-recipient-phone-1" defer></script>
 </head>
 <body>
   <main class="manager-shell">
@@ -52,7 +52,9 @@
       <form id="single-form" class="single-form">
         <label for="single-name">Nama perusahaan atau penerima</label>
         <div class="form-row"><input id="single-name" name="guestName" maxlength="240" autocomplete="off" placeholder="Masukkan nama penerima" required><button class="button button-primary" type="submit">Tambah Undangan</button></div>
-        <p id="single-preview" class="field-note" aria-live="polite">Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC.</p>
+        <label for="single-phone">Nomor WhatsApp penerima (opsional)</label>
+        <input id="single-phone" name="phoneNumber" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="Contoh: 081234567890">
+        <p id="single-preview" class="field-note" aria-live="polite">Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC. Nomor dipakai sebagai tujuan Bagikan WhatsApp.</p>
         <p id="single-error" class="error-message" aria-live="polite"></p>
       </form>
 
@@ -67,13 +69,13 @@
     </section>
 
     <section class="panel" aria-labelledby="import-title">
-      <div class="panel-heading"><span class="step">02</span><div><h2 id="import-title">Impor CSV atau Excel (opsional)</h2><p>Gunakan satu kolom Nama Penerima. ID tamu akan dibuat otomatis; file Excel diproses aman di server.</p></div></div>
+      <div class="panel-heading"><span class="step">02</span><div><h2 id="import-title">Impor CSV atau Excel (opsional)</h2><p>Gunakan kolom Nama Penerima dan, bila tersedia, No Telepon. ID tamu dibuat otomatis; file Excel diproses aman di server.</p></div></div>
       <label class="file-picker" for="import-file">File CSV UTF-8 atau Excel (.xls, .xlsx, .xlsm, .xlsb)</label>
       <div class="import-file-row">
         <input id="import-file" type="file" accept=".csv,.xls,.xlsx,.xlsm,.xlsb,.xlt,.xltx,.xltm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12">
         <button id="download-import-template" class="button button-secondary" type="button">Unduh Template CSV</button>
       </div>
-      <p class="field-note">Isi kolom Nama Penerima pada template. ID tamu dibuat otomatis.</p>
+      <p class="field-note">Isi Nama Penerima dan opsional No Telepon. Nomor dipakai sebagai tujuan WhatsApp undangan.</p>
       <p class="field-note">Pratinjau menampilkan normalisasi. URL akan dibuat otomatis setelah daftar ditambahkan.</p>
       <div id="import-preview" class="preview-list" hidden></div>
       <p id="import-error" class="error-message" aria-live="polite"></p>

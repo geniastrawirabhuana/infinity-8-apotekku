@@ -123,10 +123,10 @@
       const { guests } = await api(`/api/admin/guests?${params}`);
       const rows = guests.map((item) => {
         const tr = document.createElement('tr');
-        tr.append(cell(item.guest_id), cell(item.guest_name), cell(item.invitation_status), cell(item.attendance_status || 'Belum konfirmasi'), cell(date(item.created_at)));
+        tr.append(cell(item.guest_id), cell(item.guest_name), cell(item.phone_number ? `+${item.phone_number}` : '—'), cell(item.invitation_status), cell(item.attendance_status || 'Belum konfirmasi'), cell(date(item.created_at)));
         return tr;
       });
-      box.replaceChildren(makeTable(['ID', 'Nama', 'Undangan', 'RSVP', 'Dibuat'], rows));
+      box.replaceChildren(makeTable(['ID', 'Nama', 'No. WhatsApp', 'Undangan', 'RSVP', 'Dibuat'], rows));
       $('#registered-next').disabled = guests.length < 25;
     } catch (error) { box.textContent = error.message; }
   }
@@ -179,10 +179,10 @@
           button.addEventListener('click', (event) => { void handleCaptionAction(item.guest_id, action, event.currentTarget); });
           actions.append(button);
         }
-        tr.append(selection, cell(item.guest_id), cell(item.guest_name), urlCell, statusCell, expiryCell, actions);
+        tr.append(selection, cell(item.guest_id), cell(item.guest_name), cell(item.phone_number ? `+${item.phone_number}` : '—'), urlCell, statusCell, expiryCell, actions);
         return tr;
       });
-      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku', 'Caption WhatsApp'], rows));
+      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'No. WhatsApp Tujuan', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku', 'Caption WhatsApp'], rows));
       if (!rows.length) box.textContent = 'Belum ada short URL yang terdaftar.';
       $('#short-links-next').disabled = shortLinkPage * 25 >= total;
       updateShortLinkSelection();

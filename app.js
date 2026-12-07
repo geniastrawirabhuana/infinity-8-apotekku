@@ -451,6 +451,15 @@ document.querySelectorAll('.video-card').forEach(prepareGalleryCard);
 
 const guestNameTargets = [document.querySelector('#guest-name'), document.querySelector('#cover-guest-name')];
 const rsvpNameInput = document.querySelector('#rsvp-name');
+if (invitationType === 'name' && invitationCode) {
+  const verifiedName = guestNameTargets[0]?.textContent?.trim() || '';
+  if (verifiedName) {
+    rsvpNameInput.value = verifiedName;
+    rsvpNameInput.readOnly = true;
+    rsvpNameInput.setAttribute('aria-readonly', 'true');
+    rsvpNameInput.autocomplete = 'off';
+  }
+}
 let resolvedGuest = Boolean(invitationCode);
 const setGuestName = (name) => {
   guestNameTargets.forEach((target) => { target.textContent = name; });

@@ -20,6 +20,7 @@
   const $ = (selector) => document.querySelector(selector);
   const singleForm = $('#single-form');
   const singleName = $('#single-name');
+  const singlePhone = $('#single-phone');
   const singlePreview = $('#single-preview');
   const singleError = $('#single-error');
   const rowsElement = $('#invitation-rows');
@@ -221,13 +222,13 @@
     countElement.textContent = `${invitations.length} / ${Core.MAX_INVITATIONS} undangan`;
   }
 
-  function addGuest(guestId, rawName) {
+  function addGuest(guestId, rawName, rawPhone = '') {
     if (invitations.length >= Core.MAX_INVITATIONS) throw new Error(`Batas ${Core.MAX_INVITATIONS} undangan sudah tercapai.`);
     const used = usedIds();
     const id = guestId || Core.nextGuestId(used);
     if (!id || used.has(id)) throw new Error('ID undangan kosong atau duplikat.');
     const normalized = Core.normalizeGuestName(rawName);
-    invitations.push({ guestId: id, guestName: normalized.name, invitationUrl: '' });
+    invitations.push({ guestId: id, guestName: normalized.name, phoneNumber: Core.normalizeGuestPhone(rawPhone), invitationUrl: '' });
     return normalized;
   }
 
@@ -250,6 +251,7 @@
         item.guestId,
         item.originalName ?? item.guestName,
         item.guestName,
+        item.phoneNumber ? `+${item.phoneNumber}` : '—',
         item.changed ? 'Normalisasi trim/NFC' : 'Tidak berubah'
       ];
       for (const value of values) {
@@ -287,9 +289,10 @@
       const preview = Core.normalizeGuestName(singleName.value);
       if (preview.changed && !window.confirm(`Nama akan digunakan sebagai:\n${preview.name}\n\nLanjutkan dengan hasil normalisasi ini?`)) return;
       const id = Core.nextGuestId(usedIds());
-      const normalized = addGuest(id, singleName.value);
+      const normalized = addGuest(id, singleName.value, singlePhone.value);
       const addedItem = invitations.at(-1);
       singleName.value = '';
+      singlePhone.value = '';
       singlePreview.textContent = 'Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC.';
       renderInvitations();
       await createUrlsFor([addedItem], `URL siap untuk ${normalized.name}.`);
@@ -390,7 +393,7 @@
         catch { throw new Error('File harus menggunakan encoding UTF-8 yang valid.'); }
       }
       importPreview = Core.previewImport(csvText, [...invitations, ...[...registeredIds].map((guestId) => ({ guestId }))]);
-      renderPreviewTable(previewElement, importPreview, ['ID', 'Nama dari file', 'Nama yang akan digunakan', 'Pemeriksaan']);
+      renderPreviewTable(previewElement, importPreview, ['ID', 'Nama dari file', 'Nama yang akan digunakan', 'No Telepon', 'Pemeriksaan']);
       const hasChanges = importPreview.some((item) => item.changed);
       if (hasChanges) {
         const label = document.createElement('label');
@@ -417,7 +420,7 @@
   });
 
   $('#download-import-template').addEventListener('click', () => {
-    const content = '\uFEFFNama Penerima\r\n';
+    const content = '\uFEFFNama Penerima,No Telepon\r\n';
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -442,6 +445,7 @@
     const imported = importPreview.map((item) => ({
       guestId: item.guestId,
       guestName: item.guestName,
+      phoneNumber: item.phoneNumber || '',
       invitationUrl: ''
     }));
     invitations.push(...imported);
@@ -489,6 +493,12 @@
       const nameCell = document.createElement('td');
       nameCell.className = 'name-cell';
       nameCell.textContent = item.guestName;
+      if (item.phoneNumber) {
+        const phone = document.createElement('small');
+        phone.className = 'field-note';
+        phone.textContent = `WhatsApp: +${item.phoneNumber}`;
+        nameCell.append(document.createElement('br'), phone);
+      }
       const statusCell = document.createElement('td');
       statusCell.className = 'status-cell';
       const status = document.createElement('span');
@@ -714,12 +724,12 @@
       renderInvitations();
       return;
     }
-    const created = await generateGuests(pending.map(({ guestId, guestName }) => ({ guestId, guestName })));
+    const created = await generateGuests(pending.map(({ guestId, guestName, phoneNumber }) => ({ guestId, guestName, ...(phoneNumber ? { phoneNumber } : {}) })));
     if (!created) { renderInvitations(); return; }
     const byId = new Map(created.map((result) => [result.guestId, result]));
     for (const item of pending) {
       const result = byId.get(item.guestId);
-      if (result) Object.assign(item, { guestName: result.guestName, invitationUrl: result.invitationUrl, expiresAt: result.expiresAt });
+      if (result) Object.assign(item, { guestName: result.guestName, phoneNumber: result.phoneNumber || item.phoneNumber || '', invitationUrl: result.invitationUrl, expiresAt: result.expiresAt });
     }
     await loadConfig();
     renderInvitations();
@@ -742,7 +752,7 @@
       return;
     }
     if (!window.confirm(`Tambahkan ${candidates.length} undangan terdaftar ke daftar halaman? URL lama tetap berlaku. Membuat URL nama tidak menambah tamu registry.`)) return;
-    for (const guest of candidates) invitations.push({ guestId: guest.guestId, guestName: guest.guestName, invitationUrl: '', recovered: true });
+    for (const guest of candidates) invitations.push({ guestId: guest.guestId, guestName: guest.guestName, phoneNumber: guest.phoneNumber || '', invitationUrl: '', recovered: true });
     renderInvitations();
     showToast(`${candidates.length} undangan terdaftar siap dibuat ulang URL-nya.`);
   });

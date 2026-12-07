@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { recipientSlug } = require('../lib/short-links');
 const { reserveNameSlug, slugHash } = require('../lib/name-invitation-slugs');
-const { myRsvpByShortCode, resolveInvitation } = require('../lib/event-public-api');
+const { myRsvpByShortCode, resolveInvitation, submissionWithVerifiedName } = require('../lib/event-public-api');
 const { createAppServer } = require('../server');
 
 test('name slug normalization and hashed reservation identifiers are stable', () => {
@@ -48,6 +48,13 @@ test('name URLs cannot read personal RSVP history or use public token-resolution
   assert.deepEqual(await resolveInvitation(pool, { code: 'egar' }, 'unused'), { valid: false, guest: null });
 });
 
+test('name-only invitation RSVP always uses verified database name and ignores a changed client value', () => {
+  const verified = { id: 'guest-uuid', guest_name: 'Ratih Dyantari', is_name_slug: true };
+  assert.equal(submissionWithVerifiedName({ name: 'Changed by browser' }, verified).name, 'Ratih Dyantari');
+  assert.equal(submissionWithVerifiedName({ name: '' }, { ...verified, is_name_slug: false }).name, 'Ratih Dyantari');
+  assert.equal(submissionWithVerifiedName({ name: 'Edited public RSVP' }, null).name, 'Edited public RSVP');
+});
+
 test('personal URL SSR resolves its recipient with private cache headers and marks name-only URLs', async (t) => {
   const now = Date.UTC(2026, 11, 7);
   const pool = { async query() { return { rows: [{ guest_name: 'Egar Example', is_name_slug: true, expires_at: new Date(now + 60_000) }] }; } };
@@ -60,6 +67,7 @@ test('personal URL SSR resolves its recipient with private cache headers and mar
   assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
   assert.match(html, /data-invitation-code="egar" data-invitation-type="name"/u);
   assert.match(html, /id="cover-guest-name">Egar Example</u);
+  assert.match(html, /id="rsvp-name"[^>]*value="Egar Example"[^>]*readonly aria-readonly="true"/u);
 });
 
 test('unknown and deleted invitation slugs render branded 404, never the public invitation', async (t) => {
