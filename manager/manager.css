@@ -24,3 +24,16 @@
 #dashboard-settings-form .field-note{margin:0;line-height:1.45;font-weight:400}
 @media(max-width:760px){#dashboard-settings-form{grid-template-columns:1fr}#dashboard-settings-form>.button{width:100%}}
 .caption-preview{max-width:min(760px,calc(100vw - 48px));max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border:1px solid var(--line);border-radius:9px;background:#f7f8fa;color:var(--ink);font:inherit;line-height:1.55}.table-action{white-space:nowrap}
+
+/* Invitation import and table controls */
+.import-file-row{display:flex;align-items:stretch;gap:10px}
+.import-file-row input[type=file]{min-width:0;flex:1}
+.import-file-row .button{flex:none;align-self:center}
+.slug-option{display:flex;align-items:center;gap:10px;margin:10px 0 14px;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:#f8f9fb;color:var(--muted);font-size:12px}
+.slug-option label{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:650}
+.slug-option input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;accent-color:var(--red)}
+.slug-option span{padding-left:10px;border-left:1px solid var(--line)}
+.row-actions{min-width:350px}
+.row-button{min-height:34px;margin:2px;padding:6px 10px;font-size:12px;white-space:nowrap}
+.invitation-url{display:block;margin-top:5px;color:#315e9c;overflow-wrap:anywhere}
+@media(max-width:760px){.import-file-row{align-items:stretch;flex-direction:column}.import-file-row .button{align-self:stretch;width:100%}.slug-option{align-items:flex-start;flex-direction:column;gap:5px}.slug-option span{padding:0;border:0}.row-actions{min-width:300px}}

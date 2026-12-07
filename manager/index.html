@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo065-whatsapp-caption-3">
+  <link rel="stylesheet" href="manager.css?v=wo065-whatsapp-caption-4">
   <script src="manager-core.js?v=wo062-dynamic-expiry-1" defer></script>
-  <script src="manager.js?v=wo065-whatsapp-caption-3" defer></script>
+  <script src="manager.js?v=wo065-whatsapp-caption-4" defer></script>
   <script src="dashboard.js?v=wo065-whatsapp-caption-2" defer></script>
 </head>
 <body>
@@ -67,10 +67,12 @@
 
     <section class="panel" aria-labelledby="import-title">
       <div class="panel-heading"><span class="step">02</span><div><h2 id="import-title">Impor CSV atau Excel (opsional)</h2><p>Dapat berisi kolom Guest ID dan Nama Penerima atau satu kolom nama. Excel diproses aman di server.</p></div></div>
-      <label class="file-picker" for="import-file">Pilih file CSV UTF-8 atau XLSX</label>
-      <input id="import-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-      <button id="download-import-template" class="button button-secondary" type="button">Unduh Template CSV</button>
-      <p class="field-note">Isi kolom Nama Penerima pada template. ID tamu akan dibuat otomatis oleh sistem.</p>
+      <label class="file-picker" for="import-file">File CSV UTF-8 atau XLSX</label>
+      <div class="import-file-row">
+        <input id="import-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <button id="download-import-template" class="button button-secondary" type="button">Unduh Template CSV</button>
+      </div>
+      <p class="field-note">Isi kolom Nama Penerima pada template. ID tamu dibuat otomatis.</p>
       <p class="field-note">Pratinjau menampilkan normalisasi sebelum data ditambahkan. Setelah ditambahkan, buat URL melalui tombol Buat URL.</p>
       <div id="import-preview" class="preview-list" hidden></div>
       <p id="import-error" class="error-message" aria-live="polite"></p>
@@ -88,7 +90,7 @@
         <button id="recover-registered" class="button button-secondary" type="button" disabled>Buat Ulang URL Terdaftar</button>
         <button id="export-csv" class="button button-secondary" type="button" disabled>Ekspor CSV</button>
       </div>
-      <label class="field-note"><input id="include-name-in-short-link" type="checkbox" checked> Sertakan nama penerima pada slug tautan (hapus centang untuk tautan privat)</label>
+      <div class="slug-option"><label for="include-name-in-short-link"><input id="include-name-in-short-link" type="checkbox" checked> Sertakan nama penerima pada tautan</label><span>Tautan privat tersedia jika centang dihapus.</span></div>
       <p id="generate-note" class="field-note" aria-live="polite">Menunggu konfigurasi lokal.</p>
       <div class="table-wrap">
         <table>

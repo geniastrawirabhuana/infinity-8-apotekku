@@ -466,7 +466,7 @@
   function createRowButton(label, action, disabled = false) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'row-button';
+    button.className = 'button button-secondary table-action row-button';
     button.textContent = label;
     button.disabled = disabled;
     button.addEventListener('click', action);
