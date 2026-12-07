@@ -68,6 +68,22 @@ test('WO-063 adapts the mobile video player shape to portrait or landscape sourc
   assert.match(app, /videoModalFrame\.src = drivePreviewUrl/u);
   assert.match(styles, /#video-modal\[data-video-orientation="portrait"\] #video-modal-frame[\s\S]{0,100}aspect-ratio: 9 \/ 16/u);
   assert.match(styles, /calc\(\(90svh - 190px\) \* 0\.5625\)/u);
-  assert.match(html, /styles\.css\?v=wo064-name-slug-portrait-1/u);
-  assert.match(html, /app\.js\?v=wo068-personal-rsvp-name-1/u);
+  assert.match(html, /styles\.css\?v=wo067-final-live-rundown-1/u);
+  assert.match(html, /lib\/rundown-state\.js\?v=wo067-rundown-state-1/u);
+  assert.match(html, /app\.js\?v=wo067-final-live-rundown-1/u);
+});
+
+test('WO-067 keeps the simulation panel development-only and applies the approved live pulse styles', () => {
+  const root = path.join(__dirname, '..');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  assert.match(server, /process\.env\.NODE_ENV === 'development'.*data-development-preview="true"/u);
+  assert.match(app, /document\.documentElement\.dataset\.developmentPreview !== 'true'/u);
+  assert.match(app, /window\.resolveRundownStates\(rundown, rundownOverride, event\.date/u);
+  assert.match(app, /setInterval\(updateRundownState, 1_000\)/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point\s*\{\s*animation: rundown-pulse 1\.6s ease-in-out infinite/u);
+  assert.match(styles, /50% \{ opacity: \.55; \}/u);
+  assert.match(styles, /prefers-reduced-motion: reduce/u);
+  assert.doesNotMatch(styles, /\.timeline-item\.is-completed \.timeline-point\s*\{[^}]*animation:/u);
 });

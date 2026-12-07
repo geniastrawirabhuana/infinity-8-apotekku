@@ -19,7 +19,7 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp'
 };
-const PUBLIC_ROOT_FILES = new Set(['index.html', 'styles.css', 'app.js']);
+const PUBLIC_ROOT_FILES = new Set(['index.html', 'styles.css', 'app.js', 'lib/rundown-state.js']);
 const API_RESPONSE_INVALID = JSON.stringify({ valid: false, guest: null });
 
 function proxyAdminRequest(request, response) {
@@ -248,8 +248,9 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
             return `<input id="rsvp-name"${safeAttributes} value="${safeName}" autocomplete="off" readonly aria-readonly="true">`;
           });
         }
-        const html = personalized
+        let html = personalized
           .replace('<html lang="id"', `<html lang="id" data-invitation-code="${shortPath[1]}" data-invitation-type="${result.rows[0].is_name_slug ? 'name' : 'legacy'}"`);
+        if (process.env.NODE_ENV === 'development') html = html.replace('<html lang="id"', '<html lang="id" data-development-preview="true"');
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
         response.end(request.method === 'HEAD' ? undefined : html);
       } catch {
@@ -365,6 +366,12 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       if (!stat.isFile()) throw new Error('Not a file.');
     } catch {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('Not found');
+      return;
+    }
+    if (pathname === '/' && process.env.NODE_ENV === 'development') {
+      const html = (await fs.promises.readFile(filename, 'utf8')).replace('<html lang="id"', '<html lang="id" data-development-preview="true"');
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store' });
+      response.end(request.method === 'HEAD' ? undefined : html);
       return;
     }
     response.writeHead(200, {

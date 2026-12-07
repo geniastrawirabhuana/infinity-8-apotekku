@@ -527,7 +527,8 @@ if (invitationToken) void resolveGuestFromToken(invitationToken);
 // The confirmed event date remains usable while the committee finalizes the hour.
 let eventDate = Date.parse('2026-12-30T00:00:00+08:00');
 let serverClockOffset = 0;
-const localWitaSimulation = /^(?:127\.0\.0\.1|localhost)$/u.test(window.location.hostname)
+let simulatedWitaTimestamp = null;
+const localWitaSimulation = document.documentElement.dataset.developmentPreview === 'true'
   ? new URLSearchParams(window.location.search).get('simulateWita') : null;
 const countdownDays = document.querySelector('#countdown-days');
 const countdownHours = document.querySelector('#countdown-hours');
@@ -627,7 +628,7 @@ function paintCountdownNumber(element, number, unit, animate = true) {
 }
 const updateCountdown = () => {
   if (!Number.isFinite(eventDate)) return;
-  const remainingSeconds = Math.max(0, Math.floor((eventDate - (Date.now() + serverClockOffset)) / 1000));
+  const remainingSeconds = Math.max(0, Math.floor((eventDate - (simulatedWitaTimestamp ?? Date.now() + serverClockOffset)) / 1000));
   const days = Math.floor(remainingSeconds / 86_400);
   const hours = Math.floor((remainingSeconds % 86_400) / 3_600);
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
@@ -1016,27 +1017,55 @@ function renderRundown(content) {
   updateRundownState();
 }
 
-function eventTimestamp(time) {
-  if (!publishedWebsiteContent?.event?.date || !time) return NaN;
-  return Date.parse(`${publishedWebsiteContent.event.date}T${time}:00+08:00`);
-}
-
 function updateRundownState() {
   if (!publishedWebsiteContent) return;
-  const { rundown } = publishedWebsiteContent;
-  const now = Date.now() + serverClockOffset;
-  const visibleAgenda = rundown.filter((item) => item.visible);
+  const { rundown, rundownOverride, event } = publishedWebsiteContent;
+  const states = window.resolveRundownStates(rundown, rundownOverride, event.date, simulatedWitaTimestamp ?? Date.now() + serverClockOffset);
   for (const row of rundownTimeline.querySelectorAll('.timeline-item')) {
-    const item = visibleAgenda.find((entry) => entry.id === row.dataset.agendaId);
-    if (!item) continue;
-    const start = eventTimestamp(item.start);
-    const end = eventTimestamp(item.end);
-    const state = now >= end ? 'completed' : now >= start ? 'live' : 'upcoming';
+    const state = states.get(row.dataset.agendaId) || 'upcoming';
     row.dataset.state = state;
     row.classList.toggle('is-live', state === 'live');
     row.classList.toggle('is-completed', state === 'completed');
   }
 }
+
+function installRundownDevelopmentSimulator() {
+  if (document.documentElement.dataset.developmentPreview !== 'true') return;
+  const panel = document.createElement('details');
+  panel.id = 'rundown-dev-simulator';
+  const heading = document.createElement('summary'); heading.textContent = 'Simulasi rundown (development)';
+  const label = document.createElement('label'); label.htmlFor = 'rundown-dev-time'; label.textContent = 'Waktu simulasi WITA';
+  const input = document.createElement('input'); input.id = 'rundown-dev-time'; input.type = 'datetime-local'; input.step = '60';
+  const controls = document.createElement('div'); controls.className = 'rundown-dev-controls';
+  const apply = document.createElement('button'); apply.type = 'button'; apply.textContent = 'Terapkan waktu';
+  const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'Gunakan waktu server';
+  const getWitaInputValue = (timestamp) => {
+    const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(timestamp);
+    return parts.replace(' ', 'T');
+  };
+  input.value = localWitaSimulation?.slice(0, 16) || getWitaInputValue(Date.now() + serverClockOffset);
+  const applySimulation = () => {
+    const timestamp = Date.parse(`${input.value}:00+08:00`);
+    if (!Number.isFinite(timestamp)) return;
+    simulatedWitaTimestamp = timestamp;
+    updateCountdown();
+    updateRundownState();
+  };
+  apply.addEventListener('click', applySimulation);
+  input.addEventListener('change', applySimulation);
+  reset.addEventListener('click', () => {
+    simulatedWitaTimestamp = null;
+    input.value = getWitaInputValue(Date.now() + serverClockOffset);
+    updateCountdown();
+    updateRundownState();
+  });
+  controls.append(apply, reset);
+  panel.append(heading, label, input, controls);
+  document.body.append(panel);
+  if (localWitaSimulation) applySimulation();
+}
+
+installRundownDevelopmentSimulator();
 
 function applyWebsiteContent(content) {
   if (!content || typeof content !== 'object') return;
@@ -1071,7 +1100,7 @@ function applyWebsiteContent(content) {
 
   renderRundown(content);
   if (rundownTimer) window.clearInterval(rundownTimer);
-  rundownTimer = window.setInterval(updateRundownState, 10_000);
+  rundownTimer = window.setInterval(updateRundownState, 1_000);
 
   const locationIsActive = location.active === true && Boolean(location.venue);
   locationSection.hidden = !locationIsActive;
@@ -1142,7 +1171,7 @@ async function loadWebsiteContent() {
     if (Number.isFinite(serverTime)) serverClockOffset = serverTime - Date.now();
     if (localWitaSimulation && /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u.test(localWitaSimulation)) {
       const simulated = Date.parse(`${localWitaSimulation.length === 16 ? `${localWitaSimulation}:00` : localWitaSimulation}+08:00`);
-      if (Number.isFinite(simulated)) serverClockOffset = simulated - Date.now();
+      if (Number.isFinite(simulated)) simulatedWitaTimestamp = simulated;
     }
     applyWebsiteContent(candidate);
   } catch {

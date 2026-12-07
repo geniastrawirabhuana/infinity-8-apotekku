@@ -1051,6 +1051,31 @@ a {
   .timeline-item.is-live .timeline-point { animation: none; }
 }
 
+#rundown-dev-simulator {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 100;
+  width: min(330px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-white);
+  box-shadow: 0 8px 24px rgb(29 15 18 / 16%);
+  color: var(--color-dark);
+  font-size: .82rem;
+}
+
+#rundown-dev-simulator summary { cursor: pointer; font-weight: 700; }
+#rundown-dev-simulator label { display: block; margin-top: 10px; }
+#rundown-dev-simulator input { width: 100%; margin-top: 5px; }
+#rundown-dev-simulator .rundown-dev-controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+#rundown-dev-simulator button { padding: 6px 9px; border: 1px solid var(--color-line); border-radius: 5px; background: var(--color-white); color: var(--color-dark); }
+
+@media (max-width: 520px) {
+  #rundown-dev-simulator { right: 8px; bottom: 8px; }
+}
+
 .timeline-item.is-visible .timeline-point {
   transform: scale(1);
 }
