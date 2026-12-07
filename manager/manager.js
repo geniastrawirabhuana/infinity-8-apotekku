@@ -137,7 +137,7 @@
     }
   });
 
-  window.addEventListener('manager-session-expired', () => showLogin('Sesi berakhir. Silakan masuk kembali.'));
+  window.addEventListener('manager-session-expired', (event) => showLogin(event.detail?.message || 'Sesi berakhir. Silakan masuk kembali.'));
   window.setInterval(async () => {
     if (managerContent.hidden || !csrfToken) return;
     try {

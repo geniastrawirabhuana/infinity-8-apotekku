@@ -83,6 +83,13 @@ test('WO-058 reset summary succeeds with infinity8_admin production grants', { s
       has_table_privilege('infinity8_admin', 'rsvp_idempotency', 'SELECT') AS rsvp_select,
       has_table_privilege('infinity8_admin', 'direct_rsvp_idempotency', 'SELECT') AS direct_select`);
     assert.deepEqual(internalGrants.rows[0], { rsvp_select: false, direct_select: false });
+    const credentialGrants = await pool.query(`SELECT
+      has_table_privilege('infinity8_admin', 'admin_auth_credentials', 'SELECT') AS admin_select,
+      has_table_privilege('infinity8_admin', 'admin_auth_credentials', 'INSERT') AS admin_insert,
+      has_table_privilege('infinity8_admin', 'admin_auth_credentials', 'UPDATE') AS admin_update,
+      has_table_privilege('infinity8_web', 'admin_auth_credentials', 'SELECT') AS web_select,
+      has_table_privilege('infinity8_web', 'admin_auth_credentials', 'UPDATE') AS web_update`);
+    assert.deepEqual(credentialGrants.rows[0], { admin_select: true, admin_insert: true, admin_update: true, web_select: false, web_update: false });
 
     let statusCode;
     let body;

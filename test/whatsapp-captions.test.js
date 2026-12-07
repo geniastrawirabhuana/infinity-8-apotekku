@@ -15,6 +15,7 @@ const { parseXlsxGuestCsv, readZipEntries } = require('../lib/xlsx-workbook');
 const content = {
   event: { name: 'Acara Contoh', theme: 'Bersama Peduli', date: '2027-01-03', registrationTime: '09:00', startTime: '10:00', endTime: '12:00', dressCode: 'Batik' },
   location: { venue: 'Aston Denpasar' },
+  contact: { whatsapp: '081234567890', active: true },
   whatsappInvitation: { template: DEFAULT_WHATSAPP_INVITATION_TEMPLATE }
 };
 
@@ -26,12 +27,25 @@ test('WhatsApp template supports the approved variables and WITA event details',
   assert.match(rendered, /3 Januari 2027/u);
   assert.match(rendered, /09:00/u);
   assert.match(rendered, /Aston Denpasar/u);
+  assert.match(rendered, /Narahubung: \+6281234567890/u);
   assert.match(rendered, /https:\/\/infinity8\.apotekku\.com\/u\/tamu-contoh/u);
   assert.match(rendered, /📅/u);
   assert.match(rendered, /❤️/u);
   assert.match(rendered, /📅[^\n]*\n🕘/u);
   assert.doesNotMatch(rendered, /\\\n/u);
   assert.throws(() => validateWhatsAppTemplate('Unknown {token_secret}'), /variabel/u);
+});
+
+test('WhatsApp shares target the configured active contact number and omit an unavailable number', () => {
+  const row = { guest_id: 'G001', guest_name: 'Tamu', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/tamu', expires_at: '2027-01-01T00:00:00Z' };
+  const [targeted] = prepareInvitationRows([row], content, Date.parse('2026-12-01T00:00:00Z'));
+  const target = new URL(targeted.share_url);
+  assert.equal(target.pathname, '/6281234567890');
+  assert.match(target.searchParams.get('text'), /Narahubung: \+6281234567890/u);
+
+  const [generic] = prepareInvitationRows([row], { ...content, contact: { whatsapp: '081234567890', active: false } }, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(new URL(generic.share_url).pathname, '/');
+  assert.doesNotMatch(generic.caption, /Narahubung:/u);
 });
 
 test('WhatsApp template normalizes Markdown escaped line breaks into clean message lines', () => {

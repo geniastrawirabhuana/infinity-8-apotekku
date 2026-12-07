@@ -37,3 +37,8 @@
 .row-button{min-height:34px;margin:2px;padding:6px 10px;font-size:12px;white-space:nowrap}
 .invitation-url{display:block;margin-top:5px;color:#315e9c;overflow-wrap:anywhere}
 @media(max-width:760px){.import-file-row{align-items:stretch;flex-direction:column}.import-file-row .button{align-self:stretch;width:100%}.slug-option{align-items:flex-start;flex-direction:column;gap:5px}.slug-option span{padding:0;border:0}.row-actions{min-width:300px}}
+.admin-password-form{display:grid;gap:16px;max-width:620px;margin-top:22px}
+.admin-password-form label{display:grid;gap:6px;font-weight:650}
+.admin-password-form .field-note{margin:0;font-weight:400}
+#admin-password-status{min-height:22px;margin:0;color:var(--green);font-weight:650}
+@media(max-width:760px){.admin-password-form .button{width:100%}}

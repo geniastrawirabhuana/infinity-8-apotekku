@@ -199,8 +199,11 @@ test('administrator assets are cache-busted and dashboard has an Intl fallback',
   assert.match(html, /id="auth-checking"[\s\S]*id="login-panel"[\s\S]*id="manager-content"/u);
   assert.match(html, /class="login-logo" src="\/assets\/logo\/logo\.png"/u);
   assert.doesNotMatch(css, /filter:\s*brightness\(0\)\s*invert\(1\)/u);
-  for (const view of ['overview', 'invitations', 'guests', 'rsvp', 'messages', 'exports', 'website-content', 'settings', 'audit']) {
+  for (const view of ['overview', 'invitations', 'guests', 'rsvp', 'messages', 'exports', 'website-content', 'settings', 'audit', 'password']) {
     assert.match(html, new RegExp(`data-admin-view="${view}"`, 'u'));
   }
+  assert.ok(html.indexOf('data-admin-view="password"') > html.indexOf('data-admin-view="audit"'));
+  assert.match(html, /id="admin-password-form"[\s\S]*autocomplete="new-password"[\s\S]*id="admin-password-status"/u);
+  assert.match(dashboard, /api\/admin\/change-password/u);
   assert.match(dashboard, /catch \{\s*dateFormatter = new Intl\.DateTimeFormat/s);
 });

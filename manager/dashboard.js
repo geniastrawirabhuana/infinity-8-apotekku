@@ -787,7 +787,7 @@
     invitationElements.forEach((element) => { element.hidden = view !== 'invitations'; });
     document.querySelectorAll('.dashboard-view').forEach((element) => { element.hidden = element.id !== `dashboard-${view}`; });
     guestRegistry.hidden = view !== 'guests';
-    const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'] };
+    const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'], password: ['Ganti Password', 'Perbarui password administrator dengan aman.'] };
     const [title, description] = labels[view] || labels.overview;
     $('.dashboard-pagebar h2').textContent = title;
     $('.dashboard-pagebar .breadcrumb').textContent = `Workspace / ${title}`;
@@ -900,6 +900,40 @@
     finally { button.disabled = false; }
   }));
   $('#audit-next').addEventListener('click', () => { auditPage += 1; void loadAudit(); });
+  $('#admin-password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    const status = $('#admin-password-status');
+    const currentPassword = $('#admin-current-password');
+    const newPassword = $('#admin-new-password');
+    const confirmPassword = $('#admin-confirm-password');
+    if (newPassword.value !== confirmPassword.value) {
+      status.textContent = 'Password baru dan konfirmasi harus sama.';
+      confirmPassword.focus();
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Memperbarui password dengan aman…';
+    const payload = { currentPassword: currentPassword.value, newPassword: newPassword.value, confirmPassword: confirmPassword.value };
+    currentPassword.value = '';
+    newPassword.value = '';
+    confirmPassword.value = '';
+    try {
+      await api('/api/admin/change-password', { method: 'POST', body: JSON.stringify(payload) });
+      payload.currentPassword = '';
+      payload.newPassword = '';
+      payload.confirmPassword = '';
+      form.reset();
+      window.dispatchEvent(new CustomEvent('manager-session-expired', { detail: { message: 'Password berhasil diperbarui. Silakan masuk kembali dengan password baru.' } }));
+    } catch (error) {
+      payload.currentPassword = '';
+      payload.newPassword = '';
+      payload.confirmPassword = '';
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
   $('#dashboard-settings-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

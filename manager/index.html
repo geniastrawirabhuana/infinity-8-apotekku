@@ -7,8 +7,8 @@
   <title>INFINITY 8 — Event Management Dashboard</title>
   <link rel="stylesheet" href="manager.css?v=wo065-whatsapp-caption-4">
   <script src="manager-core.js?v=wo062-dynamic-expiry-1" defer></script>
-  <script src="manager.js?v=wo065-whatsapp-caption-4" defer></script>
-  <script src="dashboard.js?v=wo065-whatsapp-caption-2" defer></script>
+  <script src="manager.js?v=wo066-admin-password-1" defer></script>
+  <script src="dashboard.js?v=wo066-admin-password-1" defer></script>
 </head>
 <body>
   <main class="manager-shell">
@@ -34,6 +34,7 @@
         <button type="button" data-admin-view="website-content"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span><span>Pengaturan Website</span></button>
         <button type="button" data-admin-view="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M2 14h4M10 8h4M18 16h4"/></svg></span><span>Pengaturan Sistem</span></button>
         <button type="button" data-admin-view="audit"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit Log</span></button>
+        <button type="button" data-admin-view="password"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg></span><span>Ganti Password</span></button>
         <div class="sidebar-footer"><span class="admin-avatar">A</span><span><strong>Administrator</strong><small>ApotekKU</small></span></div>
       </aside>
       <div class="admin-workspace">
@@ -125,11 +126,22 @@
       <fieldset><legend>Lokasi acara</legend><div class="form-grid"><label>Nama venue<input data-content-path="location.venue" maxlength="160"></label><label>Alamat lengkap<input data-content-path="location.address" maxlength="300"></label><label>URL Petunjuk Arah Google Maps<input data-content-path="location.mapsUrl" type="url" maxlength="2048"></label><label>URL embed Google Maps<input data-content-path="location.mapsEmbedUrl" type="url" maxlength="2048"></label><label class="checkbox-label"><input data-content-path="location.active" type="checkbox"> Publikasikan lokasi</label></div></fieldset>
       <fieldset><legend>Kontak panitia</legend><div class="form-grid"><label>Nama kontak<input data-content-path="contact.name" maxlength="120"></label><label>Nomor WhatsApp<input data-content-path="contact.whatsapp" inputmode="tel" maxlength="32"></label><label>Pesan WhatsApp default<textarea data-content-path="contact.message" maxlength="500" rows="2"></textarea></label><label class="checkbox-label"><input data-content-path="contact.active" type="checkbox"> Tampilkan kontak WhatsApp</label></div><button type="button" id="website-whatsapp-preview" class="button button-secondary">Preview WhatsApp</button></fieldset>
       <fieldset><legend>Galeri</legend><p class="gallery-help">URL sharing Google Drive didukung. Pastikan akses file tersedia bagi siapa pun yang memiliki link. Gunakan Preview video untuk memeriksa pemutar sebelum publikasi.</p><div id="website-gallery-editor"></div><button type="button" class="button button-secondary" id="website-gallery-add">Tambah video</button></fieldset>
-      <fieldset><legend>Template Undangan WhatsApp</legend><p class="field-note">Template dipakai dengan nama dan URL yang tersimpan. Publikasikan untuk memperbarui caption pada ekspor dan bagikan. Variabel: {nama_penerima}, {url_undangan}, {nama_acara}, {tema_acara}, {tanggal_acara}, {jam_registrasi}, {jam_mulai}, {jam_selesai}, {lokasi}, {dress_code}.</p><label>Isi template<textarea data-content-path="whatsappInvitation.template" maxlength="12000" rows="18"></textarea></label><button type="button" id="whatsapp-template-preview" class="button button-secondary">Preview dengan data acara</button><pre id="whatsapp-template-preview-output" class="caption-preview" hidden></pre></fieldset>
+      <fieldset><legend>Template Undangan WhatsApp</legend><p class="field-note">Template memakai nama dan URL tersimpan. Publikasikan untuk memperbarui caption pada ekspor dan bagikan. Variabel: {nama_penerima}, {url_undangan}, {nama_acara}, {tema_acara}, {tanggal_acara}, {jam_registrasi}, {jam_mulai}, {jam_selesai}, {lokasi}, {dress_code}, {no_telp}. Nomor diambil dari Kontak WhatsApp yang aktif; tautan Bagikan WhatsApp akan diarahkan ke nomor tersebut.</p><label>Isi template<textarea data-content-path="whatsappInvitation.template" maxlength="12000" rows="18"></textarea></label><button type="button" id="whatsapp-template-preview" class="button button-secondary">Preview dengan data acara</button><pre id="whatsapp-template-preview-output" class="caption-preview" hidden></pre></fieldset>
       <fieldset><legend>Footer dan media sosial</legend><div class="form-grid"><label>Kontak resmi<input data-content-path="footer.contact" maxlength="160"></label><label>Instagram URL<input data-content-path="footer.instagram" type="url" maxlength="2048"></label><label>Website URL<input data-content-path="footer.website" type="url" maxlength="2048"></label></div><div id="website-footer-links-editor"></div><button type="button" class="button button-secondary" id="website-footer-link-add">Tambah tautan sosial</button></fieldset>
       <div class="toolbar"><button class="button button-secondary" id="website-content-save" type="button">Simpan Draft</button><button class="button button-secondary" id="website-content-preview" type="button">Preview</button><button class="button button-primary" id="website-content-publish" type="button">Publikasikan</button></div><p id="website-content-status" role="status" aria-live="polite"></p></form></section>
     <dialog id="whatsapp-caption-dialog" aria-labelledby="whatsapp-caption-title"><h2 id="whatsapp-caption-title">Preview Caption WhatsApp</h2><p id="whatsapp-caption-warning" role="status"></p><pre id="whatsapp-caption-body" class="caption-preview"></pre><div class="toolbar"><button type="button" id="whatsapp-caption-copy" class="button button-secondary">Salin Caption</button><button type="button" id="whatsapp-caption-share" class="button button-primary">Bagikan ke WhatsApp</button><button type="button" id="whatsapp-caption-close" class="button button-secondary">Tutup</button></div></dialog>
     <section id="dashboard-audit" class="dashboard-view panel" hidden><h2>Audit Log</h2><div id="dashboard-audit-list" class="dashboard-table"></div><button id="audit-next" class="button button-secondary" type="button">Halaman berikutnya</button></section>
+    <section id="dashboard-password" class="dashboard-view panel" hidden aria-labelledby="password-page-title">
+      <h2 id="password-page-title">Ganti Password Administrator</h2>
+      <p>Masukkan password saat ini untuk mengonfirmasi perubahan. Setelah disimpan, semua sesi administrator akan berakhir dan Anda perlu masuk kembali.</p>
+      <form id="admin-password-form" class="admin-password-form" autocomplete="off">
+        <label for="admin-current-password">Password saat ini<input id="admin-current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <label for="admin-new-password">Password baru<input id="admin-new-password" name="newPassword" type="password" autocomplete="new-password" minlength="16" maxlength="256" required><span class="field-note">Gunakan minimal 16 karakter dari password manager. Jangan gunakan password yang pernah dikirim melalui chat.</span></label>
+        <label for="admin-confirm-password">Ulangi password baru<input id="admin-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="16" maxlength="256" required></label>
+        <p id="admin-password-status" role="status" aria-live="polite"></p>
+        <button class="button button-primary" type="submit">Simpan Password Baru</button>
+      </form>
+    </section>
     </div></div>
     </div>
   </main>

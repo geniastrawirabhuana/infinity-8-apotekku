@@ -27,11 +27,24 @@ test('admin session expires and invalid signed cookie is rejected', () => {
   assert.equal(auth.parseCookie(cookie), null);
 });
 
+test('administrator credential version invalidates old sessions and accepts only the replacement password', async () => {
+  const auth = createManagerAuth({ username: 'rotation-test-admin', passwordHash: hashPassword('synthetic-initial-password-32'), sessionSecret });
+  const session = auth.createSession();
+  const cookie = `__Host-infinity8_manager=${session.cookieValue}`;
+  assert.ok(auth.parseCookie(cookie));
+  auth.updateCredentials(hashPassword('synthetic-replacement-password-32'), 2);
+  assert.equal(auth.parseCookie(cookie), null);
+  assert.equal(await auth.verifyCredentials('rotation-test-admin', 'synthetic-initial-password-32'), false);
+  assert.equal(await auth.verifyCredentials('rotation-test-admin', 'synthetic-replacement-password-32'), true);
+});
+
 test('WO-044 admin authentication, registry, settings, moderation, export and audit', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
   const pool = createEventPool(databaseUrl);
   await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
-  const server = createPublicInvitationManagerServer({ pool, secret, publicBaseUrl: 'http://localhost:3000', username: 'test-admin',
-    passwordHash: hashPassword('synthetic-test-password-32'), sessionSecret, now: () => now });
+  const username = `test-admin-${crypto.randomBytes(10).toString('hex')}`;
+  const oldPassword = 'synthetic-test-password-32';
+  const server = createPublicInvitationManagerServer({ pool, secret, publicBaseUrl: 'http://localhost:3000', username,
+    passwordHash: hashPassword(oldPassword), sessionSecret, now: () => now });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const origin = `http://127.0.0.1:${port}`;
@@ -45,8 +58,8 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
   try {
     assert.equal((await request('/api/admin/dashboard')).status, 401);
     assert.equal((await request('/api/admin/whatsapp-captions')).status, 401);
-    assert.equal((await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'incorrect' })).status, 401);
-    const login = await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'synthetic-test-password-32' });
+    assert.equal((await request('/api/auth/login', 'POST', { username, password: 'incorrect' })).status, 401);
+    const login = await request('/api/auth/login', 'POST', { username, password: oldPassword });
     assert.equal(login.status, 200);
     assert.match(login.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/u);
     const cookie = login.headers.get('set-cookie').split(';', 1)[0];
@@ -178,7 +191,19 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const selectedCaptionData = await selectedCaptions.json();
     assert.deepEqual([...new Set(selectedCaptionData.invitations.map((item) => item.guest_id))].sort(), ['G001', 'G002']);
     assert.equal((await request('/api/generate', 'POST', { guests: [{ guestId: 'G151', guestName: 'Overflow Synthetic' }] }, cookie, csrf)).status, 409);
-    assert.equal((await request('/api/auth/logout', 'POST', {}, cookie, csrf)).status, 204);
+    assert.equal((await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'new synthetic admin password 2026', confirmPassword: 'mismatch synthetic password' }, cookie, csrf)).status, 400);
+    assert.equal((await request('/api/admin/change-password', 'POST', { currentPassword: 'wrong current password', newPassword: 'new synthetic admin password 2026', confirmPassword: 'new synthetic admin password 2026' }, cookie, csrf)).status, 403);
+    const passwordChange = await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'new synthetic admin password 2026', confirmPassword: 'new synthetic admin password 2026' }, cookie, csrf);
+    assert.equal(passwordChange.status, 200);
+    assert.deepEqual(await passwordChange.json(), { changed: true });
+    assert.equal(passwordChange.headers.get('set-cookie').includes('Max-Age=0'), true);
+    assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
+    assert.equal((await request('/api/auth/login', 'POST', { username, password: oldPassword })).status, 401);
+    const newLogin = await request('/api/auth/login', 'POST', { username, password: 'new synthetic admin password 2026' });
+    assert.equal(newLogin.status, 200);
+    assert.equal((await request('/api/admin/dashboard', 'GET', undefined, newLogin.headers.get('set-cookie').split(';', 1)[0])).status, 200);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM admin_audit_logs WHERE admin_identifier = $1 AND action = 'admin_password_changed'", [username])).rows[0].count, 1);
+    assert.equal((await request('/api/auth/logout', 'POST', {}, cookie, csrf)).status, 401);
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
