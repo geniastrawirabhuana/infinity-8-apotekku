@@ -189,6 +189,9 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(html, /class="import-file-row"/u);
   assert.match(html, /class="slug-option"/u);
   assert.match(source, /button button-secondary table-action row-button/u);
+  assert.match(source, /await createUrlsFor\(\[addedItem\]/u);
+  assert.match(source, /await createUrlsFor\(added,/u);
+  assert.match(source, /method: 'DELETE'/u);
   assert.match(source, /Nama Penerima\\r\\n/u);
   assert.match(source, /template-impor-undangan-infinity8\.csv/u);
   assert.doesNotMatch(apiSource, /writeFile|appendFile|localStorage|sessionStorage|sqlite|mongodb|mysql|postgres/iu);

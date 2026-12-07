@@ -56,6 +56,19 @@ test('WhatsApp template normalizes Markdown escaped line breaks into clean messa
   assert.doesNotMatch(rendered, /\\\n/u);
 });
 
+test('WhatsApp caption repairs replacement-character icons from older administrator templates', () => {
+  const broken = '� *{tanggal_acara}*\n� *Registrasi: {jam_registrasi}*\n� *Acara: {jam_mulai} – {jam_selesai}*\n� *{lokasi}*\n� *Dress Code: {dress_code}*\n� {url_undangan}\n*Panitia INFINITY 8 ApotekKU*�';
+  const repaired = renderWhatsAppCaption(broken, content, { guest_name: 'Synthetic Guest', invitation_url: 'https://infinity8.apotekku.com/u/synthetic-guest' });
+  assert.match(repaired, /📅/u);
+  assert.match(repaired, /🕘/u);
+  assert.match(repaired, /🕥/u);
+  assert.match(repaired, /📍/u);
+  assert.match(repaired, /👔/u);
+  assert.match(repaired, /🔗/u);
+  assert.match(repaired, /❤️$/u);
+  assert.doesNotMatch(repaired, /\uFFFD/u);
+});
+
 test('expired, inactive and missing invitation URLs never get ready-to-send captions', () => {
   const rows = prepareInvitationRows([
     { guest_id: 'G001', guest_name: 'Aktif', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/aktif', expires_at: '2027-01-01T00:00:00Z' },

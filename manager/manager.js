@@ -211,7 +211,7 @@
     const newCount = invitations.filter((item) => !item.invitationUrl && !registeredIds.has(item.guestId)).length;
     generateButton.disabled = !serverConfig.canGenerate || pendingCount === 0 || newCount > (serverConfig.remaining ?? 150) || isGenerating;
     recoverButton.disabled = isGenerating || !recoverableGuests.some((guest) => !invitations.some((item) => item.guestId === guest.guestId));
-    generateButton.textContent = pendingCount ? `Buat URL (${pendingCount})` : 'Buat URL';
+    generateButton.textContent = pendingCount ? `Coba Buat URL Tertunda (${pendingCount})` : 'URL Otomatis Aktif';
     exportButton.disabled = invitations.length === 0 || isGenerating;
     singleForm.querySelector('button[type="submit"]').disabled = isGenerating;
     $('#preview-bulk').disabled = isGenerating;
@@ -279,7 +279,7 @@
     }
   });
 
-  singleForm.addEventListener('submit', (event) => {
+  singleForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (isGenerating) return;
     singleError.textContent = '';
@@ -287,10 +287,12 @@
       const preview = Core.normalizeGuestName(singleName.value);
       if (preview.changed && !window.confirm(`Nama akan digunakan sebagai:\n${preview.name}\n\nLanjutkan dengan hasil normalisasi ini?`)) return;
       const id = Core.nextGuestId(usedIds());
-      addGuest(id, singleName.value);
+      const normalized = addGuest(id, singleName.value);
+      const addedItem = invitations.at(-1);
       singleName.value = '';
       singlePreview.textContent = 'Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC.';
       renderInvitations();
+      await createUrlsFor([addedItem], `URL siap untuk ${normalized.name}.`);
     } catch (error) {
       singleError.textContent = error.message;
     }
@@ -332,7 +334,7 @@
     $('#bulk-count').textContent = 'Input berubah. Buat pratinjau lagi sebelum menambahkan.';
   });
 
-  $('#add-bulk').addEventListener('click', () => {
+  $('#add-bulk').addEventListener('click', async () => {
     if (!bulkPreview) return;
     const ids = usedIds();
     if (invitations.length + bulkPreview.length > Core.MAX_INVITATIONS || bulkPreview.some((item) => ids.has(item.guestId))) {
@@ -342,13 +344,15 @@
       return;
     }
     if (bulkPreview.some((item) => item.changed) && !window.confirm('Nama pada pratinjau berbeda dari input karena trim atau normalisasi NFC. Lanjutkan dengan nama hasil pratinjau?')) return;
-    for (const item of bulkPreview) invitations.push({ guestId: item.guestId, guestName: item.guestName, invitationUrl: '' });
+    const added = bulkPreview.map((item) => ({ guestId: item.guestId, guestName: item.guestName, invitationUrl: '' }));
+    invitations.push(...added);
     $('#bulk-names').value = '';
     $('#bulk-preview').hidden = true;
     $('#bulk-count').textContent = '';
     $('#add-bulk').disabled = true;
     bulkPreview = null;
     renderInvitations();
+    await createUrlsFor(added, `URL siap untuk ${added.length} penerima.`);
   });
 
   $('#import-file').addEventListener('change', async (event) => {
@@ -426,7 +430,7 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  $('#add-import').addEventListener('click', () => {
+  $('#add-import').addEventListener('click', async () => {
     if (!importPreview) return;
     const ids = usedIds();
     if (invitations.length + importPreview.length > Core.MAX_INVITATIONS || importPreview.some((item) => ids.has(item.guestId))) {
@@ -449,25 +453,15 @@
     $('#import-error').textContent = '';
     importPreview = null;
     importReady = false;
-    void (async () => {
-      const results = await generateGuests(imported);
-      if (results) {
-        const byId = new Map(results.map((result) => [result.guestId, result]));
-        for (const item of imported) {
-          const result = byId.get(item.guestId);
-          if (result) { item.invitationUrl = result.invitationUrl; item.expiresAt = result.expiresAt; }
-        }
-        showToast(`URL dibuat untuk ${imported.length} penerima. Caption siap dipreview atau dibagikan.`);
-        renderInvitations();
-      }
-    })();
     renderInvitations();
+    await createUrlsFor(imported, `URL siap untuk ${imported.length} penerima. Caption siap dipreview atau dibagikan.`);
   });
 
   function createRowButton(label, action, disabled = false) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'button button-secondary table-action row-button';
+    if (label === 'Hapus') button.classList.add('button-danger');
     button.textContent = label;
     button.disabled = disabled;
     button.addEventListener('click', action);
@@ -527,7 +521,7 @@
         }
       }
       actions.append(createRowButton('Edit Nama', () => openEdit(item), isGenerating));
-      if (!item.invitationUrl) actions.append(createRowButton(item.recovered ? 'Keluarkan dari daftar' : 'Hapus', () => removeGuest(item), isGenerating));
+      actions.append(createRowButton('Hapus', (event) => { void removeGuest(item, event.currentTarget); }, isGenerating));
       row.append(idCell, nameCell, statusCell, actions);
       rowsElement.append(row);
     }
@@ -584,11 +578,33 @@
     }
   }
 
-  function removeGuest(item) {
-    if (item.invitationUrl) return;
+  async function removeGuest(item, button) {
+    if (isGenerating || item.isDeleting) return;
+    const persisted = Boolean(item.invitationUrl || item.recovered || registeredIds.has(item.guestId));
+    const warning = persisted
+      ? `Nonaktifkan undangan ${item.guestName}? URL ini tidak dapat digunakan lagi. Riwayat RSVP dan ucapan terkait tetap tersimpan.`
+      : `Hapus ${item.guestName} dari daftar sebelum disimpan?`;
+    if (!window.confirm(warning)) return;
+    item.isDeleting = true;
+    if (button) button.disabled = true;
+    if (persisted) {
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+        const response = await fetch(Core.adminPath(`/api/admin/guests/${encodeURIComponent(item.guestId)}`), {
+          method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers, body: '{}'
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || 'Undangan tidak dapat dihapus.');
+      } catch (error) { item.isDeleting = false; if (button) button.disabled = false; showToast(error.message); return; }
+    }
     const index = invitations.indexOf(item);
     if (index >= 0) invitations.splice(index, 1);
+    registeredIds.delete(item.guestId);
+    recoverableGuests = recoverableGuests.filter((guest) => guest.guestId !== item.guestId);
     renderInvitations();
+    if (persisted) await loadConfig();
+    showToast(persisted ? 'Undangan dinonaktifkan. Riwayat RSVP dan ucapan tetap tersimpan.' : 'Undangan dihapus dari daftar.');
   }
 
   function openEdit(item) {
@@ -690,25 +706,31 @@
     }
   }
 
+  async function createUrlsFor(items, successMessage) {
+    const pending = items.filter((item) => !item.invitationUrl);
+    if (!pending.length) return;
+    if (!serverConfig.canGenerate) {
+      showToast('Nama ditambahkan. URL otomatis belum tersedia; periksa koneksi atau konfigurasi server.');
+      renderInvitations();
+      return;
+    }
+    const created = await generateGuests(pending.map(({ guestId, guestName }) => ({ guestId, guestName })));
+    if (!created) { renderInvitations(); return; }
+    const byId = new Map(created.map((result) => [result.guestId, result]));
+    for (const item of pending) {
+      const result = byId.get(item.guestId);
+      if (result) Object.assign(item, { guestName: result.guestName, invitationUrl: result.invitationUrl, expiresAt: result.expiresAt });
+    }
+    await loadConfig();
+    renderInvitations();
+    showToast(successMessage);
+  }
+
   generateButton.addEventListener('click', async () => {
     const pending = invitations.filter((item) => !item.invitationUrl);
     if (!pending.length || !serverConfig.canGenerate) return;
-    if (!window.confirm(`Buat ${pending.length} URL undangan berbasis nama?`)) return;
     generateButton.disabled = true;
-    const created = await generateGuests(pending.map(({ guestId, guestName }) => ({ guestId, guestName })));
-    if (created) {
-      const byId = new Map(created.map((item) => [item.guestId, item]));
-      for (const item of pending) {
-        const result = byId.get(item.guestId);
-        if (!result) continue;
-        item.guestName = result.guestName;
-        item.invitationUrl = result.invitationUrl;
-        item.expiresAt = result.expiresAt;
-      }
-      await loadConfig();
-      showToast(`${created.length} URL personal siap diekspor.`);
-    }
-    renderInvitations();
+    await createUrlsFor(pending, `${pending.length} URL personal siap dibagikan.`);
   });
 
   recoverButton.addEventListener('click', () => {
