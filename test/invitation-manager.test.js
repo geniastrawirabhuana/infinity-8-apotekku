@@ -185,6 +185,7 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
   assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);
   assert.match(html, /id="download-import-template"[^>]*>Unduh Template CSV/u);
+  assert.match(html, /Gunakan satu kolom Nama Penerima\. ID tamu akan dibuat otomatis/u);
   assert.match(html, /class="import-file-row"/u);
   assert.match(html, /class="slug-option"/u);
   assert.match(source, /button button-secondary table-action row-button/u);
