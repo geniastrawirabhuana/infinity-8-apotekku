@@ -13,6 +13,7 @@ GRANT SELECT ON guests, guest_token_claims, event_settings, rsvp_responses,
 GRANT INSERT ON guests, guest_token_claims, admin_audit_logs TO infinity8_admin;
 GRANT UPDATE ON guests, guestbook_messages, event_settings TO infinity8_admin;
 GRANT SELECT, INSERT ON invitation_short_links TO infinity8_admin;
+GRANT UPDATE (is_primary, is_name_slug) ON invitation_short_links TO infinity8_admin;
 GRANT SELECT, UPDATE ON website_content_state TO infinity8_admin;
 
 -- No application role receives DELETE, TRUNCATE, CREATE, or migration-ledger access.

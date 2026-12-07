@@ -46,11 +46,47 @@ async function launch(pool) {
     close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
+function asAdminRole(pool) {
+  return {
+    query: (...args) => pool.query(...args),
+    async connect() {
+      const client = await pool.connect();
+      let roleSet = false;
+      return {
+        async query(sql, values) {
+          const result = await client.query(sql, values);
+          if (!roleSet && /^\s*BEGIN\b/iu.test(sql)) {
+            await client.query('SET LOCAL ROLE infinity8_admin');
+            roleSet = true;
+          }
+          return result;
+        },
+        release: () => client.release()
+      };
+    }
+  };
+}
+
 test('manager generation recovers retries, validates mapping and fills 150 without duplicate registry rows',
   { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
     const pool = createEventPool(databaseUrl);
     await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
-    const app = await launch(pool);
+    // Match the production infinity8_admin grants that this transaction uses.
+    // Test databases are sometimes migrated without the separate provisioning SQL.
+    await pool.query(`GRANT SELECT ON guests, guest_token_claims, event_settings,
+      invitation_token_epoch, invitation_short_links TO infinity8_admin`);
+    await pool.query(`GRANT INSERT ON guests, guest_token_claims, admin_audit_logs,
+      invitation_short_links TO infinity8_admin`);
+    await pool.query('GRANT UPDATE ON guests TO infinity8_admin');
+    const adminPool = asAdminRole(pool);
+    const grants = await pool.query(`SELECT
+      has_table_privilege('infinity8_admin', 'invitation_short_links', 'UPDATE') AS table_update,
+      has_column_privilege('infinity8_admin', 'invitation_short_links', 'is_primary', 'UPDATE') AS primary_update,
+      has_column_privilege('infinity8_admin', 'invitation_short_links', 'is_name_slug', 'UPDATE') AS name_slug_update,
+      has_table_privilege('infinity8_admin', 'invitation_slug_reservations', 'SELECT') AS reservations_select,
+      has_table_privilege('infinity8_admin', 'invitation_slug_reservations', 'INSERT') AS reservations_insert`);
+    assert.deepEqual(grants.rows[0], { table_update: false, primary_update: true, name_slug_update: true, reservations_select: true, reservations_insert: true });
+    const app = await launch(adminPool);
     try {
       const one = [{ guestId: 'G001', guestName: 'Synthetic One' }];
       const first = await app.request('/api/generate', 'POST', { guests: one });

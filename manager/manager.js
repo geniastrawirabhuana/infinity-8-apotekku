@@ -171,7 +171,7 @@
       configNotice.textContent = 'Konfigurasi tersedia. Pastikan secret ini adalah secret yang sama dengan backend undangan publik sebelum membuat token customer.';
     }
     generateNote.textContent = generateable
-      ? `Token lengkap hanya berada di memori browser. Sisa kapasitas registry: ${serverConfig.remaining ?? 150}. Ekspor hasil sebelum sesi berakhir.`
+      ? `URL tersimpan di registry server setelah dibuat. Sisa kapasitas registry: ${serverConfig.remaining ?? 150}. Ekspor daftar untuk dibagikan.`
       : serverConfig.remaining === 0 ? 'Sisa kapasitas registry: 0.' : 'Daftar nama dapat disiapkan; pembuatan URL aktif setelah konfigurasi tersedia.';
     updateActions();
   }
