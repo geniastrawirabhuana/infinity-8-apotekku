@@ -184,6 +184,9 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(source, /textContent\s*=/u);
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
   assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);
+  assert.match(html, /id="download-import-template"[^>]*>Unduh Template CSV/u);
+  assert.match(source, /Nama Penerima\\r\\n/u);
+  assert.match(source, /template-impor-undangan-infinity8\.csv/u);
   assert.doesNotMatch(apiSource, /writeFile|appendFile|localStorage|sessionStorage|sqlite|mongodb|mysql|postgres/iu);
   assert.match(serverSource, /server\.listen\(port, '127\.0\.0\.1'/u);
   assert.doesNotMatch(serverSource, /0\.0\.0\.0/u);
