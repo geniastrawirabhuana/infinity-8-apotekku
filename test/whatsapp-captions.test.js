@@ -67,15 +67,19 @@ test('WhatsApp shares target the recipient phone, or opens the recipient chooser
   const row = { guest_id: 'G001', guest_name: 'Tamu', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/tamu', expires_at: '2027-01-01T00:00:00Z' };
   const [targeted] = prepareInvitationRows([row], content, Date.parse('2026-12-01T00:00:00Z'));
   const target = new URL(targeted.share_url);
-  assert.equal(target.pathname, '/');
+  assert.equal(target.origin + target.pathname, 'https://web.whatsapp.com/send');
+  assert.equal(target.searchParams.has('phone'), false);
   assert.match(target.searchParams.get('text'), /Narahubung: \+6281234567890/u);
 
   const [recipientTarget] = prepareInvitationRows([{ ...row, phone_number: '6281398765432' }], content, Date.parse('2026-12-01T00:00:00Z'));
-  assert.equal(new URL(recipientTarget.share_url).pathname, '/6281398765432');
+  const recipientUrl = new URL(recipientTarget.share_url);
+  assert.equal(recipientUrl.pathname, '/send');
+  assert.equal(recipientUrl.searchParams.get('phone'), '6281398765432');
+  assert.equal(recipientUrl.searchParams.get('text'), recipientTarget.caption);
   assert.equal(recipientTarget.phone_number, '6281398765432');
 
   const [generic] = prepareInvitationRows([row], { ...content, contact: { whatsapp: '081234567890', active: false } }, Date.parse('2026-12-01T00:00:00Z'));
-  assert.equal(new URL(generic.share_url).pathname, '/');
+  assert.equal(new URL(generic.share_url).pathname, '/send');
   assert.doesNotMatch(generic.caption, /Narahubung:/u);
 });
 
@@ -142,7 +146,10 @@ test('CSV uses UTF-8 BOM and protects formula cells; XLSX is text-only and wraps
 test('damaged template cannot be saved and the WhatsApp URL decodes exactly to its caption', () => {
   assert.throws(() => validateWhatsAppTemplate('Template rusak \uFFFD {nama_penerima}'), /karakter rusak/u);
   const [row] = prepareInvitationRows([{ guest_id: 'G009', guest_name: 'PT Contoh ❤️', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/pt-contoh', expires_at: '2027-01-01T00:00:00Z' }], content, Date.parse('2026-12-01T00:00:00Z'));
-  assert.equal(new URL(row.share_url).searchParams.get('text'), row.caption);
+  const shareUrl = new URL(row.share_url);
+  assert.equal(shareUrl.origin + shareUrl.pathname, 'https://web.whatsapp.com/send');
+  assert.equal(shareUrl.searchParams.get('text'), row.caption);
+  assert.equal(shareUrl.searchParams.get('phone'), null);
   for (const emoji of ['📅', '🕘', '🕥', '📍', '👔', '📞', '🔗', '❤️']) assert.ok(row.caption.includes(emoji));
   assert.match(row.caption, /Minggu, 3 Januari 2027/u);
   assert.match(row.caption, /10:00 WITA/u);

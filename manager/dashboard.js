@@ -255,7 +255,7 @@
 
   async function handleCaptionAction(guestId, action, button) {
     const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
-    if (action === 'share' && !popup) { $('#short-links-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
+    if (action === 'share' && !popup) { $('#short-links-status').textContent = 'Browser memblokir tab WhatsApp. Gunakan Salin Caption & Buka Chat Tujuan dari preview.'; return; }
     if (popup) popup.opener = null;
     button.disabled = true;
     try {
@@ -269,15 +269,30 @@
         $('#whatsapp-caption-body').hidden = !invitation.caption;
         $('#whatsapp-caption-copy').disabled = !invitation.caption;
         $('#whatsapp-caption-share').disabled = !invitation.share_url;
+        $('#whatsapp-caption-share').dataset.phone = invitation.phone_number || '';
+        $('#whatsapp-caption-fallback').hidden = !invitation.caption;
         $('#whatsapp-caption-dialog').showModal();
       } else if (!invitation.caption) {
         throw new Error(invitation.warning || 'URL undangan belum siap untuk dibagikan.');
       } else if (action === 'copy') {
         await copyText(invitation.caption);
         $('#short-links-status').textContent = `Caption ${invitation.guest_name} disalin.`;
-      } else popup.location.replace(invitation.share_url);
+      } else popup.location.replace(createWhatsAppShareUrl(invitation.phone_number, invitation.caption));
     } catch (error) { popup?.close(); $('#short-links-status').textContent = error.message; }
     finally { button.disabled = false; }
+  }
+
+  function buildWhatsAppUrl(phone, message = '') {
+    const url = new URL('https://web.whatsapp.com/send');
+    const params = new URLSearchParams();
+    if (phone) params.set('phone', phone);
+    if (message) params.set('text', message);
+    url.search = params.toString();
+    return url.toString();
+  }
+
+  function createWhatsAppShareUrl(phone, caption) {
+    return buildWhatsAppUrl(phone, caption);
   }
 
   async function copyText(value) {
@@ -707,7 +722,7 @@
       const content = readWebsiteDraft();
       const number = String(content.contact.whatsapp || '').replace(/\D/gu, '').replace(/^0/u, '62');
       if (!number) throw new Error('Masukkan nomor WhatsApp terlebih dahulu.');
-      const url = `https://wa.me/${number}${content.contact.message ? `?text=${encodeURIComponent(content.contact.message)}` : ''}`;
+      const url = buildWhatsAppUrl(number, content.contact.message || '');
       window.open(url, '_blank', 'noopener,noreferrer');
       $('#website-content-status').textContent = 'Pratinjau WhatsApp dibuka pada tab baru.';
     } catch (error) { $('#website-content-status').textContent = error.message; }
@@ -762,7 +777,7 @@
       const directions = dialog.querySelector('[data-preview-directions]'); directions.href = content.location.mapsUrl || '#'; directions.hidden = !content.location.mapsUrl || !content.location.active;
       dialog.querySelector('[data-preview-contact]').textContent = content.contact.active && content.contact.whatsapp ? `${content.contact.name || 'Panitia'} · +${content.contact.whatsapp}` : 'Kontak WhatsApp belum dipublikasikan.';
       const whatsapp = dialog.querySelector('[data-preview-whatsapp]');
-      whatsapp.href = content.contact.active && content.contact.whatsapp ? `https://wa.me/${content.contact.whatsapp}${content.contact.message ? `?text=${encodeURIComponent(content.contact.message)}` : ''}` : '#';
+      whatsapp.href = content.contact.active && content.contact.whatsapp ? buildWhatsAppUrl(content.contact.whatsapp, content.contact.message || '') : '#';
       whatsapp.hidden = !content.contact.active || !content.contact.whatsapp;
       dialog.showModal();
       status.textContent = 'Preview visual draft terbuka khusus di dashboard administrator.';
@@ -790,9 +805,17 @@
   });
   $('#whatsapp-caption-share').addEventListener('click', () => {
     if (!selectedCaption?.share_url) return;
-    const popup = window.open(selectedCaption.share_url, '_blank');
+    const popup = window.open(createWhatsAppShareUrl(selectedCaption.phone_number, selectedCaption.caption), '_blank');
     if (!popup) $('#whatsapp-caption-warning').textContent = 'Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.';
     else popup.opener = null;
+  });
+  $('#whatsapp-caption-fallback')?.addEventListener('click', async () => {
+    if (!selectedCaption?.caption) return;
+    try {
+      await copyText(selectedCaption.caption);
+      window.open(buildWhatsAppUrl(selectedCaption.phone_number), '_blank', 'noopener');
+      $('#whatsapp-caption-warning').textContent = 'Caption disalin. Tempelkan ke composer WhatsApp.';
+    } catch (error) { $('#whatsapp-caption-warning').textContent = error.message; }
   });
   document.querySelectorAll('[data-whatsapp-export]').forEach((button) => button.addEventListener('click', async () => {
     button.disabled = true;

@@ -541,7 +541,7 @@
 
   async function handleCaptionAction(item, action, button) {
     const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
-    if (action === 'share' && !popup) { showToast('Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'); return; }
+    if (action === 'share' && !popup) { showToast('Browser memblokir tab WhatsApp. Izinkan pop-up atau salin caption secara manual.'); return; }
     if (popup) popup.opener = null;
     button.disabled = true;
     try {
@@ -557,11 +557,36 @@
         $('#whatsapp-caption-body').hidden = !caption.caption;
         $('#whatsapp-caption-copy').disabled = !caption.caption;
         $('#whatsapp-caption-share').disabled = !caption.share_url;
+        $('#whatsapp-caption-share').dataset.phone = caption.phone_number || '';
+        $('#whatsapp-caption-fallback').hidden = !caption.caption;
         $('#whatsapp-caption-dialog').showModal();
       } else if (action === 'copy') { await copyText(caption.caption); showToast('Caption berhasil disalin.'); }
-      else popup.location.replace(caption.share_url);
+      else {
+        popup.location.replace(createWhatsAppShareUrl(caption.phone_number, caption.caption));
+      }
     } catch (error) { popup?.close(); showToast(error.message); }
     finally { button.disabled = false; }
+  }
+
+  $('#whatsapp-caption-fallback')?.addEventListener('click', async () => {
+    try {
+      const body = $('#whatsapp-caption-body').textContent;
+      await copyText(body);
+      const phone = $('#whatsapp-caption-share').dataset.phone || '';
+      const url = new URL('https://web.whatsapp.com/send');
+      if (phone) url.searchParams.set('phone', phone);
+      window.open(url.toString(), '_blank', 'noopener');
+      showToast('Caption disalin. Tempelkan ke composer WhatsApp.');
+    } catch (error) { showToast(error.message); }
+  });
+
+  function createWhatsAppShareUrl(phone, caption) {
+    const url = new URL('https://web.whatsapp.com/send');
+    const params = new URLSearchParams();
+    if (phone) params.set('phone', phone);
+    params.set('text', caption);
+    url.search = params.toString();
+    return url.toString();
   }
 
   async function copyUrl(url) {

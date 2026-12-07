@@ -146,7 +146,10 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const captionRows = await captionResponse.json();
     assert.equal(captionRows.invitations[0].guest_name, 'Synthetic One');
     assert.equal(captionRows.invitations[0].phone_number, '6281312345678');
-    assert.equal(new URL(captionRows.invitations[0].share_url).pathname, '/6281312345678');
+    const captionShareUrl = new URL(captionRows.invitations[0].share_url);
+    assert.equal(captionShareUrl.origin + captionShareUrl.pathname, 'https://web.whatsapp.com/send');
+    assert.equal(captionShareUrl.searchParams.get('phone'), '6281312345678');
+    assert.equal(captionShareUrl.searchParams.get('text'), captionRows.invitations[0].caption);
     assert.match(captionRows.invitations[0].caption, /\/u\/synthetic-one/u);
     assert.match(captionRows.invitations[0].caption, /Batik/u);
     for (const codePoint of [0x1F4C5, 0x1F558, 0x1F565, 0x1F4CD, 0x1F454, 0x1F4DE, 0x1F517, 0x2764, 0xFE0F]) {
