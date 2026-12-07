@@ -364,19 +364,20 @@
     $('#import-ack-wrap')?.remove();
     if (!file) return;
     if (file.size > 1024 * 1024) {
-      $('#import-error').textContent = 'File CSV/XLSX maksimal 1 MB.';
+      $('#import-error').textContent = 'File CSV/Excel maksimal 1 MB.';
       return;
     }
     try {
       let csvText;
       const buffer = await file.arrayBuffer();
-      if (/\.xlsx$/iu.test(file.name)) {
+      const fileExtension = file.name.match(/\.[^.]+$/u)?.[0]?.toLowerCase() || '';
+      if (['.xls', '.xlsx', '.xlsm', '.xlsb', '.xlt', '.xltx', '.xltm'].includes(fileExtension)) {
         let binary = '';
         const bytes = new Uint8Array(buffer);
         for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-        const response = await fetch(Core.adminPath('/api/admin/guests/import-preview'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers, body: JSON.stringify({ xlsxBase64: btoa(binary) }) });
+        const response = await fetch(Core.adminPath('/api/admin/guests/import-preview'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers, body: JSON.stringify({ excelBase64: btoa(binary), fileExtension }) });
         const parsed = await response.json();
         if (!response.ok || typeof parsed.csvText !== 'string') throw new Error(parsed.error || 'Excel tidak dapat diproses.');
         csvText = parsed.csvText;

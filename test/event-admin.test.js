@@ -10,6 +10,7 @@ const { submitRsvp } = require('../lib/event-public-api');
 const { issueInvitationV1 } = require('../lib/invitations');
 const { createAppServer } = require('../server');
 const { buildXlsx } = require('../lib/xlsx-workbook');
+const SheetJS = require('xlsx');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -151,6 +152,12 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const xlsxPreview = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: xlsxImport.toString('base64') }, cookie, csrf);
     assert.equal(xlsxPreview.status, 200, await xlsxPreview.clone().text());
     assert.match((await xlsxPreview.json()).csvText, /Excel Preview Guest/u);
+    const legacyWorkbook = SheetJS.utils.book_new();
+    SheetJS.utils.book_append_sheet(legacyWorkbook, SheetJS.utils.aoa_to_sheet([['Nama Penerima'], ['Legacy Excel Guest']]), 'Undangan');
+    const xlsImport = SheetJS.write(legacyWorkbook, { type: 'buffer', bookType: 'biff8' });
+    const xlsPreview = await request('/api/admin/guests/import-preview', 'POST', { excelBase64: xlsImport.toString('base64'), fileExtension: '.xls' }, cookie, csrf);
+    assert.equal(xlsPreview.status, 200, await xlsPreview.clone().text());
+    assert.match((await xlsPreview.json()).csvText, /Legacy Excel Guest/u);
     const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', guestCount: 5, message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
     assert.equal(saved.saved, true);
     assert.equal(saved.publication, 'published');

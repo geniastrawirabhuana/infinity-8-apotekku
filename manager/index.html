@@ -7,7 +7,7 @@
   <title>INFINITY 8 — Event Management Dashboard</title>
   <link rel="stylesheet" href="manager.css?v=wo065-whatsapp-caption-4">
   <script src="manager-core.js?v=wo062-dynamic-expiry-1" defer></script>
-  <script src="manager.js?v=wo066-admin-password-1" defer></script>
+  <script src="manager.js?v=wo066-excel-import-2" defer></script>
   <script src="dashboard.js?v=wo066-admin-password-1" defer></script>
 </head>
 <body>
@@ -68,9 +68,9 @@
 
     <section class="panel" aria-labelledby="import-title">
       <div class="panel-heading"><span class="step">02</span><div><h2 id="import-title">Impor CSV atau Excel (opsional)</h2><p>Gunakan satu kolom Nama Penerima. ID tamu akan dibuat otomatis; file Excel diproses aman di server.</p></div></div>
-      <label class="file-picker" for="import-file">File CSV UTF-8 atau XLSX</label>
+      <label class="file-picker" for="import-file">File CSV UTF-8 atau Excel (.xls, .xlsx, .xlsm, .xlsb)</label>
       <div class="import-file-row">
-        <input id="import-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <input id="import-file" type="file" accept=".csv,.xls,.xlsx,.xlsm,.xlsb,.xlt,.xltx,.xltm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12">
         <button id="download-import-template" class="button button-secondary" type="button">Unduh Template CSV</button>
       </div>
       <p class="field-note">Isi kolom Nama Penerima pada template. ID tamu dibuat otomatis.</p>
