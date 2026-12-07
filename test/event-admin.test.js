@@ -9,6 +9,7 @@ const { createManagerAuth, hashPassword } = require('../lib/invitation-manager-a
 const { submitRsvp } = require('../lib/event-public-api');
 const { issueInvitationV1 } = require('../lib/invitations');
 const { createAppServer } = require('../server');
+const { buildXlsx } = require('../lib/xlsx-workbook');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -28,7 +29,7 @@ test('admin session expires and invalid signed cookie is rejected', () => {
 
 test('WO-044 admin authentication, registry, settings, moderation, export and audit', { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
   const pool = createEventPool(databaseUrl);
-  await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
   const server = createPublicInvitationManagerServer({ pool, secret, publicBaseUrl: 'http://localhost:3000', username: 'test-admin',
     passwordHash: hashPassword('synthetic-test-password-32'), sessionSecret, now: () => now });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -43,6 +44,7 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
   };
   try {
     assert.equal((await request('/api/admin/dashboard')).status, 401);
+    assert.equal((await request('/api/admin/whatsapp-captions')).status, 401);
     assert.equal((await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'incorrect' })).status, 401);
     const login = await request('/api/auth/login', 'POST', { username: 'test-admin', password: 'synthetic-test-password-32' });
     assert.equal(login.status, 200);
@@ -83,6 +85,8 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const websiteDraft = contentState.draft;
     websiteDraft.event.visible = true;
     websiteDraft.event.tagline = 'Peduli Tanpa Henti';
+    websiteDraft.event.dressCode = 'Batik';
+    websiteDraft.whatsappInvitation.template = 'Yth. {nama_penerima}: {url_undangan} · {dress_code}';
     const savedDraft = await request('/api/admin/website-content', 'PUT', { content: websiteDraft }, cookie, csrf);
     assert.deepEqual(await savedDraft.json(), { saved: true });
     const preview = await request('/api/admin/website-content/preview', 'POST', { content: websiteDraft }, cookie, csrf);
@@ -114,6 +118,26 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const contentRows = (await pool.query('SELECT draft->\'event\'->>\'tagline\' AS draft_tagline, published->\'event\'->>\'tagline\' AS published_tagline FROM website_content_state WHERE singleton = true')).rows[0];
     assert.equal(contentRows.draft_tagline, 'Draft only');
     assert.equal(contentRows.published_tagline, publishedTagline);
+    await pool.query('UPDATE invitation_short_links SET expires_at = now() + interval \'10 days\'');
+    const captionResponse = await request('/api/admin/whatsapp-captions?guestId=G001', 'GET', undefined, cookie);
+    assert.equal(captionResponse.status, 200);
+    const captionRows = await captionResponse.json();
+    assert.equal(captionRows.invitations[0].guest_name, 'Synthetic One');
+    assert.match(captionRows.invitations[0].caption, /\/u\/synthetic-one/u);
+    assert.match(captionRows.invitations[0].caption, /Batik/u);
+    const previewCaption = await request('/api/admin/whatsapp-captions/preview', 'POST', { content: websiteDraft }, cookie, csrf);
+    assert.equal((await previewCaption.json()).preview.caption.includes('Batik'), true);
+    const captionsCsv = await request('/api/admin/whatsapp-captions?format=csv&guestId=G001', 'GET', undefined, cookie);
+    assert.equal(captionsCsv.status, 200);
+    assert.match(captionsCsv.headers.get('cache-control'), /no-store/u);
+    assert.ok((await captionsCsv.arrayBuffer()).byteLength > 3);
+    const captionsXlsx = await request('/api/admin/whatsapp-captions?format=xlsx&guestId=G001', 'GET', undefined, cookie);
+    assert.equal(captionsXlsx.status, 200);
+    assert.equal(Buffer.from(await captionsXlsx.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+    const xlsxImport = buildXlsx([['Nama Penerima'], ['Excel Preview Guest']]);
+    const xlsxPreview = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: xlsxImport.toString('base64') }, cookie, csrf);
+    assert.equal(xlsxPreview.status, 200, await xlsxPreview.clone().text());
+    assert.match((await xlsxPreview.json()).csvText, /Excel Preview Guest/u);
     const saved = await submitRsvp(pool, { invitationCode, submissionId: crypto.randomUUID(), name: 'Synthetic One', attendance: 'attending', guestCount: 5, message: 'Synthetic greeting', idempotencyKey: crypto.randomUUID() }, secret, now);
     assert.equal(saved.saved, true);
     assert.equal(saved.publication, 'published');
@@ -143,12 +167,22 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const capacity = await request('/api/generate', 'POST', { guests: remaining }, cookie, csrf);
     assert.equal((await capacity.json()).invitations.length, 147);
     assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 150);
+    const bulkCaptions = await request('/api/admin/whatsapp-captions', 'GET', undefined, cookie);
+    const bulkCaptionData = await bulkCaptions.json();
+    assert.equal(bulkCaptionData.total, 150);
+    const captionWarnings = bulkCaptionData.invitations.filter((item) => item.warning);
+    assert.equal(bulkCaptionData.ready + captionWarnings.length, 150);
+    assert.ok(captionWarnings.length > 0);
+    assert.ok(captionWarnings.every((item) => item.warning === 'URL belum dibuat.'));
+    const selectedCaptions = await request('/api/admin/whatsapp-captions?guestIds=G001&guestIds=G002', 'GET', undefined, cookie);
+    const selectedCaptionData = await selectedCaptions.json();
+    assert.deepEqual([...new Set(selectedCaptionData.invitations.map((item) => item.guest_id))].sort(), ['G001', 'G002']);
     assert.equal((await request('/api/generate', 'POST', { guests: [{ guestId: 'G151', guestName: 'Overflow Synthetic' }] }, cookie, csrf)).status, 409);
     assert.equal((await request('/api/auth/logout', 'POST', {}, cookie, csrf)).status, 204);
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guests RESTART IDENTITY CASCADE');
+    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
     await pool.query("UPDATE event_settings SET setting_value = CASE WHEN setting_key = 'publication_mode' THEN 'manual' ELSE '25' END WHERE setting_key IN ('publication_mode','max_attendance_count')");
     if (websiteContentBefore) await pool.query('UPDATE website_content_state SET draft = $1::jsonb, published = $2::jsonb, published_at = $3 WHERE singleton = true', [JSON.stringify(websiteContentBefore.draft), websiteContentBefore.published ? JSON.stringify(websiteContentBefore.published) : null, websiteContentBefore.published_at]);
     await pool.end();

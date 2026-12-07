@@ -9,6 +9,7 @@ const { hashPassword } = require('../lib/invitation-manager-auth');
 const { issueInvitation } = require('../lib/invitations');
 const { guestForToken, myRsvp, resolveInvitation, submitRsvp, tokenDigest } = require('../lib/event-public-api');
 const { handleAdminApi } = require('../lib/event-admin-api');
+const { slugHash } = require('../lib/name-invitation-slugs');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -17,6 +18,7 @@ const password = 'wo058-test-password-long';
 const now = () => Date.now();
 
 async function clearFixture(pool) {
+  await pool.query('DELETE FROM invitation_slug_reservations');
   await pool.query('DELETE FROM direct_rsvp_idempotency');
   await pool.query('DELETE FROM rsvp_idempotency');
   await pool.query('DELETE FROM rsvp_responses');
@@ -33,6 +35,7 @@ async function seedFixture(pool) {
   const first = await pool.query('INSERT INTO guests (guest_id, guest_name, token_digest) VALUES ($1,$2,$3) RETURNING id', ['G001', 'Guest Lama', tokenDigest(oldToken)]);
   const second = await pool.query('INSERT INTO guests (guest_id, guest_name, token_digest) VALUES ($1,$2,$3) RETURNING id', ['G002', 'Guest Kedua', null]);
   await pool.query('INSERT INTO guest_token_claims (token_digest, guest_ref, guest_id, guest_name) VALUES ($1,$2,$3,$4)', [tokenDigest(oldToken), first.rows[0].id, 'G001', 'Guest Lama']);
+  await pool.query('INSERT INTO invitation_slug_reservations (slug_hash, guest_ref) VALUES ($1,$2)', [slugHash('guest-lama'), first.rows[0].id]);
   await pool.query("INSERT INTO invitation_short_links (code, guest_ref) VALUES ('guest-lama-1234567890abcdef', $1), ('guest-kedua-1234567890abcdef', $2)", [first.rows[0].id, second.rows[0].id]);
   const personalSubmission = crypto.randomUUID();
   const directSubmission = crypto.randomUUID();
@@ -132,6 +135,7 @@ test('WO-058 invitation reset removes only invitation-linked records, invalidate
     });
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM guests')).rows[0].n, 0);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM invitation_short_links')).rows[0].n, 0);
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM invitation_slug_reservations WHERE slug_hash = $1', [slugHash('guest-lama')])).rows[0].n, 1);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM rsvp_responses WHERE guest_ref IS NULL")).rows[0].n, 1);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM guestbook_messages WHERE guest_ref IS NULL")).rows[0].n, 1);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM direct_rsvp_idempotency')).rows[0].n, 1);
@@ -153,8 +157,9 @@ test('WO-058 invitation reset removes only invitation-linked records, invalidate
       const body = await generated.json();
       assert.equal(body.invitations[0].guestId, 'G001');
       const newCode = new URL(body.invitations[0].invitationUrl).pathname.split('/').at(-1);
+      assert.equal(newCode, 'guest-lama-2');
       assert.equal((await resolveInvitation(pool, { code: fixture.oldCode }, secret, now())).valid, false);
-      assert.equal((await resolveInvitation(pool, { code: newCode }, secret, now())).guest.name, 'Guest Lama');
+      assert.deepEqual(await resolveInvitation(pool, { code: newCode }, secret, now()), { valid: false, guest: null });
       const newRsvp = await submitRsvp(pool, { invitationCode: newCode, submissionId: crypto.randomUUID(), name: 'Tamu Baru', attendance: 'attending', guestCount: 1, message: '', idempotencyKey: crypto.randomUUID() }, secret, now());
       assert.equal(newRsvp.saved, true, JSON.stringify(newRsvp));
     } finally { await new Promise((resolve) => manager.server.close(resolve)); }

@@ -126,14 +126,11 @@ test('public manager enforces login, secure cookie, CSRF, logout and requires pe
   assert.equal((await request(app.port, '/api/status', { cookie })).status, 401);
 });
 
-test('short-link slug is cosmetic and uses independent cryptographic entropy', () => {
-  const { createShortCode } = require('../lib/short-links');
-  const first = createShortCode('Budi Santoso');
-  const second = createShortCode('Budi Santoso');
-  const privateCode = createShortCode('Budi Santoso', false);
-  assert.match(first, /^budi-santoso-[A-Za-z0-9_-]{16}$/u);
-  assert.notEqual(first, second);
-  assert.match(privateCode, /^[A-Za-z0-9_-]{16}$/u);
+test('new invitation paths use a normalized name slug without an entropy suffix', () => {
+  const { recipientSlug } = require('../lib/short-links');
+  assert.equal(recipientSlug('Egar'), 'egar');
+  assert.equal(recipientSlug('PT Kimia Farma'), 'pt-kimia-farma');
+  assert.doesNotMatch(recipientSlug('Egar'), /[A-Z0-9_]{10,}/u);
 });
 
 test('public manager rate limits login attempts and protects its static surface', async (t) => {

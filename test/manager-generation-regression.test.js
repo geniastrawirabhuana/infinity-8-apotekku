@@ -49,7 +49,7 @@ async function launch(pool) {
 test('manager generation recovers retries, validates mapping and fills 150 without duplicate registry rows',
   { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
     const pool = createEventPool(databaseUrl);
-    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
     const app = await launch(pool);
     try {
       const one = [{ guestId: 'G001', guestName: 'Synthetic One' }];
@@ -58,6 +58,9 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
       assert.equal(first.body.createdCount, 1);
       assert.ok(first.body.invitations[0].invitationUrl.startsWith('http://localhost:3000/u/'));
       const oldCode = new URL(first.body.invitations[0].invitationUrl).pathname.split('/').at(-1);
+      assert.equal(oldCode, 'synthetic-one');
+      assert.equal(new URL(first.body.invitations[0].invitationUrl).search, '');
+      assert.equal(new URL(first.body.invitations[0].invitationUrl).hash, '');
       const publicServer = createAppServer({ pool, secret, now: () => now });
       await new Promise((resolve) => publicServer.listen(0, '127.0.0.1', resolve));
       try {
@@ -73,10 +76,10 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
       assert.equal(retry.body.createdCount, 0);
       assert.equal(retry.body.recoveredCount, 1);
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 1);
-      assert.equal((await resolveInvitation(pool, { code: oldCode }, secret, now)).guest.name, 'Synthetic One');
+      assert.deepEqual(await resolveInvitation(pool, { code: oldCode }, secret, now), { valid: false, guest: null });
       const retryCode = new URL(retry.body.invitations[0].invitationUrl).pathname.split('/').at(-1);
-      assert.equal((await resolveInvitation(pool, { code: retryCode }, secret, now)).guest.name, 'Synthetic One');
-      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).attendance, null);
+      assert.deepEqual(await resolveInvitation(pool, { code: retryCode }, secret, now), { valid: false, guest: null });
+      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).statusCode, 403);
 
       const conflict = await app.request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Different Person' }] });
       assert.equal(conflict.status, 409);
@@ -101,11 +104,13 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
         outputs.push(...response.body.invitations);
       }
       assert.equal(outputs.length + 1, 150);
+      assert.equal(new URL(outputs.find((item) => item.guestId === 'G002').invitationUrl).pathname.split('/').at(-1), 'same-name');
+      assert.equal(new URL(outputs.find((item) => item.guestId === 'G003').invitationUrl).pathname.split('/').at(-1), 'same-name-2');
       assert.equal(new Set([...outputs, first.body.invitations[0]].map((item) => item.invitationUrl)).size, 150);
       for (const item of outputs) {
         const code = new URL(item.invitationUrl).pathname.split('/').at(-1);
-        assert.deepEqual(await resolveInvitation(pool, { code }, secret, now), { valid: true, guest: { name: item.guestName } });
-        assert.equal((await myRsvpByShortCode(pool, code, now)).attendance, null);
+        assert.deepEqual(await resolveInvitation(pool, { code }, secret, now), { valid: false, guest: null });
+        assert.equal((await myRsvpByShortCode(pool, code, now)).statusCode, 403);
       }
       const status = await app.request('/api/status');
       assert.equal(status.body.remaining, 0);
@@ -118,23 +123,35 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
       const renamed = await app.request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic One Updated', previousCode: oldCode }] });
       assert.equal(renamed.status, 200);
       const newCode = new URL(renamed.body.invitations[0].invitationUrl).pathname.split('/').at(-1);
-      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).attendance, null);
+      assert.equal(newCode, 'synthetic-one-updated');
+      const aliasServer = createAppServer({ pool, secret, now: () => now });
+      await new Promise((resolve) => aliasServer.listen(0, '127.0.0.1', resolve));
+      try {
+        const aliasPage = await fetch(`http://127.0.0.1:${aliasServer.address().port}/u/${oldCode}`);
+        assert.equal(aliasPage.status, 200);
+        assert.match(await aliasPage.text(), /id="guest-name">Synthetic One Updated</u);
+      } finally { await new Promise((resolve) => aliasServer.close(resolve)); }
+      const preservedExpiry = await pool.query(`SELECT code, expires_at FROM invitation_short_links WHERE code = ANY($1) ORDER BY code`, [[oldCode, newCode]]);
+      assert.equal(preservedExpiry.rows.length, 2);
+      assert.equal(new Date(preservedExpiry.rows[0].expires_at).getTime(), new Date(preservedExpiry.rows[1].expires_at).getTime());
+      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).statusCode, 403);
       const saved = await submitRsvp(pool, { invitationCode: newCode, submissionId: crypto.randomUUID(), name: 'RSVP Name', attendance: 'attending',
         guestCount: 1, message: 'Synthetic wish', idempotencyKey: crypto.randomUUID() }, secret, now);
       assert.equal(saved.saved, true);
-      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).attendance, 'attending');
+      assert.equal((await myRsvpByShortCode(pool, oldCode, now)).statusCode, 403);
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM guests')).rows[0].count, 150);
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM guestbook_messages')).rows[0].count, 1);
       const exported = await app.request('/api/admin/export?type=guests');
       assert.equal(exported.status, 200);
       const expectedExportRows = await pool.query(`SELECT count(*)::int AS count FROM guests g
-        LEFT JOIN invitation_short_links s ON s.guest_ref = g.id WHERE g.invitation_status <> 'void'`);
+        LEFT JOIN invitation_short_links s ON s.guest_ref = g.id AND s.is_primary WHERE g.invitation_status <> 'void'`);
+      assert.equal((await pool.query('SELECT count(*)::int AS count FROM invitation_short_links WHERE guest_ref = (SELECT id FROM guests WHERE guest_id = $1) AND is_primary', ['G001'])).rows[0].count, 1);
       assert.equal(exported.body.trim().split('\r\n').length, expectedExportRows.rows[0].count + 1);
       assert.match(exported.body, /invitation_url/u);
       assert.match(exported.body, new RegExp(renamed.body.invitations[0].invitationUrl.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u'));
     } finally {
       await app.close();
-      await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+      await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
       await pool.end();
     }
   });
@@ -142,7 +159,7 @@ test('manager generation recovers retries, validates mapping and fills 150 witho
 test('retry rejects ambiguous duplicate IDs while preserving both existing tokens',
   { skip: !databaseUrl && 'Set TEST_DATABASE_URL for isolated PostgreSQL test.' }, async () => {
     const pool = createEventPool(databaseUrl);
-    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+    await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
     const old = issueInvitation({ guestId: 'G001', guestName: 'Synthetic UAT' }, secret, now);
     await pool.query('INSERT INTO guests (guest_id, guest_name, token_digest) VALUES ($1,$2,$3)', ['G001', 'Synthetic UAT', tokenDigest(old)]);
     await pool.query('INSERT INTO guests (guest_id, guest_name, token_digest) VALUES ($1,$2,$3)', ['G001', 'Synthetic UAT', tokenDigest(issueInvitation({ guestId: 'G001', guestName: 'Synthetic UAT' }, secret, now))]);
@@ -155,10 +172,10 @@ test('retry rejects ambiguous duplicate IDs while preserving both existing token
       const explicit = await app.request('/api/generate', 'POST', { guests: [{ guestId: 'G001', guestName: 'Synthetic UAT', previousToken: old }] });
       assert.equal(explicit.status, 200);
       const code = new URL(explicit.body.invitations[0].invitationUrl).pathname.split('/').at(-1);
-      assert.equal((await resolveInvitation(pool, { code }, secret, now)).guest.name, 'Synthetic UAT');
+      assert.deepEqual(await resolveInvitation(pool, { code }, secret, now), { valid: false, guest: null });
     } finally {
       await app.close();
-      await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, guests RESTART IDENTITY CASCADE');
+      await pool.query('TRUNCATE rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests RESTART IDENTITY CASCADE');
       await pool.end();
     }
   });

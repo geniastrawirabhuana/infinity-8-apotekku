@@ -43,7 +43,7 @@ test('dynamic short URL expiry is persistent, editable, exportable, and blocks e
     };
     let publicServer;
     try {
-      await pool.query('TRUNCATE rsvp_idempotency, direct_rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, guests CASCADE');
+      await pool.query('TRUNCATE rsvp_idempotency, direct_rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests CASCADE');
       const login = await request('/api/auth/login', 'POST', { username, password });
       assert.equal(login.response.status, 200);
       const cookie = login.response.headers.get('set-cookie').split(';', 1)[0];
@@ -85,14 +85,13 @@ test('dynamic short URL expiry is persistent, editable, exportable, and blocks e
       const live = await fetch(`${publicOrigin}/u/${code1}`);
       assert.equal(live.status, 200);
       assert.match(await live.text(), /Synthetic One/u);
-      assert.deepEqual(await resolveInvitation(pool, { code: code1 }, secret, now), { valid: true, guest: { name: 'Synthetic One' } });
+      assert.deepEqual(await resolveInvitation(pool, { code: code1 }, secret, now), { valid: false, guest: null });
 
       const expireNow = await request('/api/admin/short-links/expiry', 'POST', { codes: [code1], date: '2027-01-02', time: '00:00', mode: 'replace' }, cookie, csrf);
       assert.equal(expireNow.body.updatedUrlCount, 1);
       const expiredPage = await fetch(`${publicOrigin}/u/${code1}`);
       assert.equal(expiredPage.status, 410);
       assert.match(await expiredPage.text(), /Undangan Telah Berakhir/u);
-      assert.deepEqual(await resolveInvitation(pool, { code: code1 }, secret, now), { valid: false, guest: null, expired: true });
       const rsvp = await submitRsvp(pool, { invitationCode: code1, submissionId: crypto.randomUUID(), name: 'Synthetic One',
         attendance: 'attending', guestCount: 1, message: 'Synthetic message', idempotencyKey: crypto.randomUUID() }, secret, now);
       assert.equal(rsvp.statusCode, 403);
@@ -119,7 +118,7 @@ test('dynamic short URL expiry is persistent, editable, exportable, and blocks e
     } finally {
       if (publicServer) await new Promise((resolve) => publicServer.close(resolve));
       await new Promise((resolve) => server.close(resolve));
-      await pool.query('TRUNCATE rsvp_idempotency, direct_rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, guests CASCADE');
+      await pool.query('TRUNCATE rsvp_idempotency, direct_rsvp_idempotency, admin_audit_logs, guestbook_messages, rsvp_responses, guest_token_claims, invitation_short_links, invitation_slug_reservations, guests CASCADE');
       if (oldExpiry !== undefined) await pool.query('UPDATE event_settings SET setting_value = $2 WHERE setting_key = $1', [INVITATION_EXPIRY_SETTING, oldExpiry]);
       await pool.end();
     }

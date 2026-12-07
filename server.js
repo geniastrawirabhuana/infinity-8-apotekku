@@ -170,6 +170,7 @@ function resolveStaticFile(pathname) {
 function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', now = Date.now, rateLimit = {}, pool = createEventPool() } = {}) {
   const allowRequest = createRateLimiter({ ...rateLimit, now });
   const allowRsvp = createRateLimiter({ limit: 12, windowMs: 60_000, now });
+  const allowInvitationPath = createRateLimiter({ limit: 30, windowMs: 60_000, now });
   return http.createServer(async (request, response) => {
     applySecurityHeaders(response);
     if (proxyAdminRequest(request, response)) return;
@@ -196,7 +197,10 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       return;
     }
 
-    const shortPath = /^\/u\/((?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16})$/u.exec(pathname);
+    const shortPath = /^\/u\/((?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16}))$/u.exec(pathname);
+    // Every URL below /u is an invitation lookup. Invalid, deleted, or unknown
+    // slugs must never fall through and render the public invitation homepage.
+    const isInvitationPath = pathname.startsWith('/u/');
     if (pathname === '/undangan-telah-berakhir') {
       if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end(); return; }
       try {
@@ -208,13 +212,27 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       }
       return;
     }
-    if (shortPath) {
+    if (isInvitationPath) {
       if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }).end(); return; }
+      if (!allowInvitationPath(requestAddress(request))) { response.writeHead(429, { 'Cache-Control': 'no-store', 'Retry-After': '60' }).end('Terlalu banyak permintaan. Coba lagi nanti.'); return; }
+      const sendNotFound = async () => {
+        const template = await fs.promises.readFile(path.join(ROOT, 'expired.html'), 'utf8');
+        const html = template
+          .replace(/<title>[\s\S]*?<\/title>/u, '<title>Undangan Tidak Ditemukan · INFINITY 8</title>')
+          .replace(/<h1>[\s\S]*?<\/h1>/u, '<h1>Undangan Tidak Ditemukan</h1>')
+          .replace(/<p>Masa berlaku undangan ini[\s\S]*?<\/p>/u, '<p>Tautan undangan ini tidak ditemukan atau sudah tidak aktif.</p>');
+        response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+        response.end(request.method === 'HEAD' ? undefined : html);
+      };
+      if (!shortPath) {
+        try { await sendNotFound(); } catch { response.writeHead(503, { 'Cache-Control': 'no-store' }).end(); }
+        return;
+      }
       if (!pool) { response.writeHead(503, { 'Cache-Control': 'no-store' }).end('Undangan sementara tidak tersedia.'); return; }
       try {
-        const result = await pool.query(`SELECT g.guest_name, s.expires_at FROM invitation_short_links s JOIN guests g ON g.id = s.guest_ref
+        const result = await pool.query(`SELECT g.guest_name, s.expires_at, s.is_name_slug FROM invitation_short_links s JOIN guests g ON g.id = s.guest_ref
           WHERE s.code = $1 AND g.invitation_status <> 'void'`, [shortPath[1]]);
-        if (!result.rows.length) { response.writeHead(404, { 'Cache-Control': 'no-store' }).end('Undangan tidak ditemukan atau sudah tidak aktif.'); return; }
+        if (!result.rows.length) { await sendNotFound(); return; }
         if (new Date(result.rows[0].expires_at).getTime() <= now()) {
           const expired = await fs.promises.readFile(path.join(ROOT, 'expired.html'), 'utf8');
           response.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(expired), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
@@ -224,7 +242,7 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         const template = await fs.promises.readFile(path.join(ROOT, 'index.html'), 'utf8');
         const safeName = escapeHtml(result.rows[0].guest_name);
         const html = replaceElementTextById(replaceElementTextById(template, 'cover-guest-name', safeName), 'guest-name', safeName)
-          .replace('<html lang="id"', `<html lang="id" data-invitation-code="${shortPath[1]}"`);
+          .replace('<html lang="id"', `<html lang="id" data-invitation-code="${shortPath[1]}" data-invitation-type="${result.rows[0].is_name_slug ? 'name' : 'legacy'}"`);
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
         response.end(request.method === 'HEAD' ? undefined : html);
       } catch {

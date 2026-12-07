@@ -68,6 +68,6 @@ test('WO-063 adapts the mobile video player shape to portrait or landscape sourc
   assert.match(app, /videoModalFrame\.src = drivePreviewUrl/u);
   assert.match(styles, /#video-modal\[data-video-orientation="portrait"\] #video-modal-frame[\s\S]{0,100}aspect-ratio: 9 \/ 16/u);
   assert.match(styles, /calc\(\(90svh - 190px\) \* 0\.5625\)/u);
-  assert.match(html, /styles\.css\?v=wo063-video-orientation-1/u);
-  assert.match(html, /app\.js\?v=wo063-video-orientation-1/u);
+  assert.match(html, /styles\.css\?v=wo064-name-slug-portrait-1/u);
+  assert.match(html, /app\.js\?v=wo064-name-slug-portrait-1/u);
 });

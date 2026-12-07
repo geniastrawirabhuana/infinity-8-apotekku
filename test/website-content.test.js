@@ -74,3 +74,14 @@ test('WO-060 rejects unsafe and malformed Google Drive player URLs', () => {
     assert.throws(() => validateWebsiteContent(content({ gallery: [{ title: 'Invalid', description: '', videoUrl: url, visible: true }] })));
   }
 });
+
+test('WO-064 persists only supported gallery orientation settings and defaults older content to auto', () => {
+  const valid = validateWebsiteContent(content({ gallery: [
+    { title: 'Portrait', description: '', videoUrl: 'https://drive.google.com/file/d/14okXvmq-QiOwX-byezu4Oqp_KwMfkycn/view', orientation: 'portrait', visible: true },
+    { title: 'Auto', description: '', videoUrl: 'https://drive.google.com/file/d/abCDefGhijkLMN_op-1234567890/view', visible: true }
+  ] }));
+  assert.deepEqual(valid.gallery.map((item) => item.orientation), ['portrait', undefined]);
+  assert.throws(() => validateWebsiteContent(content({ gallery: [
+    { title: 'Invalid', description: '', videoUrl: 'https://drive.google.com/file/d/14okXvmq-QiOwX-byezu4Oqp_KwMfkycn/view', orientation: 'square', visible: true }
+  ] })), /Orientasi video/u);
+});

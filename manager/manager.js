@@ -162,9 +162,9 @@
     if (!serverAvailable) {
       configNotice.textContent = configurationError || 'Konfigurasi administrator belum tersedia. Muat ulang halaman atau masuk kembali.';
     } else if (!serverConfig.secretConfigured) {
-      configNotice.textContent = 'Generate Token nonaktif karena secret belum tersedia. Jangan memasukkan secret baru sebelum pemulihan secret produksi diputuskan.';
+      configNotice.textContent = 'Pembuatan URL nonaktif karena konfigurasi undangan internal belum tersedia.';
     } else if (!serverConfig.publicUrlConfigured) {
-      configNotice.textContent = 'Generate Token nonaktif karena URL publik HTTPS belum dikonfigurasi pada server lokal.';
+      configNotice.textContent = 'Pembuatan URL nonaktif karena URL publik HTTPS belum dikonfigurasi pada server.';
     } else if (serverConfig.remaining === 0) {
       configNotice.textContent = 'Batas 150 undangan terdaftar sudah tercapai. Tautan untuk data terdaftar masih dapat dibuat ulang.';
     } else {
@@ -172,7 +172,7 @@
     }
     generateNote.textContent = generateable
       ? `Token lengkap hanya berada di memori browser. Sisa kapasitas registry: ${serverConfig.remaining ?? 150}. Ekspor hasil sebelum sesi berakhir.`
-      : serverConfig.remaining === 0 ? 'Sisa kapasitas registry: 0.' : 'Daftar nama tetap dapat disiapkan; pembuatan token akan aktif setelah konfigurasi tersedia.';
+      : serverConfig.remaining === 0 ? 'Sisa kapasitas registry: 0.' : 'Daftar nama dapat disiapkan; pembuatan URL aktif setelah konfigurasi tersedia.';
     updateActions();
   }
 
@@ -211,7 +211,7 @@
     const newCount = invitations.filter((item) => !item.invitationUrl && !registeredIds.has(item.guestId)).length;
     generateButton.disabled = !serverConfig.canGenerate || pendingCount === 0 || newCount > (serverConfig.remaining ?? 150) || isGenerating;
     recoverButton.disabled = isGenerating || !recoverableGuests.some((guest) => !invitations.some((item) => item.guestId === guest.guestId));
-    generateButton.textContent = pendingCount ? `Generate Token (${pendingCount})` : 'Generate Token';
+    generateButton.textContent = pendingCount ? `Buat URL (${pendingCount})` : 'Buat URL';
     exportButton.disabled = invitations.length === 0 || isGenerating;
     singleForm.querySelector('button[type="submit"]').disabled = isGenerating;
     $('#preview-bulk').disabled = isGenerating;
@@ -364,15 +364,25 @@
     $('#import-ack-wrap')?.remove();
     if (!file) return;
     if (file.size > 1024 * 1024) {
-      $('#import-error').textContent = 'File CSV maksimal 1 MB.';
+      $('#import-error').textContent = 'File CSV/XLSX maksimal 1 MB.';
       return;
     }
     try {
       let csvText;
-      try {
-        csvText = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      } catch {
-        throw new Error('File harus menggunakan encoding UTF-8 yang valid.');
+      const buffer = await file.arrayBuffer();
+      if (/\.xlsx$/iu.test(file.name)) {
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+        const response = await fetch(Core.adminPath('/api/admin/guests/import-preview'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers, body: JSON.stringify({ xlsxBase64: btoa(binary) }) });
+        const parsed = await response.json();
+        if (!response.ok || typeof parsed.csvText !== 'string') throw new Error(parsed.error || 'Excel tidak dapat diproses.');
+        csvText = parsed.csvText;
+      } else {
+        try { csvText = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+        catch { throw new Error('File harus menggunakan encoding UTF-8 yang valid.'); }
       }
       importPreview = Core.previewImport(csvText, [...invitations, ...[...registeredIds].map((guestId) => ({ guestId }))]);
       renderPreviewTable(previewElement, importPreview, ['ID', 'Nama dari file', 'Nama yang akan digunakan', 'Pemeriksaan']);
@@ -395,7 +405,7 @@
         importReady = true;
         addButton.disabled = isGenerating ? true : false;
       }
-      addButton.textContent = `Tambahkan ${importPreview.length} Undangan`;
+      addButton.textContent = `Tambahkan ${importPreview.length} & Buat URL`;
     } catch (error) {
       $('#import-error').textContent = error.message;
     }
@@ -410,11 +420,12 @@
       $('#import-error').textContent = 'Daftar berubah sejak pratinjau. Pilih ulang file untuk memvalidasi kembali.';
       return;
     }
-    for (const item of importPreview) invitations.push({
+    const imported = importPreview.map((item) => ({
       guestId: item.guestId,
       guestName: item.guestName,
       invitationUrl: ''
-    });
+    }));
+    invitations.push(...imported);
     $('#import-file').value = '';
     $('#import-preview').hidden = true;
     $('#import-preview').replaceChildren();
@@ -423,6 +434,18 @@
     $('#import-error').textContent = '';
     importPreview = null;
     importReady = false;
+    void (async () => {
+      const results = await generateGuests(imported);
+      if (results) {
+        const byId = new Map(results.map((result) => [result.guestId, result]));
+        for (const item of imported) {
+          const result = byId.get(item.guestId);
+          if (result) { item.invitationUrl = result.invitationUrl; item.expiresAt = result.expiresAt; }
+        }
+        showToast(`URL dibuat untuk ${imported.length} penerima. Caption siap dipreview atau dibagikan.`);
+        renderInvitations();
+      }
+    })();
     renderInvitations();
   });
 
@@ -461,7 +484,7 @@
       statusCell.className = 'status-cell';
       const status = document.createElement('span');
       status.className = 'status-label';
-      status.textContent = item.invitationUrl ? 'Token dibuat · URL personal' : 'Menunggu token';
+      status.textContent = item.invitationUrl ? 'URL nama dibuat · personal' : 'Menunggu URL';
       statusCell.append(status);
       if (item.invitationUrl && item.expiresAt) {
         const expiry = document.createElement('small');
@@ -482,7 +505,12 @@
       }
       const actions = document.createElement('td');
       actions.className = 'row-actions';
-      if (item.invitationUrl) actions.append(createRowButton('Salin URL', () => copyUrl(item.invitationUrl), isGenerating));
+      if (item.invitationUrl) {
+        actions.append(createRowButton('Salin URL', () => copyUrl(item.invitationUrl), isGenerating));
+        for (const [label, action] of [['Preview Caption', 'preview'], ['Salin Caption', 'copy'], ['Bagikan WhatsApp', 'share']]) {
+          actions.append(createRowButton(label, (event) => { void handleCaptionAction(item, action, event.currentTarget); }, isGenerating));
+        }
+      }
       actions.append(createRowButton('Edit Nama', () => openEdit(item), isGenerating));
       if (!item.invitationUrl) actions.append(createRowButton(item.recovered ? 'Keluarkan dari daftar' : 'Hapus', () => removeGuest(item), isGenerating));
       row.append(idCell, nameCell, statusCell, actions);
@@ -491,24 +519,54 @@
     updateActions();
   }
 
+  async function handleCaptionAction(item, action, button) {
+    const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
+    if (action === 'share' && !popup) { showToast('Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'); return; }
+    if (popup) popup.opener = null;
+    button.disabled = true;
+    try {
+      const response = await fetch(Core.adminPath(`/api/admin/whatsapp-captions?guestId=${encodeURIComponent(item.guestId)}`), { credentials: 'same-origin', cache: 'no-store' });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Caption tidak tersedia.');
+      const caption = body.invitations[0];
+      if (!caption) throw new Error('Data undangan tidak ditemukan.');
+      if (action !== 'preview' && !caption.caption) throw new Error(caption.warning || 'URL belum siap dibagikan.');
+      if (action === 'preview') {
+        $('#whatsapp-caption-warning').textContent = caption.warning || `Caption untuk ${caption.guest_name}.`;
+        $('#whatsapp-caption-body').textContent = caption.caption || '';
+        $('#whatsapp-caption-body').hidden = !caption.caption;
+        $('#whatsapp-caption-copy').disabled = !caption.caption;
+        $('#whatsapp-caption-share').disabled = !caption.share_url;
+        $('#whatsapp-caption-dialog').showModal();
+      } else if (action === 'copy') { await copyText(caption.caption); showToast('Caption berhasil disalin.'); }
+      else popup.location.replace(caption.share_url);
+    } catch (error) { popup?.close(); showToast(error.message); }
+    finally { button.disabled = false; }
+  }
+
   async function copyUrl(url) {
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
+      showToast('URL berhasil disalin.');
+    } catch {
+      showToast('Browser tidak mengizinkan penyalinan. Pilih URL secara manual.');
+    }
+  }
+
+  async function copyText(value) {
+    try {
+      await navigator.clipboard.writeText(value);
     } catch {
       const temporary = document.createElement('textarea');
-      temporary.value = url;
+      temporary.value = value;
       temporary.setAttribute('readonly', '');
       temporary.className = 'clipboard-fallback';
       document.body.append(temporary);
       temporary.select();
       const copied = document.execCommand('copy');
       temporary.remove();
-      if (!copied) {
-        showToast('Browser tidak mengizinkan penyalinan. Pilih URL secara manual.');
-        return;
-      }
+      if (!copied) throw new Error('Clipboard tidak tersedia.');
     }
-    showToast('URL berhasil disalin.');
   }
 
   function removeGuest(item) {
@@ -527,7 +585,7 @@
     editName.value = item.guestName;
     editError.textContent = '';
     editWarning.textContent = item.invitationUrl
-      ? 'Perubahan memerlukan token baru untuk baris ini. Tautan lama tidak dapat dicabut secara individual dan tetap dapat menampilkan nama lama sampai kedaluwarsa. Jika secret berubah, semua token lama tidak lagi valid.'
+      ? 'Perubahan nama akan membuat slug URL terbaru. URL lama tetap menjadi alias menuju penerima yang sama sampai masa berlakunya berakhir.'
       : 'Nama disimpan setelah trim dan normalisasi Unicode NFC.';
     editDialog.showModal();
     editName.focus();
@@ -553,10 +611,10 @@
 
     if (item.invitationUrl) {
       if (!serverConfig.canGenerate) {
-        editError.textContent = 'Konfigurasi token belum tersedia. Nama dan token lama tidak diubah.';
+        editError.textContent = 'Konfigurasi server belum tersedia. Nama dan URL lama tidak diubah.';
         return;
       }
-      const approved = window.confirm('Buat token baru untuk nama ini? Tautan lama tidak dapat dicabut individual dan akan tetap berlaku sampai kedaluwarsa. Bagikan tautan baru kepada penerima.');
+      const approved = window.confirm('Perbarui nama penerima dan buat URL nama yang baru? URL sebelumnya tetap aktif sebagai alias sampai kedaluwarsa.');
       if (!approved) return;
       const previousCode = new URL(item.invitationUrl).pathname.split('/').at(-1);
       const result = await generateGuests([{ guestId: item.guestId, guestName: normalized.name, previousCode }]);
@@ -588,24 +646,24 @@
         credentials: 'same-origin',
         cache: 'no-store',
         headers,
-        body: JSON.stringify({ guests, includeNameInShortLink: $('#include-name-in-short-link').checked })
+        body: JSON.stringify({ guests })
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Token tidak dapat dibuat.');
-      if (!Array.isArray(body.invitations) || body.invitations.length !== guests.length) throw new Error('Hasil token tidak lengkap.');
-      if (serverConfig.databaseConfigured && body.createdCount + body.recoveredCount !== guests.length) throw new Error('Jumlah registry dan hasil token tidak cocok.');
+      if (!Array.isArray(body.invitations) || body.invitations.length !== guests.length) throw new Error('Hasil URL tidak lengkap.');
+      if (serverConfig.databaseConfigured && body.createdCount + body.recoveredCount !== guests.length) throw new Error('Jumlah registry dan hasil URL tidak cocok.');
       const expected = new Map(guests.map((guest) => [guest.guestId, guest.guestName]));
       const received = new Set();
       for (const result of body.invitations) {
         let url;
-        try { url = new URL(result.invitationUrl); } catch { throw new Error('Hasil token tidak cocok dengan daftar.'); }
+        try { url = new URL(result.invitationUrl); } catch { throw new Error('Hasil URL tidak cocok dengan daftar.'); }
         if (!expected.has(result.guestId) || expected.get(result.guestId) !== result.guestName || received.has(result.guestId)
-          || url.origin !== serverConfig.publicOrigin || !/^\/u\/(?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{16}$/u.test(url.pathname) || url.search || url.hash) {
-          throw new Error('Hasil token tidak cocok dengan daftar.');
+          || url.origin !== serverConfig.publicOrigin || !/^\/u\/[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(url.pathname) || url.search || url.hash) {
+          throw new Error('Hasil URL tidak cocok dengan daftar.');
         }
         received.add(result.guestId);
       }
-      if (received.size !== expected.size) throw new Error('Hasil token tidak lengkap.');
+      if (received.size !== expected.size) throw new Error('Hasil URL tidak lengkap.');
       return body.invitations;
     } catch (error) {
       showToast(error.message);
@@ -620,7 +678,7 @@
   generateButton.addEventListener('click', async () => {
     const pending = invitations.filter((item) => !item.invitationUrl);
     if (!pending.length || !serverConfig.canGenerate) return;
-    if (!window.confirm(`Buat ${pending.length} token? Pastikan secret lokal sama dengan secret backend publik.`)) return;
+    if (!window.confirm(`Buat ${pending.length} URL undangan berbasis nama?`)) return;
     generateButton.disabled = true;
     const created = await generateGuests(pending.map(({ guestId, guestName }) => ({ guestId, guestName })));
     if (created) {
@@ -646,7 +704,7 @@
       showToast('Daftar halaman akan melebihi 150 baris. Ekspor daftar saat ini terlebih dahulu.');
       return;
     }
-    if (!window.confirm(`Tambahkan ${candidates.length} undangan terdaftar ke daftar halaman? Token lama tetap berlaku. Generate Token akan membuat URL baru untuk baris tersebut tanpa menambah tamu registry.`)) return;
+    if (!window.confirm(`Tambahkan ${candidates.length} undangan terdaftar ke daftar halaman? URL lama tetap berlaku. Membuat URL nama tidak menambah tamu registry.`)) return;
     for (const guest of candidates) invitations.push({ guestId: guest.guestId, guestName: guest.guestName, invitationUrl: '', recovered: true });
     renderInvitations();
     showToast(`${candidates.length} undangan terdaftar siap dibuat ulang URL-nya.`);

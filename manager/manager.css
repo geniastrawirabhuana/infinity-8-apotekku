@@ -16,9 +16,11 @@
 @media(max-width:760px){.invitation-expiry-settings{padding:14px}.expiry-form-grid,.expiry-bulk-toolbar{align-items:stretch}.expiry-form-grid>label,.expiry-bulk-toolbar>label{min-width:100%;width:100%}.expiry-bulk-toolbar button{width:100%}.short-link-expiry-edit{align-items:stretch;flex-direction:column}.short-link-expiry-edit input{width:100%;min-width:0}}
 /* WO-060 draft gallery player preview */
 .gallery-help{margin:8px 0 14px;color:#626875;font-size:13px;line-height:1.5}.gallery-video-preview-dialog{width:min(760px,calc(100vw - 24px))}.gallery-video-preview-dialog h2{margin:12px 0}.gallery-preview-frame-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:9px;background:#171717}.gallery-preview-frame-wrap iframe,.gallery-preview-frame-wrap video{display:block;width:100%;height:100%;border:0;object-fit:contain}.gallery-video-preview-dialog [hidden]{display:none!important}
+#website-gallery-video-preview[data-video-orientation="portrait"] .gallery-preview-frame-wrap{width:min(100%,420px);height:min(68svh,700px);aspect-ratio:9/16;margin-inline:auto}#website-gallery-video-preview[data-video-orientation="landscape"] .gallery-preview-frame-wrap{width:min(100%,960px);aspect-ratio:16/9;height:auto;margin-inline:auto}
 /* Configurable RSVP attendance limit */
 #dashboard-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 #dashboard-settings-form>label{display:grid;gap:6px}
 #dashboard-settings-form>.button,#dashboard-settings-form>#settings-status{grid-column:1/-1;justify-self:start}
 #dashboard-settings-form .field-note{margin:0;line-height:1.45;font-weight:400}
 @media(max-width:760px){#dashboard-settings-form{grid-template-columns:1fr}#dashboard-settings-form>.button{width:100%}}
+.caption-preview{max-width:min(760px,calc(100vw - 48px));max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border:1px solid var(--line);border-radius:9px;background:#f7f8fa;color:var(--ink);font:inherit;line-height:1.55}.table-action{white-space:nowrap}

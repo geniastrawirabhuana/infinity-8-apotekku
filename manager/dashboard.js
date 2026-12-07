@@ -13,6 +13,7 @@
   let shortLinkPage = 1;
   let registryCsv = '';
   let websiteDraft = null;
+  let selectedCaption = null;
   let resetSummary = null;
   let resetScope = '';
   let resetRequiredExports = [];
@@ -29,6 +30,7 @@
       if (text.includes('rundown')) return 'rundown';
       if (text.includes('lokasi')) return 'location';
       if (text.includes('kontak')) return 'contact';
+      if (text.includes('template undangan whatsapp')) return 'whatsapp-template';
       if (text.includes('galeri')) return 'gallery';
       if (text.includes('footer')) return 'footer';
       return 'event';
@@ -139,6 +141,7 @@
     const selected = $('#short-links-list').querySelectorAll('[data-short-link-code]:checked').length;
     $('#short-links-selected-count').textContent = `(${number(selected)})`;
     $('#short-links-extend-selected').disabled = selected === 0;
+    document.querySelectorAll('[data-caption-scope="selected"]').forEach((button) => { button.disabled = selected === 0; });
   }
 
   async function loadShortLinks() {
@@ -151,7 +154,7 @@
       const rows = invitations.map((item) => {
         const tr = document.createElement('tr');
         const selection = document.createElement('td');
-        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.shortLinkCode = item.code;
+        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.shortLinkCode = item.code; checkbox.dataset.shortLinkGuestId = item.guest_id;
         checkbox.setAttribute('aria-label', `Pilih URL ${item.guest_id} ${item.guest_name}`); selection.append(checkbox);
         const expiryDate = document.createElement('input'); expiryDate.type = 'date'; expiryDate.required = true; expiryDate.value = witaParts(new Date(item.expires_at).getTime()).date; expiryDate.setAttribute('aria-label', `Tanggal kedaluwarsa ${item.guest_name}`);
         const expiryTime = document.createElement('input'); expiryTime.type = 'time'; expiryTime.required = true; expiryTime.value = witaParts(new Date(item.expires_at).getTime()).time; expiryTime.setAttribute('aria-label', `Jam kedaluwarsa ${item.guest_name}`);
@@ -170,14 +173,62 @@
         const statusCell = document.createElement('td'); statusCell.append(badge, document.createElement('br'), document.createTextNode(date(item.expires_at)));
         const link = document.createElement('a'); link.href = item.invitation_url; link.textContent = item.invitation_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
         const urlCell = document.createElement('td'); urlCell.className = 'short-link-url'; urlCell.append(link);
-        tr.append(selection, cell(item.guest_id), cell(item.guest_name), urlCell, statusCell, expiryCell);
+        const actions = document.createElement('td');
+        for (const [label, action] of [['Preview Caption', 'preview'], ['Salin Caption', 'copy'], ['Bagikan WhatsApp', 'share']]) {
+          const button = document.createElement('button'); button.type = 'button'; button.className = 'table-action'; button.textContent = label;
+          button.addEventListener('click', (event) => { void handleCaptionAction(item.guest_id, action, event.currentTarget); });
+          actions.append(button);
+        }
+        tr.append(selection, cell(item.guest_id), cell(item.guest_name), urlCell, statusCell, expiryCell, actions);
         return tr;
       });
-      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku'], rows));
+      box.replaceChildren(makeTable(['Pilih', 'ID Tamu', 'Nama Penerima', 'URL Undangan', 'Status · Kedaluwarsa', 'Ubah Masa Berlaku', 'Caption WhatsApp'], rows));
       if (!rows.length) box.textContent = 'Belum ada short URL yang terdaftar.';
       $('#short-links-next').disabled = shortLinkPage * 25 >= total;
       updateShortLinkSelection();
     } catch (error) { box.textContent = error.message; }
+  }
+
+  async function loadCaption(guestId = '') {
+    if (guestId instanceof URLSearchParams) return api(`/api/admin/whatsapp-captions?${guestId}`);
+    const query = new URLSearchParams(); if (guestId) query.set('guestId', guestId);
+    return api(`/api/admin/whatsapp-captions${query.size ? `?${query}` : ''}`);
+  }
+
+  async function handleCaptionAction(guestId, action, button) {
+    const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
+    if (action === 'share' && !popup) { $('#short-links-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
+    if (popup) popup.opener = null;
+    button.disabled = true;
+    try {
+      const result = await loadCaption(guestId);
+      const invitation = result.invitations[0];
+      if (!invitation) throw new Error('Data undangan tidak ditemukan.');
+      selectedCaption = invitation;
+      if (action === 'preview') {
+        $('#whatsapp-caption-warning').textContent = invitation.warning || `Caption untuk ${invitation.guest_name}.`;
+        $('#whatsapp-caption-body').textContent = invitation.caption || '';
+        $('#whatsapp-caption-body').hidden = !invitation.caption;
+        $('#whatsapp-caption-copy').disabled = !invitation.caption;
+        $('#whatsapp-caption-share').disabled = !invitation.share_url;
+        $('#whatsapp-caption-dialog').showModal();
+      } else if (!invitation.caption) {
+        throw new Error(invitation.warning || 'URL undangan belum siap untuk dibagikan.');
+      } else if (action === 'copy') {
+        await copyText(invitation.caption);
+        $('#short-links-status').textContent = `Caption ${invitation.guest_name} disalin.`;
+      } else popup.location.replace(invitation.share_url);
+    } catch (error) { popup?.close(); $('#short-links-status').textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  async function copyText(value) {
+    try { await navigator.clipboard.writeText(value); }
+    catch {
+      const input = document.createElement('textarea'); input.value = value; input.readOnly = true; input.style.position = 'fixed'; input.style.opacity = '0';
+      document.body.append(input); input.select(); const copied = document.execCommand('copy'); input.remove();
+      if (!copied) throw new Error('Browser tidak mengizinkan clipboard. Salin teks secara manual.');
+    }
   }
 
   async function loadInvitationExpirySummary() {
@@ -403,6 +454,13 @@
     else input.value = value == null ? '' : String(value);
     label.append(input); return label;
   }
+  function editorSelectField(labelText, key, value, options) {
+    const label = document.createElement('label'); label.textContent = labelText;
+    const select = document.createElement('select'); select.dataset.editorKey = key;
+    for (const [optionValue, optionLabel] of options) select.add(new Option(optionLabel, optionValue));
+    select.value = options.some(([optionValue]) => optionValue === value) ? value : options[0][0];
+    label.append(select); return label;
+  }
   function renderRundownEditor(items) {
     const box = $('#website-rundown-editor'); box.replaceChildren();
     items.forEach((item, index) => {
@@ -436,7 +494,7 @@
       const grid = document.createElement('div'); grid.className = 'form-grid';
       grid.append(editorField('Judul', 'title', item.title, 'text', 120), editorField('Deskripsi', 'description', item.description, 'textarea'),
         editorField('URL video', 'videoUrl', item.videoUrl, 'url', 2048), editorField('URL gambar', 'imageUrl', item.imageUrl, 'url', 2048),
-        editorField('Thumbnail', 'thumbnail', item.thumbnail, 'url', 2048), editorField('Tampilkan video', 'visible', item.visible !== false, 'checkbox'));
+        editorField('Thumbnail', 'thumbnail', item.thumbnail, 'url', 2048), editorSelectField('Orientasi video', 'orientation', item.orientation || 'auto', [['auto', 'Otomatis'], ['portrait', 'Portrait 9:16'], ['landscape', 'Landscape 16:9']]), editorField('Tampilkan video', 'visible', item.visible !== false, 'checkbox'));
       const preview = document.createElement('button'); preview.type = 'button'; preview.className = 'button button-secondary'; preview.dataset.rowAction = 'preview-gallery'; preview.dataset.rowIndex = String(index); preview.textContent = 'Preview video'; preview.disabled = !item.videoUrl;
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button button-secondary'; remove.dataset.rowAction = 'remove-gallery'; remove.dataset.rowIndex = String(index); remove.textContent = 'Hapus video';
       const actions = document.createElement('div'); actions.className = 'toolbar'; actions.append(preview, remove);
@@ -496,7 +554,7 @@
     websiteDraft = content; renderRundownEditor(content.rundown);
   });
   $('#website-gallery-add').addEventListener('click', () => {
-    const content = readWebsiteDraft(); content.gallery.push({ title: '', description: '', videoUrl: '', imageUrl: '', thumbnail: '', visible: true });
+    const content = readWebsiteDraft(); content.gallery.push({ title: '', description: '', videoUrl: '', imageUrl: '', thumbnail: '', orientation: 'auto', visible: true });
     websiteDraft = content; renderGalleryEditor(content.gallery);
   });
   $('#website-gallery-editor').addEventListener('click', (event) => {
@@ -511,6 +569,7 @@
       const loading = $('#gallery-preview-loading');
       const external = $('#gallery-preview-external');
       const note = $('#gallery-preview-note');
+      dialog.dataset.videoOrientation = ['portrait', 'landscape'].includes(item.orientation) ? item.orientation : 'auto';
       frame.removeAttribute('src'); frame.hidden = true;
       player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
       loading.hidden = true; external.hidden = true; external.removeAttribute('href'); note.textContent = '';
@@ -559,6 +618,7 @@
     const player = $('#gallery-preview-player'); player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
     const frame = $('#gallery-preview-frame'); frame.removeAttribute('src'); frame.hidden = true;
     $('#gallery-preview-loading').hidden = true;
+    galleryPreviewDialog.dataset.videoOrientation = 'auto';
   };
   $('#gallery-preview-frame').addEventListener('load', () => {
     if (!$('#gallery-preview-frame').hasAttribute('src')) return;
@@ -587,6 +647,17 @@
       const url = `https://wa.me/${number}${content.contact.message ? `?text=${encodeURIComponent(content.contact.message)}` : ''}`;
       window.open(url, '_blank', 'noopener,noreferrer');
       $('#website-content-status').textContent = 'Pratinjau WhatsApp dibuka pada tab baru.';
+    } catch (error) { $('#website-content-status').textContent = error.message; }
+  });
+
+  $('#whatsapp-template-preview').addEventListener('click', async () => {
+    const output = $('#whatsapp-template-preview-output');
+    try {
+      const content = readWebsiteDraft();
+      const { preview } = await api('/api/admin/whatsapp-captions/preview', { method: 'POST', body: JSON.stringify({ content }) });
+      output.textContent = preview?.caption || `Template valid. ${preview?.warning || 'Belum ada data undangan untuk preview personal.'}`;
+      output.hidden = false;
+      $('#website-content-status').textContent = `Preview memakai template draft${preview ? ` dan data ${preview.guest_name}` : ''}.`;
     } catch (error) { $('#website-content-status').textContent = error.message; }
   });
 
@@ -637,6 +708,65 @@
       status.textContent = 'Konten website berhasil dipublikasikan.';
     } catch (error) { status.textContent = error.message; }
   });
+
+  $('#whatsapp-caption-close').addEventListener('click', () => $('#whatsapp-caption-dialog').close());
+  $('#whatsapp-caption-copy').addEventListener('click', async () => {
+    if (!selectedCaption?.caption) return;
+    try { await copyText(selectedCaption.caption); $('#whatsapp-caption-warning').textContent = 'Caption berhasil disalin.'; }
+    catch { $('#whatsapp-caption-warning').textContent = 'Browser tidak mengizinkan clipboard. Pilih dan salin teks secara manual.'; }
+  });
+  $('#whatsapp-caption-share').addEventListener('click', () => {
+    if (!selectedCaption?.share_url) return;
+    const popup = window.open(selectedCaption.share_url, '_blank');
+    if (!popup) $('#whatsapp-caption-warning').textContent = 'Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.';
+    else popup.opener = null;
+  });
+  document.querySelectorAll('[data-whatsapp-export]').forEach((button) => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const summary = await loadCaption();
+      const ready = summary.invitations.filter((item) => item.url_status === 'active').length;
+      if (!window.confirm(`Ekspor ${summary.total} penerima: ${ready} caption siap dibagikan. URL expired/tidak aktif akan diberi peringatan. Lanjutkan?`)) return;
+      const response = await fetch(adminPath(`/api/admin/whatsapp-captions?format=${button.dataset.whatsappExport}`), { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('Ekspor caption gagal.');
+      const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = `infinity8-whatsapp-captions.${button.dataset.whatsappExport}`;
+      anchor.click(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) { window.alert(error.message); }
+    finally { button.disabled = false; }
+  }));
+  $('#copy-all-invitation-urls').addEventListener('click', async (event) => {
+    const button = event.currentTarget; button.disabled = true;
+    try {
+      const result = await loadCaption();
+      const urls = result.invitations.filter((item) => item.url_status === 'active').map((item) => item.invitation_url);
+      if (!urls.length) throw new Error('Belum ada URL aktif untuk disalin.');
+      await copyText(urls.join('\n'));
+      button.textContent = `${urls.length} URL aktif disalin`;
+    } catch (error) { window.alert(error.message); }
+    finally { button.disabled = false; }
+  });
+  document.querySelectorAll('[data-caption-export]').forEach((button) => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const params = new URLSearchParams();
+      if (button.dataset.captionScope === 'selected') {
+        const ids = [...$('#short-links-list').querySelectorAll('[data-short-link-guest-id]:checked')].map((input) => input.dataset.shortLinkGuestId);
+        if (!ids.length) throw new Error('Pilih setidaknya satu URL di daftar yang sedang tampil.');
+        ids.forEach((id) => params.append('guestIds', id));
+      } else if ($('#short-link-search').value.trim()) params.set('search', $('#short-link-search').value.trim());
+      const summary = await loadCaption(params);
+      const ready = summary.invitations.filter((item) => item.url_status === 'active').length;
+      if (!window.confirm(`Ekspor ${summary.total} penerima (${ready} caption siap dibagikan). URL expired/tidak aktif akan diberi peringatan. Lanjutkan?`)) return;
+      params.set('format', button.dataset.captionExport);
+      const response = await fetch(adminPath(`/api/admin/whatsapp-captions?${params}`), { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('Ekspor caption gagal.');
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = `infinity8-whatsapp-captions.${button.dataset.captionExport}`;
+      anchor.click(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) { window.alert(error.message); }
+    finally { if (button.dataset.captionScope === 'selected') updateShortLinkSelection(); else button.disabled = false; }
+  }));
 
   async function loadAudit() {
     const box = $('#dashboard-audit-list'); box.textContent = 'Memuat audit log…';

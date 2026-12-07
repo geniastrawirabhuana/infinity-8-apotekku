@@ -180,7 +180,7 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   const serverSource = await fs.readFile(require.resolve('../scripts/invitation-manager-server.js'), 'utf8');
   const apiSource = await fs.readFile(require.resolve('../lib/invitation-manager-server.js'), 'utf8');
   assert.match(source, /copyUrl\(item\.invitationUrl\)/u);
-  assert.match(source, /navigator\.clipboard\.writeText\(url\)/u);
+  assert.match(source, /navigator\.clipboard\.writeText\(value\)/u);
   assert.match(source, /textContent\s*=/u);
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
   assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);

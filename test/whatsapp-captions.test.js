@@ -1,0 +1,73 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  DEFAULT_WHATSAPP_INVITATION_TEMPLATE,
+  exportCaptionsCsv,
+  exportCaptionsXlsx,
+  prepareInvitationRows,
+  renderWhatsAppCaption,
+  validateWhatsAppTemplate
+} = require('../lib/whatsapp-captions');
+const { parseXlsxGuestCsv, readZipEntries } = require('../lib/xlsx-workbook');
+
+const content = {
+  event: { name: 'Acara Contoh', theme: 'Bersama Peduli', date: '2027-01-03', registrationTime: '09:00', startTime: '10:00', endTime: '12:00', dressCode: 'Batik' },
+  location: { venue: 'Aston Denpasar' },
+  whatsappInvitation: { template: DEFAULT_WHATSAPP_INVITATION_TEMPLATE }
+};
+
+test('WhatsApp template supports the approved variables and WITA event details', () => {
+  const rendered = renderWhatsAppCaption(DEFAULT_WHATSAPP_INVITATION_TEMPLATE, content, {
+    guest_name: 'Tamu Contoh', invitation_url: 'https://infinity8.apotekku.com/u/tamu-contoh'
+  });
+  assert.match(rendered, /Yth\. Bapak\/Ibu Tamu Contoh/u);
+  assert.match(rendered, /3 Januari 2027/u);
+  assert.match(rendered, /09:00/u);
+  assert.match(rendered, /Aston Denpasar/u);
+  assert.match(rendered, /https:\/\/infinity8\.apotekku\.com\/u\/tamu-contoh/u);
+  assert.match(rendered, /📅/u);
+  assert.match(rendered, /❤️/u);
+  assert.match(rendered, /📅[^\n]*\n🕘/u);
+  assert.doesNotMatch(rendered, /\\\n/u);
+  assert.throws(() => validateWhatsAppTemplate('Unknown {token_secret}'), /variabel/u);
+});
+
+test('WhatsApp template normalizes Markdown escaped line breaks into clean message lines', () => {
+  const rendered = renderWhatsAppCaption('Tanggal: *{tanggal_acara}*\\\nJam: *{jam_mulai}*', content, {
+    guest_name: 'Tamu Contoh', invitation_url: 'https://infinity8.apotekku.com/u/tamu-contoh'
+  });
+  assert.match(rendered, /3 Januari 2027[\s\S]*Jam:/u);
+  assert.doesNotMatch(rendered, /\\\n/u);
+});
+
+test('expired, inactive and missing invitation URLs never get ready-to-send captions', () => {
+  const rows = prepareInvitationRows([
+    { guest_id: 'G001', guest_name: 'Aktif', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/aktif', expires_at: '2027-01-01T00:00:00Z' },
+    { guest_id: 'G002', guest_name: 'Expired', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/expired', expires_at: '2026-01-01T00:00:00Z' },
+    { guest_id: 'G003', guest_name: 'Void', invitation_status: 'void', invitation_url: '', expires_at: null }
+  ], content, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(rows[0].url_status, 'active');
+  assert.ok(rows[0].caption);
+  assert.equal(rows[1].url_status, 'expired');
+  assert.equal(rows[1].caption, null);
+  assert.match(rows[1].warning, /kedaluwarsa/u);
+  assert.equal(rows[2].caption, null);
+  assert.match(rows[2].warning, /tidak aktif/u);
+});
+
+test('CSV uses UTF-8 BOM and protects formula cells; XLSX is text-only and wraps captions', () => {
+  const rows = [{ guest_id: 'G001', guest_name: '=2+2', invitation_url: 'https://infinity8.apotekku.com/u/contoh', expires_at: '2027-01-01', url_status: 'active', caption: '=HYPERLINK("https://evil.invalid")', share_url: 'https://wa.me/?text=safe' }];
+  const csv = exportCaptionsCsv(rows);
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.match(csv, /'=2\+2/u);
+  assert.match(csv, /'=HYPERLINK/u);
+  const xlsx = exportCaptionsXlsx(rows);
+  assert.equal(xlsx.subarray(0, 2).toString(), 'PK');
+  const entries = readZipEntries(xlsx);
+  assert.match(entries.get('xl/worksheets/sheet1.xml'), /t="inlineStr"/u);
+  assert.match(entries.get('xl/worksheets/sheet1.xml'), /s="1"/u);
+  assert.match(entries.get('xl/styles.xml'), /wrapText="1"/u);
+  assert.match(parseXlsxGuestCsv(xlsx), /=2\+2/u);
+});

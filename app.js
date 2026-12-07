@@ -8,7 +8,7 @@ let invitationIsOpen = false;
 let invitationOpening = false;
 
 const parseInvitationRoute = (hash) => {
-  const shortMatch = hash.match(/^#\/undangan-short\/((?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{11})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/u);
+  const shortMatch = hash.match(/^#\/undangan-short\/((?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:[a-z0-9-]{1,48}-)?[A-Za-z0-9_-]{11}))(?:\/([A-Za-z][A-Za-z\d_-]*))?$/u);
   if (shortMatch) return { code: shortMatch[1], sectionId: shortMatch[2] || null };
   const match = hash.match(/^#\/undangan\/([A-Za-z\d._-]{1,4096})(?:\/([A-Za-z][A-Za-z\d_-]*))?$/);
   return match ? { token: match[1], sectionId: match[2] || null } : null;
@@ -16,6 +16,7 @@ const parseInvitationRoute = (hash) => {
 const initialInvitationRoute = parseInvitationRoute(window.location.hash);
 const invitationToken = initialInvitationRoute?.token || '';
 const invitationCode = document.documentElement.dataset.invitationCode || initialInvitationRoute?.code || '';
+const invitationType = document.documentElement.dataset.invitationType || (invitationCode ? 'legacy' : '');
 const safeSearchParams = new URLSearchParams(window.location.search);
 safeSearchParams.delete('tamu');
 const safeSearch = safeSearchParams.toString();
@@ -389,6 +390,7 @@ async function activateGalleryCard(card) {
   stopGoogleDrivePlayer();
   videoModal.dataset.videoOrientation = 'landscape';
   const drivePreviewUrl = normalizeGoogleDriveVideoUrl(videoUrl);
+  const configuredOrientation = card.dataset.videoOrientation || 'auto';
   const isDirectVideo = /\.(?:mp4|webm|ogg)(?:$|\?)/iu.test(videoUrl);
   const isDriveVideo = Boolean(drivePreviewUrl);
   videoModalPlayer.hidden = !isDirectVideo;
@@ -408,14 +410,17 @@ async function activateGalleryCard(card) {
   if (!videoModal.open) videoModal.showModal();
   if (isDirectVideo) {
     videoModalPlayer.onloadedmetadata = () => {
-      videoModal.dataset.videoOrientation = videoModalPlayer.videoHeight > videoModalPlayer.videoWidth * 1.12 ? 'portrait' : 'landscape';
+      videoModal.dataset.videoOrientation = configuredOrientation === 'auto'
+        ? (videoModalPlayer.videoHeight > videoModalPlayer.videoWidth * 1.12 ? 'portrait' : 'landscape')
+        : configuredOrientation;
     };
+    if (configuredOrientation !== 'auto') videoModal.dataset.videoOrientation = configuredOrientation;
     videoModalPlayer.src = videoUrl;
   }
   if (isDriveVideo) {
     const requestId = ++videoOrientationRequest;
-    videoModal.dataset.videoOrientation = 'landscape';
-    const orientation = window.matchMedia('(max-width: 600px)').matches
+    videoModal.dataset.videoOrientation = configuredOrientation === 'auto' ? 'landscape' : configuredOrientation;
+    const orientation = configuredOrientation !== 'auto' ? configuredOrientation : window.matchMedia('(max-width: 600px)').matches
       ? await detectGoogleDriveOrientation(drivePreviewUrl)
       : 'landscape';
     if (!videoModal.open || requestId !== videoOrientationRequest) return;
@@ -702,7 +707,7 @@ function createClientUuid() {
 }
 let idempotencyKey = createClientUuid();
 const submissionId = createClientUuid();
-if (invitationCode) void loadMyRsvp();
+if (invitationCode && invitationType !== 'name') void loadMyRsvp();
 let guestbookCursor = null;
 let guestbookBusy = false;
 let guestbookDone = false;
@@ -1079,6 +1084,7 @@ function applyWebsiteContent(content) {
     const card = document.createElement('article');
     card.className = 'video-card';
     card.dataset.videoUrl = normalizeGoogleDriveVideoUrl(item.videoUrl) || safePublicUrl(item.videoUrl, ['www.youtube.com', 'youtube.com', 'youtu.be', 'player.vimeo.com', 'vimeo.com', 'infinity8.apotekku.com']);
+    card.dataset.videoOrientation = ['portrait', 'landscape'].includes(item.orientation) ? item.orientation : 'auto';
     const thumb = document.createElement('div'); thumb.className = 'video-thumb';
     if (item.thumbnail || item.imageUrl) { const img = document.createElement('img'); img.src = safePublicUrl(item.thumbnail || item.imageUrl, ['infinity8.apotekku.com']); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; thumb.append(img); }
     const play = document.createElement('span'); play.className = 'play-button'; play.setAttribute('aria-hidden', 'true'); play.textContent = '▶'; thumb.append(play);
