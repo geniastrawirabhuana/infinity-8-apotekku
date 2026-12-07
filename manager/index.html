@@ -138,8 +138,8 @@
       <p>Masukkan password saat ini untuk mengonfirmasi perubahan. Setelah disimpan, semua sesi administrator akan berakhir dan Anda perlu masuk kembali.</p>
       <form id="admin-password-form" class="admin-password-form" autocomplete="off">
         <label for="admin-current-password">Password saat ini<input id="admin-current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required></label>
-        <label for="admin-new-password">Password baru<input id="admin-new-password" name="newPassword" type="password" autocomplete="new-password" minlength="16" maxlength="256" required><span class="field-note">Gunakan minimal 16 karakter dari password manager. Jangan gunakan password yang pernah dikirim melalui chat.</span></label>
-        <label for="admin-confirm-password">Ulangi password baru<input id="admin-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="16" maxlength="256" required></label>
+        <label for="admin-new-password">Password baru<input id="admin-new-password" name="newPassword" type="password" autocomplete="new-password" minlength="5" maxlength="256" required><span class="field-note">Minimal 5 karakter. Gunakan password yang kuat dan unik.</span></label>
+        <label for="admin-confirm-password">Ulangi password baru<input id="admin-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="5" maxlength="256" required></label>
         <p id="admin-password-status" role="status" aria-live="polite"></p>
         <button class="button button-primary" type="submit">Simpan Password Baru</button>
       </form>

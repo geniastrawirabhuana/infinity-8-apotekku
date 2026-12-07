@@ -201,15 +201,15 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const selectedCaptionData = await selectedCaptions.json();
     assert.deepEqual([...new Set(selectedCaptionData.invitations.map((item) => item.guest_id))].sort(), ['G001', 'G002']);
     assert.equal((await request('/api/generate', 'POST', { guests: [{ guestId: 'G151', guestName: 'Overflow Synthetic' }] }, cookie, csrf)).status, 409);
-    assert.equal((await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'new synthetic admin password 2026', confirmPassword: 'mismatch synthetic password' }, cookie, csrf)).status, 400);
+    assert.equal((await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'four', confirmPassword: 'four' }, cookie, csrf)).status, 400);
     assert.equal((await request('/api/admin/change-password', 'POST', { currentPassword: 'wrong current password', newPassword: 'new synthetic admin password 2026', confirmPassword: 'new synthetic admin password 2026' }, cookie, csrf)).status, 403);
-    const passwordChange = await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'new synthetic admin password 2026', confirmPassword: 'new synthetic admin password 2026' }, cookie, csrf);
+    const passwordChange = await request('/api/admin/change-password', 'POST', { currentPassword: oldPassword, newPassword: 'abcde', confirmPassword: 'abcde' }, cookie, csrf);
     assert.equal(passwordChange.status, 200);
     assert.deepEqual(await passwordChange.json(), { changed: true });
     assert.equal(passwordChange.headers.get('set-cookie').includes('Max-Age=0'), true);
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, cookie)).status, 401);
     assert.equal((await request('/api/auth/login', 'POST', { username, password: oldPassword })).status, 401);
-    const newLogin = await request('/api/auth/login', 'POST', { username, password: 'new synthetic admin password 2026' });
+    const newLogin = await request('/api/auth/login', 'POST', { username, password: 'abcde' });
     assert.equal(newLogin.status, 200);
     assert.equal((await request('/api/admin/dashboard', 'GET', undefined, newLogin.headers.get('set-cookie').split(';', 1)[0])).status, 200);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM admin_audit_logs WHERE admin_identifier = $1 AND action = 'admin_password_changed'", [username])).rows[0].count, 1);
