@@ -1430,28 +1430,36 @@ form .button {
 
 .video-modal-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
 }
 
 .modal-close {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   place-items: center;
   color: var(--color-dark);
-  background: transparent;
-  font-size: 1.6rem;
+  background: var(--color-white);
+  font: 400 1.4rem/1 Arial, sans-serif;
   border: 1px solid var(--color-line);
   border-radius: 50%;
   cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .modal-close:hover {
   color: var(--color-white);
   background: var(--color-primary);
   border-color: var(--color-primary);
+  transform: rotate(90deg);
+}
+
+.modal-close:focus-visible {
+  outline: 3px solid rgb(203 13 40 / 28%);
+  outline-offset: 3px;
 }
 
 .video-modal-preview {
@@ -1472,6 +1480,11 @@ form .button {
   border: 0;
   border-radius: var(--radius-md);
   background: #171717;
+}
+
+#video-modal[data-video-orientation="portrait"] #video-modal-frame,
+#video-modal[data-video-orientation="portrait"] #video-modal-player {
+  aspect-ratio: 9 / 16;
 }
 
 #video-modal-player {
@@ -1523,6 +1536,12 @@ form .button {
   .rsvp-wrap { border-radius: var(--radius-md); }
   .video-modal { width: 94vw; max-height: 90svh; }
   .video-modal-preview { min-height: 52vw; }
+  #video-modal[data-video-orientation="portrait"] #video-modal-frame,
+  #video-modal[data-video-orientation="portrait"] #video-modal-player {
+    width: min(100%, calc((90svh - 190px) * 0.5625), calc(70svh * 0.5625));
+    aspect-ratio: 9 / 16;
+    margin-inline: auto;
+  }
   .video-modal-meta { align-items: stretch; flex-direction: column; }
   .video-modal-meta .button { width: 100%; justify-content: center; }
   .modal-close { width: 40px; height: 40px; flex: 0 0 auto; }

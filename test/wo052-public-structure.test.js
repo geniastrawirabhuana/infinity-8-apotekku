@@ -56,3 +56,18 @@ test('WO-060 loads allowlisted Google Drive playback on demand and clears the if
   assert.match(dashboard, /galleryPreviewTimer = window\.setTimeout/u);
   assert.match(adminHtml, /manager\.js\?v=wo0\d{2}-[a-z0-9-]+/u);
 });
+
+test('WO-063 adapts the mobile video player shape to portrait or landscape source media', () => {
+  const root = path.join(__dirname, '..');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(app, /function googleDriveThumbnailUrl\(previewUrl\)/u);
+  assert.match(app, /image\.naturalHeight > image\.naturalWidth \* 1\.12 \? 'portrait' : 'landscape'/u);
+  assert.match(app, /videoModal\.dataset\.videoOrientation = orientation/u);
+  assert.match(app, /videoModalFrame\.src = drivePreviewUrl/u);
+  assert.match(styles, /#video-modal\[data-video-orientation="portrait"\] #video-modal-frame[\s\S]{0,100}aspect-ratio: 9 \/ 16/u);
+  assert.match(styles, /calc\(\(90svh - 190px\) \* 0\.5625\)/u);
+  assert.match(html, /styles\.css\?v=wo063-video-orientation-1/u);
+  assert.match(html, /app\.js\?v=wo063-video-orientation-1/u);
+});

@@ -264,6 +264,7 @@ const videoModalExternal = document.querySelector('#video-modal-external');
 const videoGrid = document.querySelector('#video-grid');
 let modalCloseTimer = 0;
 let videoLoadTimer = 0;
+let videoOrientationRequest = 0;
 function normalizeGoogleDriveVideoUrl(value) {
   if (typeof value !== 'string' || !value || value.length > 2048) return '';
   let url;
@@ -286,6 +287,35 @@ function googleDriveViewUrl(previewUrl) {
   if (match[2]) view.searchParams.set('resourcekey', match[2]);
   return view.toString();
 }
+function googleDriveThumbnailUrl(previewUrl) {
+  const match = previewUrl.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,200})\/preview(?:\?resourcekey=([A-Za-z0-9_-]{1,200}))?$/u);
+  if (!match) return '';
+  const thumbnail = new URL('https://drive.google.com/thumbnail');
+  thumbnail.searchParams.set('id', match[1]);
+  thumbnail.searchParams.set('sz', 'w1000');
+  if (match[2]) thumbnail.searchParams.set('resourcekey', match[2]);
+  return thumbnail.toString();
+}
+function detectGoogleDriveOrientation(previewUrl) {
+  const thumbnailUrl = googleDriveThumbnailUrl(previewUrl);
+  if (!thumbnailUrl) return Promise.resolve('landscape');
+  return new Promise((resolve) => {
+    const image = new Image();
+    let settled = false;
+    const finish = (orientation) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      image.onload = null;
+      image.onerror = null;
+      resolve(orientation);
+    };
+    const timer = window.setTimeout(() => finish('landscape'), 1800);
+    image.onload = () => finish(image.naturalHeight > image.naturalWidth * 1.12 ? 'portrait' : 'landscape');
+    image.onerror = () => finish('landscape');
+    image.src = thumbnailUrl;
+  });
+}
 videoModalFrame.addEventListener('load', () => {
   if (!videoModalFrame.hasAttribute('src')) return;
   window.clearTimeout(videoLoadTimer);
@@ -293,6 +323,7 @@ videoModalFrame.addEventListener('load', () => {
   videoModalLoading.hidden = true;
 });
 function stopGoogleDrivePlayer() {
+  videoOrientationRequest += 1;
   window.clearTimeout(videoLoadTimer);
   videoLoadTimer = 0;
   videoModalFrame.removeAttribute('src');
@@ -323,6 +354,7 @@ videoModal.addEventListener('close', () => {
   modalCloseTimer = 0;
   videoModal.classList.remove('is-closing');
   videoModalPlayer.pause();
+  videoModalPlayer.onloadedmetadata = null;
   videoModalPlayer.removeAttribute('src');
   videoModalPlayer.load();
   stopGoogleDrivePlayer();
@@ -330,6 +362,7 @@ videoModal.addEventListener('close', () => {
   videoModalPreview.hidden = false;
   videoModalExternal.hidden = true;
   videoModalExternal.removeAttribute('href');
+  videoModal.dataset.videoOrientation = 'landscape';
   document.querySelectorAll('.video-card.is-active').forEach((card) => {
     card.classList.remove('is-active');
     card.setAttribute('aria-pressed', 'false');
@@ -339,7 +372,7 @@ videoModal.addEventListener('click', (event) => {
   if (event.target === videoModal) closeVideoModal();
 });
 
-function activateGalleryCard(card) {
+async function activateGalleryCard(card) {
   document.querySelectorAll('.video-card').forEach((otherCard) => {
     if (otherCard === card) return;
     otherCard.classList.remove('is-active');
@@ -350,33 +383,50 @@ function activateGalleryCard(card) {
   videoModalDescription.textContent = card.querySelector('p')?.textContent || '';
   const videoUrl = card.dataset.videoUrl || '';
   videoModalPlayer.pause();
+  videoModalPlayer.onloadedmetadata = null;
   videoModalPlayer.removeAttribute('src');
   videoModalPlayer.load();
   stopGoogleDrivePlayer();
+  videoModal.dataset.videoOrientation = 'landscape';
   const drivePreviewUrl = normalizeGoogleDriveVideoUrl(videoUrl);
   const isDirectVideo = /\.(?:mp4|webm|ogg)(?:$|\?)/iu.test(videoUrl);
   const isDriveVideo = Boolean(drivePreviewUrl);
   videoModalPlayer.hidden = !isDirectVideo;
   videoModalPreview.hidden = isDirectVideo || isDriveVideo;
-  videoModalFrame.hidden = !isDriveVideo;
+  videoModalFrame.hidden = true;
   videoModalExternal.hidden = !videoUrl || isDirectVideo;
-  if (isDirectVideo) videoModalPlayer.src = videoUrl;
   if (isDriveVideo) {
     videoModalExternal.href = googleDriveViewUrl(drivePreviewUrl);
     videoModalExternal.textContent = 'Buka di Google Drive';
     videoModalLoading.hidden = false;
     videoModalFrame.title = videoModalTitle.textContent;
-    videoModalFrame.src = drivePreviewUrl;
-    videoLoadTimer = window.setTimeout(() => {
-      videoLoadTimer = 0;
-      videoModalLoading.hidden = true;
-    }, 12_000);
   } else if (videoUrl && !isDirectVideo) {
     videoModalExternal.href = videoUrl;
     videoModalExternal.textContent = 'Buka video';
   }
   videoModal.classList.remove('is-closing');
   if (!videoModal.open) videoModal.showModal();
+  if (isDirectVideo) {
+    videoModalPlayer.onloadedmetadata = () => {
+      videoModal.dataset.videoOrientation = videoModalPlayer.videoHeight > videoModalPlayer.videoWidth * 1.12 ? 'portrait' : 'landscape';
+    };
+    videoModalPlayer.src = videoUrl;
+  }
+  if (isDriveVideo) {
+    const requestId = ++videoOrientationRequest;
+    videoModal.dataset.videoOrientation = 'landscape';
+    const orientation = window.matchMedia('(max-width: 600px)').matches
+      ? await detectGoogleDriveOrientation(drivePreviewUrl)
+      : 'landscape';
+    if (!videoModal.open || requestId !== videoOrientationRequest) return;
+    videoModal.dataset.videoOrientation = orientation;
+    videoModalFrame.hidden = false;
+    videoModalFrame.src = drivePreviewUrl;
+    videoLoadTimer = window.setTimeout(() => {
+      videoLoadTimer = 0;
+      videoModalLoading.hidden = true;
+    }, 12_000);
+  }
 }
 videoGrid.addEventListener('click', (event) => {
   const card = event.target.closest('.video-card');
