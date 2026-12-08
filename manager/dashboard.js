@@ -53,8 +53,10 @@
   }
 
   async function api(path, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    const mutating = !['GET', 'HEAD'].includes(method);
     const response = await fetch(adminPath(path), { credentials: 'same-origin', cache: 'no-store', ...options,
-      headers: { ...(options.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken } : {}), ...options.headers } });
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(mutating ? { 'X-CSRF-Token': csrfToken } : {}), ...options.headers } });
     if (response.status === 401) window.dispatchEvent(new Event('manager-session-expired'));
     if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Permintaan gagal.');
     return response.json();

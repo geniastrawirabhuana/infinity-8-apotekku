@@ -217,6 +217,7 @@ test('manager enforces loopback Host and same-origin POST protections', async ()
 
 test('manager frontend keeps names and tokens only in memory and copies the selected row URL', async () => {
   const source = await fs.readFile(require.resolve('../manager/manager.js'), 'utf8');
+  const dashboardSource = await fs.readFile(require.resolve('../manager/dashboard.js'), 'utf8');
   const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
   const styles = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   const serverSource = await fs.readFile(require.resolve('../scripts/invitation-manager-server.js'), 'utf8');
@@ -235,6 +236,8 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(source, /distributionPics = Array\.isArray\(distribution\.pics\)/u);
   assert.match(source, /distributionPic: assignment\.pic/u);
   assert.match(source, /distributionPic: distributionPic \|\| ''/u);
+  assert.match(dashboardSource, /const mutating = !\['GET', 'HEAD'\]\.includes\(method\)/u);
+  assert.match(dashboardSource, /mutating \? \{ 'X-CSRF-Token': csrfToken \} : \{\}/u);
   assert.match(source, /saveButton\.disabled = true/u);
   assert.match(source, /finally \{ saveButton\.disabled = false/u);
   assert.match(html, /class="single-field single-name-field"/u);
