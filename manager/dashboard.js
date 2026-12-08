@@ -11,6 +11,8 @@
   let auditPage = 1;
   let guestPage = 1;
   let shortLinkPage = 1;
+  let distributionPage = 1;
+  let distributionPics = [];
   let registryCsv = '';
   let websiteDraft = null;
   let whatsappDefaultTemplate = '';
@@ -141,6 +143,111 @@
       box.replaceChildren(table);
       $('#registered-next').disabled = guests.length < 25;
     } catch (error) { box.textContent = error.message; }
+  }
+
+  async function loadDistribution() {
+    const box = $('#distribution-list'); box.textContent = 'Memuat distribusi undangan…';
+    try {
+      const params = new URLSearchParams({ page: String(distributionPage), pic: $('#distribution-pic-filter').value, status: $('#distribution-status-filter').value, search: $('#distribution-search').value.trim() });
+      const data = await api(`/api/admin/distribution?${params}`);
+      const stats = data.stats;
+      $('#distribution-stats').replaceChildren(...[['Total undangan', stats.total], ['Sudah dikirim', stats.sent], ['Belum dikirim', stats.not_sent], ['Progress', `${stats.total ? Math.round(100 * stats.sent / stats.total) : 0}%`]].map(([label, value]) => {
+        const item = document.createElement('div'); const title = document.createElement('span'); title.textContent = label; const numberEl = document.createElement('strong'); numberEl.textContent = String(value); item.append(title, numberEl); return item;
+      }));
+      distributionPics = data.pics || [];
+      const picFilter = $('#distribution-pic-filter');
+      const oldValue = picFilter.value;
+      picFilter.replaceChildren(new Option('Semua PIC', 'all'), new Option('Belum Ditugaskan', 'unassigned'), ...distributionPics.map((pic) => new Option(`${pic.pic_name}${pic.is_active ? '' : ' (nonaktif)'}`, pic.id)));
+      picFilter.value = [...picFilter.options].some((option) => option.value === oldValue) ? oldValue : 'all';
+      const assign = $('#distribution-pic-assign'); const oldAssign = assign.value;
+      assign.replaceChildren(new Option('Belum Ditugaskan', ''), ...distributionPics.filter((pic) => pic.is_active).map((pic) => new Option(pic.pic_name, pic.id)));
+      assign.value = [...assign.options].some((option) => option.value === oldAssign) ? oldAssign : '';
+      const rows = data.invitations.map((item) => {
+        const tr = document.createElement('tr'); const checkCell = document.createElement('td'); const check = document.createElement('input'); check.type = 'checkbox'; check.dataset.distributionId = item.id; check.setAttribute('aria-label', `Pilih ${item.guest_name}`); check.addEventListener('change', updateDistributionSelection); checkCell.append(check);
+        const company = document.createElement('td'); const name = document.createElement('strong'); name.textContent = item.guest_name; const guestId = document.createElement('small'); guestId.textContent = item.guest_id; company.append(name, document.createElement('br'), guestId);
+        const contact = cell(item.phone_number ? `+${item.phone_number}` : '—'); const pic = cell(item.distribution_pic || 'Belum Ditugaskan');
+        const statusCell = cell(item.distribution_status === 'sent' ? `Terkirim · ${date(item.distribution_sent_at)}` : 'Belum dikirim');
+        const actions = document.createElement('td');
+        const actionButton = (label, handler, disabled = false) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'table-action'; button.textContent = label; button.disabled = disabled; button.addEventListener('click', () => { void handler(item, button); }); actions.append(button); };
+        actionButton('Edit', editDistributionContact);
+        actionButton('Preview Caption', (guest) => showDistributionCaption(guest));
+        actionButton('Salin Caption', (guest) => copyText(guest.caption || '').then(() => { $('#distribution-status').textContent = 'Caption disalin.'; }), !item.caption);
+        actionButton('Salin URL', (guest) => copyText(guest.invitation_url || '').then(() => { $('#distribution-status').textContent = 'URL disalin.'; }), !item.invitation_url);
+        actionButton('Bagikan WhatsApp', (guest) => shareDistribution(guest), !item.share_url);
+        actionButton(item.distribution_status === 'sent' ? 'Batalkan Terkirim' : 'Tandai Terkirim', (guest) => setDistributionSent(guest, item.distribution_status !== 'sent'));
+        tr.append(checkCell, company, contact, pic, statusCell, actions); return tr;
+      });
+      box.replaceChildren(makeTable(['', 'Nama Perusahaan', 'No Telp', 'PIC', 'Status Pengiriman', 'Aksi'], rows));
+      if (!rows.length) box.textContent = 'Tidak ada undangan sesuai filter.';
+      $('#distribution-next-page').disabled = distributionPage * data.limit >= data.total;
+      renderDistributionPics();
+      updateDistributionSelection();
+    } catch (error) { box.textContent = error.message; }
+  }
+
+  function renderDistributionPics() {
+    const rows = distributionPics.map((pic) => {
+      const tr = document.createElement('tr');
+      const name = document.createElement('td'); name.textContent = pic.pic_name;
+      const status = document.createElement('td'); status.textContent = pic.is_active ? 'Aktif' : 'Nonaktif';
+      const assigned = document.createElement('td'); assigned.textContent = String(pic.total);
+      const sent = document.createElement('td'); sent.textContent = String(pic.sent);
+      const pending = document.createElement('td'); pending.textContent = String(pic.not_sent);
+      const progress = document.createElement('td'); progress.textContent = `${pic.progress}%`;
+      const actions = document.createElement('td');
+      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'table-action'; edit.textContent = 'Edit nama';
+      edit.addEventListener('click', async () => {
+        const value = window.prompt('Nama PIC:', pic.pic_name); if (value === null) return;
+        try { await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'PATCH', body: JSON.stringify({ name: value }) }); await loadDistribution(); }
+        catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
+      });
+      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'table-action'; toggle.textContent = pic.is_active ? 'Nonaktifkan' : 'Aktifkan kembali';
+      toggle.addEventListener('click', async () => {
+        try { await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'PATCH', body: JSON.stringify({ active: !pic.is_active }) }); await loadDistribution(); }
+        catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
+      });
+      actions.append(edit, toggle); tr.append(name, status, assigned, sent, pending, progress, actions); return tr;
+    });
+    const box = $('#distribution-pic-master-list');
+    box.replaceChildren(rows.length ? makeTable(['PIC', 'Status', 'Undangan', 'Terkirim', 'Belum dikirim', 'Progress', 'Aksi'], rows) : document.createTextNode('Belum ada PIC terdaftar.'));
+  }
+
+  function selectedDistributionIds() { return [...$('#distribution-list').querySelectorAll('[data-distribution-id]:checked')].map((input) => input.dataset.distributionId); }
+  function updateDistributionSelection() { $('#distribution-assign-selected').disabled = selectedDistributionIds().length === 0; }
+  function showDistributionCaption(item) {
+    selectedCaption = item;
+    $('#whatsapp-caption-warning').textContent = item.warning || `Caption untuk ${item.guest_name}.`;
+    $('#whatsapp-caption-body').textContent = item.caption || '';
+    $('#whatsapp-caption-body').hidden = !item.caption;
+    $('#whatsapp-caption-copy').disabled = !item.caption;
+    $('#whatsapp-caption-share').disabled = !item.share_url;
+    $('#whatsapp-caption-share').dataset.phone = item.phone_number || '';
+    $('#whatsapp-caption-fallback').hidden = !item.caption;
+    $('#whatsapp-caption-dialog').showModal();
+  }
+  function shareDistribution(item) {
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) { $('#distribution-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
+    popup.opener = null; popup.location.replace(createWhatsAppShareUrl(item.phone_number, item.caption));
+  }
+  async function setDistributionSent(item, sent) {
+    const question = sent ? `Konfirmasi pesan undangan ${item.guest_name} sudah benar-benar dikirim?` : `Batalkan status terkirim untuk ${item.guest_name}?`;
+    if (!window.confirm(question)) return;
+    try { await api('/api/admin/distribution/status', { method: 'PATCH', body: JSON.stringify({ ids: [item.id], sent }) }); await loadDistribution(); }
+    catch (error) { $('#distribution-status').textContent = error.message; }
+  }
+  function editDistributionContact(item) {
+    const dialog = $('#short-link-edit-dialog'); const fields = $('#short-link-edit-fields'); fields.replaceChildren();
+    $('#short-link-edit-title').textContent = `Distribusi · ${item.guest_name}`;
+    for (const [name, labelText, value, maxLength] of [['phoneNumber', 'No Telp WhatsApp', item.phone_number || '', 18]]) {
+      const label = document.createElement('label'); label.textContent = labelText; const input = document.createElement('input'); input.name = name; input.value = value; input.maxLength = maxLength; if (name === 'phoneNumber') input.inputMode = 'tel'; label.append(input); fields.append(label);
+    }
+    const picLabel = document.createElement('label'); picLabel.textContent = 'PIC distribusi internal';
+    const picSelect = document.createElement('select'); picSelect.name = 'picId';
+    picSelect.append(new Option('Belum Ditugaskan', ''), ...distributionPics.filter((pic) => pic.is_active || pic.id === item.distribution_pic_id).map((pic) => new Option(`${pic.pic_name}${pic.is_active ? '' : ' (nonaktif)'}`, pic.id)));
+    picSelect.value = item.distribution_pic_id || ''; picLabel.append(picSelect); fields.append(picLabel);
+    const note = document.createElement('p'); note.className = 'field-note'; note.textContent = 'Mengubah nomor atau PIC tidak mengubah URL personal.'; fields.append(note);
+    dialog.dataset.mode = 'distribution'; dialog.dataset.guestUuid = item.id; $('#short-link-edit-status').textContent = ''; dialog.showModal();
   }
 
   function updateGuestSelection() { $('#registered-delete-selected').disabled = !$('#registered-guests-list').querySelector('[data-guest-uuid]:checked'); }
@@ -878,12 +985,53 @@
     } catch (error) { box.textContent = error.message; }
   }
 
+  $('#distribution-refresh').addEventListener('click', () => { distributionPage = 1; void loadDistribution(); });
+  $('#distribution-pic-filter').addEventListener('change', () => { distributionPage = 1; void loadDistribution(); });
+  $('#distribution-status-filter').addEventListener('change', () => { distributionPage = 1; void loadDistribution(); });
+  let distributionSearchTimer;
+  $('#distribution-search').addEventListener('input', () => { clearTimeout(distributionSearchTimer); distributionSearchTimer = setTimeout(() => { distributionPage = 1; void loadDistribution(); }, 250); });
+  $('#distribution-next-page').addEventListener('click', () => { distributionPage += 1; void loadDistribution(); });
+  $('#distribution-pic-create-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = $('#distribution-pic-create-name').value.trim(); if (!name) return;
+    try {
+      const result = await api('/api/admin/distribution/pics', { method: 'POST', body: JSON.stringify({ name }) });
+      $('#distribution-pic-master-status').textContent = result.created ? `PIC ${result.pic.pic_name} ditambahkan.` : `PIC ${result.pic.pic_name} sudah terdaftar.`;
+      event.currentTarget.reset(); await loadDistribution();
+    } catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
+  });
+  $('#distribution-assign-selected').addEventListener('click', async () => {
+    const ids = selectedDistributionIds(); if (!ids.length) return;
+    const picId = $('#distribution-pic-assign').value;
+    const picName = distributionPics.find((pic) => pic.id === picId)?.pic_name || 'Belum Ditugaskan';
+    if (!window.confirm(`Tetapkan ${ids.length} undangan kepada ${picName}?`)) return;
+    try { await api('/api/admin/distribution/assign', { method: 'POST', body: JSON.stringify({ ids, picId }) }); $('#distribution-status').textContent = `Penugasan diperbarui untuk ${ids.length} undangan.`; await loadDistribution(); }
+    catch (error) { $('#distribution-status').textContent = error.message; }
+  });
+  $('#distribution-next-send').addEventListener('click', async () => {
+    try {
+      const params = new URLSearchParams({ pic: $('#distribution-pic-filter').value, status: 'not_sent', search: $('#distribution-search').value.trim(), limit: '1' });
+      const { invitations } = await api(`/api/admin/distribution?${params}`); const next = invitations[0];
+      if (!next) { $('#distribution-status').textContent = 'Tidak ada undangan belum dikirim untuk filter ini.'; return; }
+      shareDistribution(next);
+      $('#distribution-status').textContent = `Composer WhatsApp dibuka untuk ${next.guest_name}. Konfirmasi status setelah pesan benar-benar dikirim.`;
+    } catch (error) { $('#distribution-status').textContent = error.message; }
+  });
+  document.querySelectorAll('[data-distribution-export]').forEach((button) => button.addEventListener('click', async () => {
+    const params = new URLSearchParams({ format: button.dataset.distributionExport, pic: $('#distribution-pic-filter').value, status: $('#distribution-status-filter').value, search: $('#distribution-search').value.trim() });
+    try {
+      const response = await fetch(adminPath(`/api/admin/distribution/export?${params}`), { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Ekspor gagal.');
+      const objectUrl = URL.createObjectURL(await response.blob()); const anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = `laporan-distribusi-undangan.${button.dataset.distributionExport}`; anchor.click(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) { $('#distribution-status').textContent = error.message; }
+  }));
+
   function show(view) {
     nav.querySelectorAll('button').forEach((button) => button.setAttribute('aria-current', button.dataset.adminView === view ? 'page' : 'false'));
     invitationElements.forEach((element) => { element.hidden = view !== 'invitations'; });
     document.querySelectorAll('.dashboard-view').forEach((element) => { element.hidden = element.id !== `dashboard-${view}`; });
     guestRegistry.hidden = view !== 'guests';
-    const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'], password: ['Ganti Password', 'Perbarui password administrator dengan aman.'] };
+    const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], distribution: ['Distribusi Undangan', 'Atur PIC internal dan pantau pengiriman undangan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'], password: ['Ganti Password', 'Perbarui password administrator dengan aman.'] };
     const [title, description] = labels[view] || labels.overview;
     $('.dashboard-pagebar h2').textContent = title;
     $('.dashboard-pagebar .breadcrumb').textContent = `Workspace / ${title}`;
@@ -892,6 +1040,7 @@
     if (view === 'overview') void loadOverview();
     if (view === 'invitations') { void loadGuests(); void loadShortLinks(); }
     if (view === 'guests') void loadGuests();
+    if (view === 'distribution') { distributionPage = 1; void loadDistribution(); }
     if (view === 'rsvp') void loadRsvp();
     if (view === 'messages') void loadMessages();
     if (view === 'settings') void loadSettings();
@@ -946,7 +1095,12 @@
     const dialog = $('#short-link-edit-dialog'); const form = event.currentTarget;
     const button = $('#short-link-edit-save'); button.disabled = true;
     try {
-      if (dialog.dataset.mode === 'rename') {
+      if (dialog.dataset.mode === 'distribution') {
+        const phoneNumber = form.elements.namedItem('phoneNumber').value.trim(); const picId = form.elements.namedItem('picId').value;
+        await api('/api/admin/distribution/update', { method: 'PATCH', body: JSON.stringify({ id: dialog.dataset.guestUuid, phoneNumber, picId }) });
+        $('#distribution-status').textContent = 'Nomor dan PIC diperbarui; URL personal tetap sama.';
+        dialog.close(); await loadDistribution();
+      } else if (dialog.dataset.mode === 'rename') {
         const guestName = form.elements.namedItem('guestName').value.trim();
         if (!guestName) throw new Error('Nama penerima wajib diisi.');
         await api('/api/generate', { method: 'POST', body: JSON.stringify({ guests: [{ guestId: dialog.dataset.guestId, guestName, phoneNumber: dialog.dataset.phone || '', previousCode: dialog.dataset.code }] }) });

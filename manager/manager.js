@@ -7,8 +7,10 @@
   let serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
   let registeredIds = new Set();
   let recoverableGuests = [];
+  let distributionPics = [];
   let bulkPreview = null;
   let importPreview = null;
+  let importInactivePics = [];
   let importReady = false;
   let editId = null;
   let isGenerating = false;
@@ -194,6 +196,14 @@
       };
       registeredIds = new Set(Array.isArray(status.registeredIds) ? status.registeredIds : []);
       recoverableGuests = Array.isArray(status.recoverableGuests) ? status.recoverableGuests : [];
+      try {
+        const picResponse = await fetch(Core.adminPath('/api/admin/distribution/pics'), { cache: 'no-store', credentials: 'same-origin' });
+        if (picResponse.ok) {
+          const distribution = await picResponse.json();
+          distributionPics = Array.isArray(distribution.pics) ? distribution.pics : [];
+          renderPicOptions();
+        }
+      } catch { /* Keep the form usable if the PIC list is temporarily unavailable. */ }
       for (const item of invitations) {
         const persisted = recoverableGuests.find((guest) => guest.guestId === item.guestId && guest.guestName === item.guestName);
         if (persisted) { item.guestUuid = persisted.guestUuid; if (!item.invitationUrl) item.recovered = true; }
@@ -206,6 +216,50 @@
       recoverableGuests = [];
     }
     renderConfig();
+  }
+
+  function renderPicOptions() {
+    for (const selector of [$('#single-pic'), $('#bulk-pic')]) {
+      if (!selector) continue;
+      const previous = selector.value;
+      selector.replaceChildren(new Option('Belum Ditugaskan', ''), ...distributionPics.filter((pic) => pic.is_active).map((pic) => new Option(pic.pic_name, pic.id)), new Option('Tambah PIC Baru…', '__new__'));
+      selector.value = [...selector.options].some((option) => option.value === previous) ? previous : '';
+    }
+  }
+
+  function selectDistributionPic(selector) {
+    if (selector.value === '__new__') return { cancelled: true, pic: '' };
+    const pic = distributionPics.find((item) => item.id === selector.value && item.is_active);
+    return { cancelled: false, pic: pic?.pic_name || '' };
+  }
+
+  async function createDistributionPic(selector, input, wrapper, status) {
+    const name = input.value.trim();
+    if (!name) { status.textContent = 'Nama PIC wajib diisi.'; return; }
+    status.textContent = 'Menyimpan PIC…';
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+      const response = await fetch(Core.adminPath('/api/admin/distribution/pics'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers, body: JSON.stringify({ name }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'PIC tidak dapat disimpan.');
+      if (!distributionPics.some((item) => item.id === body.pic.id)) distributionPics.push({ ...body.pic, total: 0, sent: 0, not_sent: 0, progress: 0 });
+      else Object.assign(distributionPics.find((item) => item.id === body.pic.id), body.pic);
+      renderPicOptions();
+      selector.value = body.pic.id;
+      input.value = '';
+      wrapper.hidden = true;
+      status.textContent = `PIC ${body.pic.pic_name} siap dipilih.`;
+    } catch (error) { status.textContent = error.message; }
+  }
+
+  for (const [selectId, wrapId, inputId, saveId, statusId] of [
+    ['single-pic', 'single-new-pic-wrap', 'single-new-pic-name', 'single-new-pic-save', 'single-new-pic-status'],
+    ['bulk-pic', 'bulk-new-pic-wrap', 'bulk-new-pic-name', 'bulk-new-pic-save', 'bulk-new-pic-status']
+  ]) {
+    const selector = $(`#${selectId}`); const wrapper = $(`#${wrapId}`); const input = $(`#${inputId}`); const status = $(`#${statusId}`);
+    selector.addEventListener('change', () => { wrapper.hidden = selector.value !== '__new__'; status.textContent = ''; if (!wrapper.hidden) input.focus(); });
+    $(`#${saveId}`).addEventListener('click', () => { void createDistributionPic(selector, input, wrapper, status); });
   }
 
   function updateActions() {
@@ -223,13 +277,13 @@
     countElement.textContent = `${invitations.length} / ${Core.MAX_INVITATIONS} undangan`;
   }
 
-  function addGuest(guestId, rawName, rawPhone = '') {
+  function addGuest(guestId, rawName, rawPhone = '', distributionPic = '') {
     if (invitations.length >= Core.MAX_INVITATIONS) throw new Error(`Batas ${Core.MAX_INVITATIONS} undangan sudah tercapai.`);
     const used = usedIds();
     const id = guestId || Core.nextGuestId(used);
     if (!id || used.has(id)) throw new Error('ID undangan kosong atau duplikat.');
     const normalized = Core.normalizeGuestName(rawName);
-    invitations.push({ guestId: id, guestName: normalized.name, phoneNumber: Core.normalizeGuestPhone(rawPhone), invitationUrl: '' });
+    invitations.push({ guestId: id, guestName: normalized.name, phoneNumber: Core.normalizeGuestPhone(rawPhone), distributionPic, invitationUrl: '' });
     return normalized;
   }
 
@@ -248,13 +302,16 @@
     const tbody = document.createElement('tbody');
     for (const item of items) {
       const row = document.createElement('tr');
-      const values = [
-        item.guestId,
-        item.originalName ?? item.guestName,
-        item.guestName,
-        item.phoneNumber ? `+${item.phoneNumber}` : '—',
-        item.changed ? 'Normalisasi trim/NFC' : 'Tidak berubah'
-      ];
+      const values = columns.map((column) => ({
+        'ID': item.guestId,
+        'ID otomatis': item.guestId,
+        'Nama dari input': item.originalName ?? item.guestName,
+        'Nama yang akan digunakan': item.guestName,
+        'Nama Perusahaan': item.guestName,
+        'PIC': item.distributionPic || 'Belum Ditugaskan',
+        'No Telp': item.phoneNumber ? `+${item.phoneNumber}` : '—',
+        'Pemeriksaan': item.changed ? 'Normalisasi trim/NFC' : 'Tidak berubah'
+      })[column] ?? '');
       for (const value of values) {
         const td = document.createElement('td');
         td.textContent = value;
@@ -266,6 +323,29 @@
     table.append(thead, tbody);
     container.append(table);
     container.hidden = false;
+  }
+
+  function renderInactivePicChoices() {
+    const box = $('#import-pic-warnings');
+    box.replaceChildren();
+    for (const pic of importInactivePics) {
+      const label = document.createElement('label');
+      label.textContent = `PIC “${pic.name}” nonaktif. Pilih penanganan:`;
+      const select = document.createElement('select');
+      select.dataset.inactivePicId = pic.id;
+      select.setAttribute('aria-label', `Penanganan PIC ${pic.name} yang nonaktif`);
+      select.append(new Option('Pilih penanganan', ''), new Option('Tetap ditugaskan; biarkan nonaktif', 'keep'), new Option('Aktifkan kembali', 'reactivate'), new Option('Ubah menjadi Belum Ditugaskan', 'unassigned'));
+      select.addEventListener('change', updateImportReady);
+      label.append(select);
+      box.append(label);
+    }
+  }
+
+  function updateImportReady() {
+    const nameReady = !importPreview?.some((item) => item.changed) || Boolean($('#import-ack')?.checked);
+    const picReady = importInactivePics.every((pic) => Boolean(document.querySelector(`#import-pic-warnings select[data-inactive-pic-id="${pic.id}"]`)?.value));
+    importReady = nameReady && picReady;
+    $('#add-import').disabled = isGenerating || !importReady || !importPreview;
   }
 
   singleName.addEventListener('input', () => {
@@ -289,11 +369,14 @@
     try {
       const preview = Core.normalizeGuestName(singleName.value);
       if (preview.changed && !window.confirm(`Nama akan digunakan sebagai:\n${preview.name}\n\nLanjutkan dengan hasil normalisasi ini?`)) return;
+      const assignment = selectDistributionPic($('#single-pic'));
+      if (assignment.cancelled) { singleError.textContent = 'Simpan PIC baru terlebih dahulu atau pilih PIC yang sudah tersedia.'; return; }
       const id = Core.nextGuestId(usedIds());
-      const normalized = addGuest(id, singleName.value, singlePhone.value);
+      const normalized = addGuest(id, singleName.value, singlePhone.value, assignment.pic);
       const addedItem = invitations.at(-1);
       singleName.value = '';
       singlePhone.value = '';
+      $('#single-pic').value = '';
       singlePreview.textContent = 'Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC.';
       renderInvitations();
       await createUrlsFor([addedItem], `URL siap untuk ${normalized.name}.`);
@@ -348,9 +431,14 @@
       return;
     }
     if (bulkPreview.some((item) => item.changed) && !window.confirm('Nama pada pratinjau berbeda dari input karena trim atau normalisasi NFC. Lanjutkan dengan nama hasil pratinjau?')) return;
-    const added = bulkPreview.map((item) => ({ guestId: item.guestId, guestName: item.guestName, invitationUrl: '' }));
+    let assignment;
+    try { assignment = selectDistributionPic($('#bulk-pic')); }
+    catch (error) { $('#bulk-count').textContent = error.message; return; }
+    if (assignment.cancelled) { $('#bulk-count').textContent = 'Simpan PIC baru terlebih dahulu atau pilih PIC yang sudah tersedia.'; return; }
+    const added = bulkPreview.map((item) => ({ guestId: item.guestId, guestName: item.guestName, distributionPic: assignment.pic, invitationUrl: '' }));
     invitations.push(...added);
     $('#bulk-names').value = '';
+    $('#bulk-pic').value = '';
     $('#bulk-preview').hidden = true;
     $('#bulk-count').textContent = '';
     $('#add-bulk').disabled = true;
@@ -366,8 +454,10 @@
     $('#import-error').textContent = '';
     previewElement.hidden = true;
     previewElement.replaceChildren();
+    $('#import-pic-warnings').replaceChildren();
     addButton.disabled = true;
     importPreview = null;
+    importInactivePics = [];
     importReady = false;
     $('#import-ack-wrap')?.remove();
     if (!file) return;
@@ -394,7 +484,14 @@
         catch { throw new Error('File harus menggunakan encoding UTF-8 yang valid.'); }
       }
       importPreview = Core.previewImport(csvText, [...invitations, ...[...registeredIds].map((guestId) => ({ guestId }))]);
-      renderPreviewTable(previewElement, importPreview, ['ID', 'Nama dari file', 'Nama yang akan digunakan', 'No Telepon', 'Pemeriksaan']);
+      const picPreviewHeaders = { 'Content-Type': 'application/json' };
+      if (csrfToken) picPreviewHeaders['X-CSRF-Token'] = csrfToken;
+      const picPreviewResponse = await fetch(Core.adminPath('/api/admin/distribution/import-preview'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: picPreviewHeaders, body: JSON.stringify({ names: importPreview.map((item) => item.distributionPic).filter(Boolean) }) });
+      const picPreviewBody = await picPreviewResponse.json();
+      if (!picPreviewResponse.ok) throw new Error(picPreviewBody.error || 'Status PIC pada file tidak dapat diperiksa.');
+      importInactivePics = Array.isArray(picPreviewBody.inactivePics) ? picPreviewBody.inactivePics : [];
+      renderInactivePicChoices();
+      renderPreviewTable(previewElement, importPreview, ['ID', 'Nama Perusahaan', 'PIC', 'No Telp', 'Pemeriksaan']);
       const hasChanges = importPreview.some((item) => item.changed);
       if (hasChanges) {
         const label = document.createElement('label');
@@ -403,36 +500,26 @@
         checkbox.type = 'checkbox';
         checkbox.id = 'import-ack';
         checkbox.className = 'normalization-check';
-        checkbox.addEventListener('change', () => {
-          importReady = checkbox.checked;
-          addButton.disabled = isGenerating || !importReady;
-        });
+        checkbox.addEventListener('change', updateImportReady);
         label.append(checkbox, document.createTextNode(' Saya telah memeriksa perubahan nama trim/NFC pada pratinjau.'));
         previewElement.after(label);
-        addButton.disabled = true;
-      } else {
-        importReady = true;
-        addButton.disabled = isGenerating ? true : false;
       }
+      updateImportReady();
       addButton.textContent = `Tambahkan ${importPreview.length} & Buat URL`;
     } catch (error) {
       $('#import-error').textContent = error.message;
     }
   });
 
-  $('#download-import-template').addEventListener('click', () => {
-    const content = '\uFEFFNama Penerima,No Telepon\r\n';
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'template-impor-undangan-infinity8.csv';
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
+  async function downloadImportTemplate(format) {
+    const response = await fetch(Core.adminPath(`/api/admin/distribution-template?format=${format}`), { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error('Template tidak dapat diunduh.');
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a'); link.href = url; link.download = `template-distribusi-undangan.${format}`; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  }
+  $('#download-import-template').addEventListener('click', () => { void downloadImportTemplate('csv').catch((error) => { $('#import-error').textContent = error.message; }); });
+  $('#download-import-template-xlsx').addEventListener('click', () => { void downloadImportTemplate('xlsx').catch((error) => { $('#import-error').textContent = error.message; }); });
 
   $('#add-import').addEventListener('click', async () => {
     if (!importPreview) return;
@@ -443,23 +530,35 @@
       $('#import-error').textContent = 'Daftar berubah sejak pratinjau. Pilih ulang file untuk memvalidasi kembali.';
       return;
     }
-    const imported = importPreview.map((item) => ({
+    const picChoices = [...document.querySelectorAll('#import-pic-warnings select[data-inactive-pic-id]')].map((select) => ({ id: select.dataset.inactivePicId, action: select.value }));
+    const actionByPic = new Map(importInactivePics.map((pic) => [Core.normalizeDistributionPicName(pic.name).normalizedName, picChoices.find((choice) => choice.id === pic.id)?.action]));
+    const safePicChoices = picChoices.filter((choice) => choice.action !== 'unassigned');
+    const imported = importPreview.map((item) => {
+      const normalizedPic = item.distributionPic ? Core.normalizeDistributionPicName(item.distributionPic).normalizedName : '';
+      const action = actionByPic.get(normalizedPic);
+      const distributionPic = action === 'unassigned' ? '' : item.distributionPic || '';
+      return {
       guestId: item.guestId,
       guestName: item.guestName,
       phoneNumber: item.phoneNumber || '',
+      distributionPic,
+      inactivePicChoices: safePicChoices,
       invitationUrl: ''
-    }));
+      };
+    });
     invitations.push(...imported);
     $('#import-file').value = '';
     $('#import-preview').hidden = true;
     $('#import-preview').replaceChildren();
+    $('#import-pic-warnings').replaceChildren();
     $('#import-ack-wrap')?.remove();
     $('#add-import').disabled = true;
     $('#import-error').textContent = '';
     importPreview = null;
+    importInactivePics = [];
     importReady = false;
     renderInvitations();
-    await createUrlsFor(imported, `URL siap untuk ${imported.length} penerima. Caption siap dipreview atau dibagikan.`);
+    await createUrlsFor(imported, `URL siap untuk ${imported.length} penerima. Caption siap dipreview atau dibagikan.`, { inactivePicChoices: safePicChoices });
   });
 
   function createRowButton(label, action, disabled = false) {
@@ -701,7 +800,7 @@
     renderInvitations();
   });
 
-  async function generateGuests(guests) {
+  async function generateGuests(guests, { inactivePicChoices = [] } = {}) {
     if (isGenerating) return null;
     isGenerating = true;
     updateActions();
@@ -713,7 +812,7 @@
         credentials: 'same-origin',
         cache: 'no-store',
         headers,
-        body: JSON.stringify({ guests })
+        body: JSON.stringify({ guests, inactivePicChoices })
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Token tidak dapat dibuat.');
@@ -742,7 +841,7 @@
     }
   }
 
-  async function createUrlsFor(items, successMessage) {
+  async function createUrlsFor(items, successMessage, options = {}) {
     const pending = items.filter((item) => !item.invitationUrl);
     if (!pending.length) return;
     if (!serverConfig.canGenerate) {
@@ -750,7 +849,8 @@
       renderInvitations();
       return;
     }
-    const created = await generateGuests(pending.map(({ guestId, guestName, phoneNumber }) => ({ guestId, guestName, ...(phoneNumber ? { phoneNumber } : {}) })));
+    const inactivePicChoices = options.inactivePicChoices || [...new Map(pending.flatMap((item) => item.inactivePicChoices || []).map((choice) => [choice.id, choice])).values()];
+    const created = await generateGuests(pending.map(({ guestId, guestName, phoneNumber, distributionPic }) => ({ guestId, guestName, ...(phoneNumber ? { phoneNumber } : {}), distributionPic: distributionPic || '' })), { inactivePicChoices });
     if (!created) { renderInvitations(); return; }
     const byId = new Map(created.map((result) => [result.guestId, result]));
     for (const item of pending) {

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const { randomBytes } = require('node:crypto');
-const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeGuestName, normalizeGuestPhone, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
+const { MAX_INVITATIONS, exportCsv, nextGuestId, normalizeDistributionPicName, normalizeGuestName, normalizeGuestPhone, parseCsv, previewImport, validateGuestBatch } = require('../lib/invitation-manager-core');
 const { createInvitationManagerServer } = require('../lib/invitation-manager-server');
 const { issueInvitationV1, validateInvitationToken } = require('../lib/invitations');
 
@@ -96,6 +96,35 @@ test('manager accepts common company and phone headers and normalizes recipient 
     { guestId: 'G001', guestName: 'Ratih Dyantari', phoneNumber: '6281312345678' },
     { guestId: 'G002', guestName: 'PT ApotekKU', phoneNumber: '6281234567890' }
   ]);
+  const distribution = previewImport('Nama Perusahaan,PIC,No Telp\r\nPT Contoh,Anisa,0813-1234-5678');
+  assert.deepEqual({ guestName: distribution[0].guestName, distributionPic: distribution[0].distributionPic, phoneNumber: distribution[0].phoneNumber }, {
+    guestName: 'PT Contoh', distributionPic: 'Anisa', phoneNumber: '6281312345678'
+  });
+  assert.equal(previewImport('Nama Penerima,No Telepon\nPT Lama,081312345678')[0].distributionPic, '');
+  assert.throws(() => previewImport('Nama Perusahaan,PIC,No Telp\nPT Contoh,Anisa\u0007,081312345678'), /PIC/u);
+});
+
+test('distribution template import accepts 150 companies while keeping PIC separate from invitee name', () => {
+  const source = ['Nama Perusahaan,PIC,No Telp', ...Array.from({ length: 150 }, (_, index) => `PT Perusahaan ${index + 1},PIC ${index % 5 + 1},081312345678`)].join('\n');
+  const preview = previewImport(source);
+  assert.equal(preview.length, 150);
+  assert.equal(new Set(preview.map((row) => row.guestId)).size, 150);
+  assert.equal(preview[0].guestName, 'PT Perusahaan 1');
+  assert.equal(preview[0].distributionPic, 'PIC 1');
+  const invites = validateGuestBatch(preview);
+  assert.equal(invites[0].guestName, 'PT Perusahaan 1');
+  assert.equal(invites[0].distributionPic, 'PIC 1');
+  assert.equal(Object.hasOwn(invites[0], 'guestName'), true);
+});
+
+test('distribution PIC names normalize Unicode and whitespace without case-sensitive duplicates', () => {
+  const variants = ['Geni', ' geni ', 'GENI', 'Geni   '].map(normalizeDistributionPicName);
+  assert.equal(new Set(variants.map((item) => item.normalizedName)).size, 1);
+  assert.equal(variants[0].name, 'Geni');
+  const mixed = previewImport('Nama Perusahaan,PIC,No Telp\nPT Satu,Geni,081312345678\nPT Dua,GENI,081312345679\nPT Tiga,,081312345670');
+  assert.deepEqual(mixed.map((item) => item.distributionPic), ['Geni', 'GENI', '']);
+  assert.equal(validateGuestBatch(mixed)[2].distributionPic, '');
+  assert.throws(() => normalizeDistributionPicName('  '), /wajib diisi/u);
 });
 
 test('CSV export preserves Unicode, quotes fields, and neutralizes formula-like cells', () => {
@@ -197,15 +226,22 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
   assert.doesNotMatch(html, /INVITATION_TOKEN_SECRET|localStorage|sessionStorage/u);
   assert.match(html, /id="download-import-template"[^>]*>Unduh Template CSV/u);
-  assert.match(html, /Gunakan kolom Nama Penerima dan, bila tersedia, No Telepon/u);
+  assert.match(html, /Gunakan Nama Perusahaan, PIC distribusi internal, dan No Telp/u);
+  assert.match(html, /id="single-pic" name="distributionPic"/u);
+  assert.match(html, /id="bulk-pic" name="distributionPic"/u);
+  assert.match(html, /Belum Ditugaskan/u);
+  assert.match(html, /Tambah PIC Baru/u);
+  assert.match(source, /distributionPics = Array\.isArray\(distribution\.pics\)/u);
+  assert.match(source, /distributionPic: assignment\.pic/u);
+  assert.match(source, /distributionPic: distributionPic \|\| ''/u);
   assert.match(html, /class="import-file-row"/u);
   assert.match(html, /class="slug-option"/u);
   assert.match(source, /button button-secondary table-action row-button/u);
   assert.match(source, /await createUrlsFor\(\[addedItem\]/u);
   assert.match(source, /await createUrlsFor\(added,/u);
   assert.match(source, /method: 'DELETE'/u);
-  assert.match(source, /Nama Penerima,No Telepon\\r\\n/u);
-  assert.match(source, /template-impor-undangan-infinity8\.csv/u);
+  assert.match(source, /api\/admin\/distribution-template\?format=\$\{format\}/u);
+  assert.match(html, /id="download-import-template-xlsx"/u);
   assert.doesNotMatch(apiSource, /writeFile|appendFile|localStorage|sessionStorage|sqlite|mongodb|mysql|postgres/iu);
   assert.match(serverSource, /server\.listen\(port, '127\.0\.0\.1'/u);
   assert.doesNotMatch(serverSource, /0\.0\.0\.0/u);
