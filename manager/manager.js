@@ -53,7 +53,11 @@
     $('#logout-button').hidden = false;
     await loadConfig();
     if (generation !== authGeneration || !csrfToken) return;
-    window.dispatchEvent(new CustomEvent('manager-authenticated', { detail: { csrfToken: token } }));
+    window.setTimeout(() => {
+      if (generation === authGeneration && csrfToken) {
+        window.dispatchEvent(new CustomEvent('manager-authenticated', { detail: { csrfToken: token } }));
+      }
+    }, 0);
   }
 
   function showLogin(message = '') {

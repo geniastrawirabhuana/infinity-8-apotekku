@@ -6,6 +6,7 @@
   const guestRegistry = $('#registered-guests-panel');
   const invitationElements = [...document.querySelectorAll('.dashboard-main > .panel:not(.dashboard-view), .dashboard-main > .session-notice, .dashboard-main > .configuration-notice, .dashboard-main > .toast')].filter((element) => element !== guestRegistry);
   let csrfToken = '';
+  let managerAuthenticated = false;
   let rsvpPage = 1;
   let messagePage = 1;
   let auditPage = 1;
@@ -1142,6 +1143,7 @@
     $('.dashboard-pagebar .breadcrumb').textContent = `Workspace / ${title}`;
     $('.dashboard-pagebar > div:nth-child(2) > p').textContent = description;
     $('.topbar-current').textContent = title;
+    if (!managerAuthenticated) return;
     if (view === 'overview') void loadOverview();
     if (view === 'invitations') { void loadGuests(); void loadShortLinks(); }
     if (view === 'guests') void loadGuests();
@@ -1532,8 +1534,8 @@
       anchor.click(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (error) { window.alert(error.message); }
   }));
-  window.addEventListener('manager-authenticated', (event) => { csrfToken = event.detail.csrfToken; show('overview'); });
-  window.addEventListener('manager-logged-out', () => { csrfToken = ''; });
+  window.addEventListener('manager-authenticated', (event) => { csrfToken = event.detail.csrfToken; managerAuthenticated = true; show('overview'); });
+  window.addEventListener('manager-logged-out', () => { csrfToken = ''; managerAuthenticated = false; });
   window.addEventListener('manager-data-reset', () => {
     rsvpPage = 1; messagePage = 1; auditPage = 1; guestPage = 1;
     registryCsv = '';
@@ -1542,4 +1544,7 @@
     $('#registry-import-preview').replaceChildren();
     $('#registry-import-status').textContent = '';
   });
+  // Establish a safe landing view before the asynchronous session check completes.
+  // Authenticated data is loaded only after manager-authenticated arrives.
+  show('overview');
 })();
