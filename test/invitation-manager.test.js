@@ -238,6 +238,7 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(source, /distributionPic: distributionPic \|\| ''/u);
   assert.match(dashboardSource, /const mutating = !\['GET', 'HEAD'\]\.includes\(method\)/u);
   assert.match(dashboardSource, /mutating \? \{ 'X-CSRF-Token': csrfToken \} : \{\}/u);
+  assert.match(dashboardSource, /method: 'DELETE', body: '\{\}'/u);
   assert.match(source, /saveButton\.disabled = true/u);
   assert.match(source, /finally \{ saveButton\.disabled = false/u);
   assert.match(html, /class="single-field single-name-field"/u);

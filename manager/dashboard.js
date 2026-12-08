@@ -215,7 +215,7 @@
         if (!window.confirm(`Hapus PIC ${pic.pic_name} secara permanen? PIC yang memiliki riwayat undangan harus dinonaktifkan.`)) return;
         remove.disabled = true;
         try {
-          await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'DELETE' });
+          await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'DELETE', body: '{}' });
           $('#distribution-pic-master-status').textContent = `PIC ${pic.pic_name} dihapus.`;
           await loadDistribution();
         } catch (error) { $('#distribution-pic-master-status').textContent = error.message; remove.disabled = pic.total > 0; }
