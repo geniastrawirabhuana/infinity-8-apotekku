@@ -4,7 +4,7 @@
   const $ = (selector) => document.querySelector(selector);
   const nav = $('.dashboard-nav');
   const guestRegistry = $('#registered-guests-panel');
-  const invitationElements = [...document.querySelectorAll('.dashboard-main > .panel:not(.dashboard-view), .dashboard-main > .session-notice, .dashboard-main > .configuration-notice, .dashboard-main > .toast')].filter((element) => element !== guestRegistry);
+  const invitationElements = $('#dashboard-invitations');
   let csrfToken = '';
   let managerAuthenticated = false;
   let rsvpPage = 1;
@@ -1134,7 +1134,7 @@
 
   function show(view) {
     nav.querySelectorAll('button').forEach((button) => button.setAttribute('aria-current', button.dataset.adminView === view ? 'page' : 'false'));
-    invitationElements.forEach((element) => { element.hidden = view !== 'invitations'; });
+    invitationElements.hidden = view !== 'invitations';
     document.querySelectorAll('.dashboard-view').forEach((element) => { element.hidden = element.id !== `dashboard-${view}`; });
     guestRegistry.hidden = view !== 'guests';
     const labels = { overview: ['Dashboard', 'Ringkasan acara dan aktivitas administrator.'], invitations: ['Undangan & URL', 'Buat, kelola, dan bagikan undangan personal.'], guests: ['Daftar Tamu', 'Registry tamu dan status undangan tersimpan.'], distribution: ['Distribusi Undangan', 'Atur PIC internal dan pantau pengiriman undangan.'], rsvp: ['RSVP Management', 'Pantau konfirmasi dan kehadiran tamu.'], messages: ['Ucapan & Doa', 'Tinjau dan moderasi pesan tamu.'], exports: ['Export Data', 'Unduh data administrator yang diperlukan.'], settings: ['Pengaturan Sistem', 'Kelola moderasi dan preferensi guestbook.'], 'website-content': ['Pengaturan Website', 'Atur draft konten acara sebelum dipublikasikan.'], audit: ['Audit Log', 'Riwayat tindakan administrator.'], password: ['Ganti Password', 'Perbarui password administrator dengan aman.'] };
