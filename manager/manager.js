@@ -7,6 +7,7 @@
   let serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
   let registeredIds = new Set();
   let recoverableGuests = [];
+  let registeredGuestNames = [];
   let distributionPics = [];
   let bulkPreview = null;
   let importPreview = null;
@@ -196,6 +197,10 @@
       };
       registeredIds = new Set(Array.isArray(status.registeredIds) ? status.registeredIds : []);
       recoverableGuests = Array.isArray(status.recoverableGuests) ? status.recoverableGuests : [];
+      if (status.databaseConfigured) {
+        const namesResponse = await fetch(Core.adminPath('/api/admin/guests/names'), { cache: 'no-store', credentials: 'same-origin' });
+        if (namesResponse.ok) registeredGuestNames = (await namesResponse.json()).guests || [];
+      } else registeredGuestNames = [];
       try {
         const picResponse = await fetch(Core.adminPath('/api/admin/distribution/pics'), { cache: 'no-store', credentials: 'same-origin' });
         if (picResponse.ok) {
@@ -214,6 +219,7 @@
       serverConfig = { canGenerate: false, secretConfigured: false, publicUrlConfigured: false };
       registeredIds = new Set();
       recoverableGuests = [];
+      registeredGuestNames = [];
     }
     renderConfig();
   }
@@ -289,6 +295,24 @@
     const normalized = Core.normalizeGuestName(rawName);
     invitations.push({ guestId: id, guestName: normalized.name, phoneNumber: Core.normalizeGuestPhone(rawPhone), distributionPic, invitationUrl: '' });
     return normalized;
+  }
+
+  function findNameMatches(rawName) {
+    const normalized = Core.normalizeGuestName(rawName).name.normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase();
+    return registeredGuestNames.filter((guest) => guest.guestName.normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase() === normalized);
+  }
+
+  function confirmNameReuse(rawName) {
+    const matches = findNameMatches(rawName);
+    if (!matches.length) return { proceed: true, duplicate: false };
+    const options = matches.map((guest, index) => `${index + 1}. ${guest.guestId} — ${guest.guestName}`).join('\n');
+    const choice = window.prompt(`Nama ini sudah terdaftar. Masukkan nomor untuk memilih undangan existing, atau ketik BARU untuk membuat penerima terpisah.\n${options}\nKosongkan untuk membatalkan.`);
+    if (choice === null || choice.trim() === '') return { proceed: false };
+    if (choice.trim().toLocaleUpperCase() === 'BARU' && window.confirm('Buat undangan terpisah untuk penerima bernama sama?')) return { proceed: true, duplicate: true };
+    const selected = matches[Number(choice.trim()) - 1];
+    if (!selected) return { proceed: false };
+    window.alert(`Undangan existing dipilih: ${selected.guestId}. Gunakan menu Distribusi Undangan untuk memperbarui PIC atau nomor telepon.`);
+    return { proceed: false, duplicate: true, existing: selected };
   }
 
   function renderPreviewTable(container, items, columns) {
@@ -372,6 +396,8 @@
     singleError.textContent = '';
     try {
       const preview = Core.normalizeGuestName(singleName.value);
+      const duplicate = confirmNameReuse(singleName.value);
+      if (!duplicate.proceed) return;
       if (preview.changed && !window.confirm(`Nama akan digunakan sebagai:\n${preview.name}\n\nLanjutkan dengan hasil normalisasi ini?`)) return;
       const assignment = selectDistributionPic($('#single-pic'));
       if (assignment.cancelled) { singleError.textContent = 'Simpan PIC baru terlebih dahulu atau pilih PIC yang sudah tersedia.'; return; }
@@ -400,6 +426,17 @@
     try {
       const rawNames = $('#bulk-names').value.split(/\r?\n/u).filter((name) => name.trim());
       if (!rawNames.length) throw new Error('Masukkan setidaknya satu nama.');
+      for (const rawName of rawNames) if (findNameMatches(rawName).length) {
+        const action = window.prompt(`Nama sudah terdaftar: ${Core.normalizeGuestName(rawName).name}. Ketik UPDATE untuk membuka daftar undangan, BARU untuk mengizinkan penerima berbeda, atau kosongkan untuk membatalkan.`);
+        if (action?.trim().toLocaleUpperCase() === 'UPDATE') { window.dispatchEvent(new CustomEvent('dashboard-open-guests')); throw new Error('Pilih undangan existing pada daftar penerima untuk memperbarui kontak.'); }
+        if (action?.trim().toLocaleUpperCase() !== 'BARU' || !window.confirm(`Buat undangan terpisah untuk ${Core.normalizeGuestName(rawName).name}?`)) throw new Error('Penambahan dibatalkan untuk mencegah duplikasi.');
+      }
+      const seenNames = new Set();
+      for (const rawName of rawNames) {
+        const key = Core.normalizeGuestName(rawName).name.normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase();
+        if (seenNames.has(key)) throw new Error('Nama duplikat dalam daftar banyak nama. Pisahkan atau hapus duplikasi sebelum melanjutkan.');
+        seenNames.add(key);
+      }
       if (invitations.length + rawNames.length > Core.MAX_INVITATIONS) throw new Error(`Jumlah total tidak boleh melebihi ${Core.MAX_INVITATIONS}.`);
       const ids = usedIds();
       bulkPreview = rawNames.map((rawName) => {
@@ -488,6 +525,12 @@
         catch { throw new Error('File harus menggunakan encoding UTF-8 yang valid.'); }
       }
       importPreview = Core.previewImport(csvText, [...invitations, ...[...registeredIds].map((guestId) => ({ guestId }))]);
+      const duplicate = importPreview.find((item) => findNameMatches(item.guestName).length);
+      if (duplicate) {
+        const action = window.prompt(`Nama sudah terdaftar: ${duplicate.guestName}. Ketik UPDATE untuk memakai Impor Cerdas, BARU untuk membuat penerima terpisah, atau kosongkan untuk membatalkan.`);
+        if (action?.trim().toLocaleUpperCase() === 'UPDATE') { window.dispatchEvent(new CustomEvent('dashboard-open-smart-import')); throw new Error('Gunakan Impor Cerdas untuk memperbarui undangan existing.'); }
+        if (action?.trim().toLocaleUpperCase() !== 'BARU' || !window.confirm(`Buat undangan terpisah untuk ${duplicate.guestName}?`)) throw new Error('Impor dibatalkan untuk mencegah duplikasi.');
+      }
       const picPreviewHeaders = { 'Content-Type': 'application/json' };
       if (csrfToken) picPreviewHeaders['X-CSRF-Token'] = csrfToken;
       const picPreviewResponse = await fetch(Core.adminPath('/api/admin/distribution/import-preview'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: picPreviewHeaders, body: JSON.stringify({ names: importPreview.map((item) => item.distributionPic).filter(Boolean) }) });
@@ -535,19 +578,19 @@
       return;
     }
     const picChoices = [...document.querySelectorAll('#import-pic-warnings select[data-inactive-pic-id]')].map((select) => ({ id: select.dataset.inactivePicId, action: select.value }));
-    const actionByPic = new Map(importInactivePics.map((pic) => [Core.normalizeDistributionPicName(pic.name).normalizedName, picChoices.find((choice) => choice.id === pic.id)?.action]));
     const safePicChoices = picChoices.filter((choice) => choice.action !== 'unassigned');
+    const actionByPic = new Map(importInactivePics.map((pic) => [Core.normalizeDistributionPicName(pic.name).normalizedName, picChoices.find((choice) => choice.id === pic.id)?.action]));
     const imported = importPreview.map((item) => {
       const normalizedPic = item.distributionPic ? Core.normalizeDistributionPicName(item.distributionPic).normalizedName : '';
       const action = actionByPic.get(normalizedPic);
       const distributionPic = action === 'unassigned' ? '' : item.distributionPic || '';
       return {
-      guestId: item.guestId,
-      guestName: item.guestName,
-      phoneNumber: item.phoneNumber || '',
-      distributionPic,
-      inactivePicChoices: safePicChoices,
-      invitationUrl: ''
+        guestId: item.guestId,
+        guestName: item.guestName,
+        phoneNumber: item.phoneNumber || '',
+        distributionPic,
+        inactivePicChoices: safePicChoices,
+        invitationUrl: ''
       };
     });
     invitations.push(...imported);

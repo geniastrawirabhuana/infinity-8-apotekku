@@ -1062,6 +1062,11 @@
     if (view === 'website-content') void loadWebsiteContent();
     if (view === 'audit') void loadAudit();
   }
+  window.addEventListener('dashboard-open-guests', () => show('guests'));
+  window.addEventListener('dashboard-open-smart-import', () => {
+    show('distribution');
+    document.querySelector('#smart-import-file')?.focus();
+  });
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-admin-view]');
     if (button) {
@@ -1166,6 +1171,159 @@
       $('#registry-import-status').textContent = `${entries.length} data siap diperiksa. ${legacy ? 'Token lama akan dipetakan setelah validasi server.' : 'Tanpa URL, token lama belum terhubung.'}`;
       $('#registry-import-confirm').disabled = false;
     } catch (error) { $('#registry-import-status').textContent = error.message; }
+  });
+  let smartImportPayload = null;
+  let smartImportCurrentPreview = null;
+  $('#smart-import-file').addEventListener('change', async (event) => {
+    smartImportPayload = null;
+    $('#smart-import-confirm').disabled = true;
+    const box = $('#smart-import-preview'); box.replaceChildren();
+    const file = event.target.files[0]; if (!file) return;
+    if (file.size > 1_000_000) { $('#smart-import-status').textContent = 'File maksimal 1 MB.'; return; }
+    try {
+      const extension = file.name.match(/\.[^.]+$/u)?.[0]?.toLowerCase() || '.csv';
+      let csvText;
+      if (extension === '.csv') csvText = await file.text();
+      else {
+        const bytes = new Uint8Array(await file.arrayBuffer()); let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const result = await api('/api/admin/guests/import-preview', { method: 'POST', body: JSON.stringify({ excelBase64: btoa(binary), fileExtension: extension, smartDistribution: true }) });
+        csvText = result.csvText;
+      }
+      const preview = await api('/api/admin/guests/import-preview-smart', { method: 'POST', body: JSON.stringify({ csv: csvText }) });
+      smartImportCurrentPreview = preview;
+      smartImportPayload = { csv: csvText };
+      const summary = document.createElement('p'); summary.textContent = `Total baris ${preview.totalRows}; baru ${preview.counts.NEW}; diperbarui ${preview.counts.UPDATE}; identik ${preview.counts.UNCHANGED}; konflik ${preview.counts.CONFLICT}; invalid ${preview.counts.INVALID}; tambahan kuota ${preview.additionalQuota}; sisa ${preview.remainingQuota}.`; box.append(summary);
+      const rowElements = []; const conflictElements = [];
+      for (const row of preview.rows) {
+        const line = document.createElement('div'); line.className = 'preview-row';
+        const description = document.createElement('span'); line.append(description);
+        let fieldControls = [];
+        let selectedGuest = null;
+        const renderDescription = () => {
+          const picAction = fieldControls.find((select) => select.dataset.field === 'pic')?.value || 'keep';
+          const phoneAction = fieldControls.find((select) => select.dataset.field === 'phoneNumber')?.value || 'keep';
+          const oldPic = selectedGuest?.pic || row.picExisting || row.changes?.pic?.old || '';
+          const oldPhone = selectedGuest?.phoneNumber || row.phoneExisting || row.changes?.phoneNumber?.old || '';
+          const nextPic = picAction === 'keep' ? oldPic : picAction === 'clear' ? '' : row.pic;
+          const nextPhone = phoneAction === 'keep' ? oldPhone : phoneAction === 'clear' ? '' : row.phoneNumber;
+          const picChanged = (fieldControls.length > 0 || selectedGuest) && nextPic !== oldPic;
+          const phoneChanged = (fieldControls.length > 0 || selectedGuest) && nextPhone !== oldPhone;
+          description.textContent = `${row.action}: ${row.name}${row.guestId ? ` (${row.guestId})` : ''}${picChanged ? ` · PIC ${oldPic || '—'} → ${nextPic || '—'}` : ''}${phoneChanged ? ` · No ${oldPhone || '—'} → ${nextPhone || '—'}` : ''}${phoneChanged ? ' · nomor berubah, perlu kirim ulang' : ''}${row.reason ? ` · ${row.reason}` : ''}`;
+        };
+        renderDescription();
+        rowElements.push(line);
+        if (row.action === 'UPDATE' || row.action === 'UNCHANGED' || (row.action === 'CONFLICT' && row.matches?.length)) {
+          const controls = document.createElement('div'); controls.className = 'smart-import-field-actions';
+          for (const field of ['pic', 'phoneNumber']) {
+            const label = document.createElement('label');
+            label.textContent = field === 'pic' ? 'PIC' : 'Nomor telepon';
+            const select = document.createElement('select'); select.dataset.fieldActionRow = String(row.rowNumber); select.dataset.field = field;
+            select.add(new Option('Pertahankan data existing', 'keep'));
+            select.add(new Option('Gunakan data Excel', 'use'));
+            select.add(new Option('Kosongkan field', 'clear'));
+            select.value = (field === 'pic' ? row.pic : row.phoneNumber) ? 'use' : 'keep';
+            select.addEventListener('change', renderDescription);
+            fieldControls.push(select); label.append(select); controls.append(label);
+          }
+          line.append(controls);
+          renderDescription();
+        }
+        if (row.action === 'CONFLICT' && row.matches?.length) {
+          const select = document.createElement('select'); select.dataset.conflictRow = String(row.rowNumber); select.add(new Option('Pilih resolusi…', '')); select.add(new Option('Keluarkan baris', 'exclude'));
+          for (const match of row.matches || []) select.add(new Option(`Gunakan ${match.guestId} · ${match.name}`, match.id));
+          select.addEventListener('change', () => { selectedGuest = row.matches?.find((match) => match.id === select.value) || null; renderDescription(); });
+          conflictElements.push(select);
+        }
+        if (row.action === 'INVALID' || (row.action === 'CONFLICT' && !row.matches?.length)) {
+          const label = document.createElement('label');
+          const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.excludeImportRow = String(row.rowNumber);
+          label.append(checkbox, document.createTextNode(' Keluarkan baris ini dari impor'));
+          line.append(label);
+        }
+      }
+      const category = document.createElement('select'); category.id = 'smart-import-category-filter'; category.setAttribute('aria-label', 'Filter kategori impor');
+      const displayRows = preview.rows;
+      for (const action of ['ALL', 'NEW', 'UPDATE', 'UNCHANGED', 'CONFLICT', 'INVALID']) category.add(new Option(action === 'ALL' ? 'Semua kategori' : action, action));
+      const search = document.createElement('input'); search.id = 'smart-import-search'; search.type = 'search'; search.placeholder = 'Cari nama atau Guest ID'; search.setAttribute('aria-label', 'Cari impor');
+      const rowsBox = document.createElement('div'); rowsBox.id = 'smart-import-filtered-rows';
+      rowsBox.append(...rowElements.filter((element, index) => displayRows[index]));
+      box.replaceChildren(summary, category, search, rowsBox, ...conflictElements);
+      const applyFilter = () => {
+        const action = category.value; const term = search.value.trim().toLocaleLowerCase();
+        for (const [index, element] of [...rowsBox.children].entries()) {
+          const row = displayRows[index];
+          element.hidden = (action !== 'ALL' && row.action !== action) || (term && !`${row.name} ${row.guestId || ''}`.toLocaleLowerCase().includes(term));
+        }
+        for (const select of conflictElements) {
+          const row = preview.rows[Number(select.dataset.rowIndex)];
+          select.hidden = (action !== 'ALL' && action !== 'CONFLICT') || (term && !`${row.name} ${row.guestId || ''}`.toLocaleLowerCase().includes(term));
+        }
+      };
+      category.addEventListener('change', applyFilter); search.addEventListener('input', applyFilter);
+      for (const select of conflictElements) select.dataset.rowIndex = String(preview.rows.findIndex((row) => row.rowNumber === Number(select.dataset.conflictRow)));
+      $('#smart-import-status').textContent = preview.warnings.length ? `${preview.warnings.length} perubahan nomor mengembalikan status distribusi menjadi Belum Dikirim.` : 'Periksa preview sebelum konfirmasi.';
+      $('#smart-import-confirm').disabled = false;
+    } catch (error) { $('#smart-import-status').textContent = error.message; }
+  });
+  $('#smart-import-confirm').addEventListener('click', async () => {
+    if (!smartImportPayload) return;
+    const button = $('#smart-import-confirm'); button.disabled = true;
+    try {
+      const conflicts = [...$('#smart-import-preview').querySelectorAll('[data-conflict-row]')].map((select) => ({ rowNumber: Number(select.dataset.conflictRow), choice: select.value }));
+      const excludedRows = [...$('#smart-import-preview').querySelectorAll('[data-exclude-import-row]:checked')].map((checkbox) => Number(checkbox.dataset.excludeImportRow));
+      const mustExclude = smartImportCurrentPreview.rows.filter((row) => row.action === 'INVALID' || (row.action === 'CONFLICT' && !row.matches?.length));
+      if (mustExclude.some((row) => !excludedRows.includes(row.rowNumber))) throw new Error('Perbaiki data invalid atau centang Keluarkan baris ini dari impor.');
+      const fieldActions = [...$('#smart-import-preview').querySelectorAll('[data-field-action-row]')].map((select) => ({ rowNumber: Number(select.dataset.fieldActionRow), field: select.dataset.field, action: select.value }));
+      if (conflicts.some((item) => !item.choice)) throw new Error('Pilih undangan existing atau keluarkan setiap konflik.');
+      if (mustExclude.length
+        && !window.confirm('Baris invalid atau konflik duplikat yang dipilih akan dikeluarkan dari impor. Lanjutkan?')) throw new Error('Impor dibatalkan.');
+      const resolvedExpected = smartImportCurrentPreview.rows.map((row) => {
+        const choice = conflicts.find((item) => item.rowNumber === row.rowNumber);
+        let guestUuid = row.guestUuid || null;
+        let changes = row.changes || null;
+        let existingPic = row.picExisting || '';
+        let existingPhone = row.phoneExisting || '';
+        let action = excludedRows.includes(row.rowNumber) ? 'EXCLUDED' : row.action;
+        if (choice && row.action === 'CONFLICT' && choice.choice === 'exclude') return ['EXCLUDED', null, null];
+        if (choice && row.action === 'CONFLICT') {
+          const match = row.matches?.find((item) => item.id === choice.choice);
+          guestUuid = match?.id || null; action = 'UPDATE';
+          existingPic = match?.pic || ''; existingPhone = match?.phoneNumber || '';
+          changes = { pic: row.pic && row.pic !== match?.pic ? { old: match.pic, new: row.pic } : null,
+            phoneNumber: row.phoneNumber && row.phoneNumber !== match?.phoneNumber ? { old: match.phoneNumber || '', new: row.phoneNumber } : null };
+        }
+        if (action === 'UPDATE' || action === 'UNCHANGED') {
+          const selected = Object.fromEntries(fieldActions.filter((item) => item.rowNumber === row.rowNumber).map((item) => [item.field, item.action]));
+          const next = { pic: null, phoneNumber: null };
+          for (const field of ['pic', 'phoneNumber']) {
+            const selection = selected[field] || 'keep';
+            const old = field === 'pic' ? existingPic : existingPhone;
+            const value = selection === 'keep' ? old : selection === 'clear' ? '' : field === 'pic' ? row.pic : row.phoneNumber;
+            next[field] = value !== old ? { old, new: value, action: selection } : null;
+          }
+          changes = next; action = next.pic || next.phoneNumber ? 'UPDATE' : 'UNCHANGED';
+        }
+        return [action, guestUuid, changes];
+      });
+      const expected = smartImportCurrentPreview.rows.map((row) => [row.action, row.guestUuid || null, row.changes || null, row.picExisting ?? null, row.phoneExisting ?? null, row.matches?.map((match) => [match.id, match.guestId, match.phoneNumber || '', match.pic || '']) || []]);
+      const result = await api('/api/admin/guests/import', { method: 'POST', body: JSON.stringify({ ...smartImportPayload, smart: true, resolutions: conflicts, fieldActions, excludedRows, expected, resolvedExpected }) });
+      $('#smart-import-status').textContent = `Selesai: ${result.created.length} baru; ${result.updated.length} diperbarui; ${result.unchanged.length} dilewati; PIC baru ${result.newPics.join(', ') || '0'}; perlu dikirim ulang ${result.resend.join(', ') || '0'}.`;
+      const exportLink = document.createElement('button'); exportLink.type = 'button'; exportLink.className = 'button button-secondary'; exportLink.textContent = 'Ekspor laporan CSV';
+      exportLink.addEventListener('click', async () => {
+        try {
+          const response = await fetch(adminPath('/api/admin/distribution/import-report'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }, body: JSON.stringify(result) });
+          if (!response.ok) throw new Error('Ekspor laporan gagal.');
+          const url = URL.createObjectURL(await response.blob()); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'laporan-impor.csv'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) { $('#smart-import-status').textContent = error.message; }
+      });
+      $('#smart-import-status').append(document.createTextNode(' '), exportLink);
+      smartImportPayload = null; $('#smart-import-file').value = '';
+      $('#smart-import-confirm').disabled = true;
+      $('#smart-import-preview').replaceChildren();
+      button.disabled = true;
+      await Promise.all([loadGuests(), loadDistribution(), loadShortLinks()]);
+    } catch (error) { $('#smart-import-status').textContent = error.message; button.disabled = false; }
   });
   $('#registry-import-confirm').addEventListener('click', async () => {
     if (!registryCsv || !window.confirm('Impor daftar yang telah diperiksa ke registry persisten?')) return;

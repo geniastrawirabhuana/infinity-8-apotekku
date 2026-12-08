@@ -254,6 +254,9 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const xlsxPreview = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: xlsxImport.toString('base64') }, cookie, csrf);
     assert.equal(xlsxPreview.status, 200, await xlsxPreview.clone().text());
     assert.match((await xlsxPreview.json()).csvText, /Excel Preview Guest/u);
+    const smartXlsxPreview = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: buildXlsx([['Nama Perusahaan', 'PIC', 'No Telp'], ['Smart Preview Guest', 'PIC Smart', '08123456789']]).toString('base64'), smartDistribution: true }, cookie, csrf);
+    assert.equal(smartXlsxPreview.status, 200, await smartXlsxPreview.clone().text());
+    assert.match((await smartXlsxPreview.json()).csvText, /Smart Preview Guest/u);
     const legacyWorkbook = SheetJS.utils.book_new();
     SheetJS.utils.book_append_sheet(legacyWorkbook, SheetJS.utils.aoa_to_sheet([['Nama Penerima'], ['Legacy Excel Guest']]), 'Undangan');
     const xlsImport = SheetJS.write(legacyWorkbook, { type: 'buffer', bookType: 'biff8' });
