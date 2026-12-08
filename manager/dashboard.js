@@ -993,11 +993,12 @@
   $('#distribution-next-page').addEventListener('click', () => { distributionPage += 1; void loadDistribution(); });
   $('#distribution-pic-create-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
     const name = $('#distribution-pic-create-name').value.trim(); if (!name) return;
     try {
       const result = await api('/api/admin/distribution/pics', { method: 'POST', body: JSON.stringify({ name }) });
       $('#distribution-pic-master-status').textContent = result.created ? `PIC ${result.pic.pic_name} ditambahkan.` : `PIC ${result.pic.pic_name} sudah terdaftar.`;
-      event.currentTarget.reset(); await loadDistribution();
+      form.reset(); await loadDistribution();
     } catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
   });
   $('#distribution-assign-selected').addEventListener('click', async () => {
