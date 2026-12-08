@@ -218,6 +218,7 @@ test('manager enforces loopback Host and same-origin POST protections', async ()
 test('manager frontend keeps names and tokens only in memory and copies the selected row URL', async () => {
   const source = await fs.readFile(require.resolve('../manager/manager.js'), 'utf8');
   const html = await fs.readFile(require.resolve('../manager/index.html'), 'utf8');
+  const styles = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   const serverSource = await fs.readFile(require.resolve('../scripts/invitation-manager-server.js'), 'utf8');
   const apiSource = await fs.readFile(require.resolve('../lib/invitation-manager-server.js'), 'utf8');
   assert.match(source, /copyUrl\(item\.invitationUrl\)/u);
@@ -234,6 +235,13 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(source, /distributionPics = Array\.isArray\(distribution\.pics\)/u);
   assert.match(source, /distributionPic: assignment\.pic/u);
   assert.match(source, /distributionPic: distributionPic \|\| ''/u);
+  assert.match(source, /saveButton\.disabled = true/u);
+  assert.match(source, /finally \{ saveButton\.disabled = false/u);
+  assert.match(html, /class="single-field single-name-field"/u);
+  assert.match(html, /id="single-new-pic-wrap" class="pic-create-row"/u);
+  assert.match(styles, /\.single-form\{display:grid;gap:15px\}/u);
+  assert.match(styles, /\.pic-create-row:not\(\[hidden\]\)\{display:grid/u);
+  assert.match(styles, /@media\(max-width:760px\)\{\.single-form\{gap:13px\}/u);
   assert.match(html, /class="import-file-row"/u);
   assert.match(html, /class="slug-option"/u);
   assert.match(source, /button button-secondary table-action row-button/u);

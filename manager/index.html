@@ -51,13 +51,16 @@
     <section class="panel" aria-labelledby="single-title">
       <div class="panel-heading"><span class="step">01</span><div><h2 id="single-title">Tambah penerima</h2><p>ID dibuat otomatis, mulai dari G001.</p></div></div>
       <form id="single-form" class="single-form">
-        <label for="single-name">Nama perusahaan atau penerima</label>
-        <div class="form-row"><input id="single-name" name="guestName" maxlength="240" autocomplete="off" placeholder="Masukkan nama penerima" required><button class="button button-primary" type="submit">Tambah Undangan</button></div>
-        <label for="single-phone">Nomor WhatsApp penerima (opsional)</label>
-        <input id="single-phone" name="phoneNumber" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="Contoh: 081234567890">
-        <label for="single-pic">PIC Distribusi (opsional)</label>
-        <select id="single-pic" name="distributionPic"><option value="">Belum Ditugaskan</option><option value="__new__">Tambah PIC Baru…</option></select>
-        <div id="single-new-pic-wrap" class="pic-create-row" hidden><label for="single-new-pic-name">Nama PIC baru</label><input id="single-new-pic-name" maxlength="160" autocomplete="off"><button id="single-new-pic-save" class="button button-secondary" type="button">Simpan PIC</button><span id="single-new-pic-status" role="status"></span></div>
+        <div class="single-field single-name-field"><label for="single-name">Nama perusahaan atau penerima</label>
+          <div class="form-row"><input id="single-name" name="guestName" maxlength="240" autocomplete="off" placeholder="Masukkan nama penerima" required><button class="button button-primary" type="submit">Tambah Undangan</button></div>
+        </div>
+        <div class="single-field"><label for="single-phone">Nomor WhatsApp penerima (opsional)</label>
+          <input id="single-phone" name="phoneNumber" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="Contoh: 081234567890">
+        </div>
+        <div class="single-field"><label for="single-pic">PIC Distribusi (opsional)</label>
+          <select id="single-pic" name="distributionPic"><option value="">Belum Ditugaskan</option><option value="__new__">Tambah PIC Baru…</option></select>
+          <div id="single-new-pic-wrap" class="pic-create-row" hidden><label for="single-new-pic-name">Nama PIC baru</label><input id="single-new-pic-name" maxlength="160" autocomplete="off" placeholder="Masukkan nama PIC"><button id="single-new-pic-save" class="button button-secondary" type="button">Simpan PIC</button><span id="single-new-pic-status" role="status" aria-live="polite"></span></div>
+        </div>
         <p id="single-preview" class="field-note" aria-live="polite">Nama akan digunakan persis setelah trim dan normalisasi Unicode NFC. Nomor dipakai sebagai tujuan Bagikan WhatsApp.</p>
         <p id="single-error" class="error-message" aria-live="polite"></p>
       </form>
@@ -66,9 +69,10 @@
         <summary>Tambah banyak nama sekaligus</summary>
         <label for="bulk-names">Satu nama per baris</label>
         <textarea id="bulk-names" rows="5" placeholder="PT Contoh Pertama&#10;CV Contoh Kedua"></textarea>
-        <label for="bulk-pic">PIC Distribusi untuk seluruh penerima</label>
-        <select id="bulk-pic" name="distributionPic"><option value="">Belum Ditugaskan</option><option value="__new__">Tambah PIC Baru…</option></select>
-        <div id="bulk-new-pic-wrap" class="pic-create-row" hidden><label for="bulk-new-pic-name">Nama PIC baru</label><input id="bulk-new-pic-name" maxlength="160" autocomplete="off"><button id="bulk-new-pic-save" class="button button-secondary" type="button">Simpan PIC</button><span id="bulk-new-pic-status" role="status"></span></div>
+        <div class="bulk-pic-field"><label for="bulk-pic">PIC Distribusi untuk seluruh penerima</label>
+          <select id="bulk-pic" name="distributionPic"><option value="">Belum Ditugaskan</option><option value="__new__">Tambah PIC Baru…</option></select>
+          <div id="bulk-new-pic-wrap" class="pic-create-row" hidden><label for="bulk-new-pic-name">Nama PIC baru</label><input id="bulk-new-pic-name" maxlength="160" autocomplete="off" placeholder="Masukkan nama PIC"><button id="bulk-new-pic-save" class="button button-secondary" type="button">Simpan PIC</button><span id="bulk-new-pic-status" role="status" aria-live="polite"></span></div>
+        </div>
         <div class="toolbar"><button id="preview-bulk" class="button button-secondary" type="button">Pratinjau Nama</button><span id="bulk-count" class="field-note"></span></div>
         <div id="bulk-preview" class="preview-list" hidden></div>
         <button id="add-bulk" class="button button-primary" type="button" disabled>Tambahkan Daftar</button>

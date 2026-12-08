@@ -233,10 +233,13 @@
     return { cancelled: false, pic: pic?.pic_name || '' };
   }
 
-  async function createDistributionPic(selector, input, wrapper, status) {
+  async function createDistributionPic(selector, input, wrapper, status, saveButton) {
     const name = input.value.trim();
     if (!name) { status.textContent = 'Nama PIC wajib diisi.'; return; }
     status.textContent = 'Menyimpan PIC…';
+    saveButton.disabled = true;
+    input.disabled = true;
+    selector.disabled = true;
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
@@ -251,15 +254,16 @@
       wrapper.hidden = true;
       status.textContent = `PIC ${body.pic.pic_name} siap dipilih.`;
     } catch (error) { status.textContent = error.message; }
+    finally { saveButton.disabled = false; input.disabled = false; selector.disabled = false; }
   }
 
   for (const [selectId, wrapId, inputId, saveId, statusId] of [
     ['single-pic', 'single-new-pic-wrap', 'single-new-pic-name', 'single-new-pic-save', 'single-new-pic-status'],
     ['bulk-pic', 'bulk-new-pic-wrap', 'bulk-new-pic-name', 'bulk-new-pic-save', 'bulk-new-pic-status']
   ]) {
-    const selector = $(`#${selectId}`); const wrapper = $(`#${wrapId}`); const input = $(`#${inputId}`); const status = $(`#${statusId}`);
+    const selector = $(`#${selectId}`); const wrapper = $(`#${wrapId}`); const input = $(`#${inputId}`); const status = $(`#${statusId}`); const saveButton = $(`#${saveId}`);
     selector.addEventListener('change', () => { wrapper.hidden = selector.value !== '__new__'; status.textContent = ''; if (!wrapper.hidden) input.focus(); });
-    $(`#${saveId}`).addEventListener('click', () => { void createDistributionPic(selector, input, wrapper, status); });
+    saveButton.addEventListener('click', () => { void createDistributionPic(selector, input, wrapper, status, saveButton); });
   }
 
   function updateActions() {
