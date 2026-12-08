@@ -21,7 +21,7 @@ test('WO-052 preserves the approved invitation shell and three gallery cards', (
   assert.match(app, /renderApprovedAgendaFallback\(\)/u);
   assert.doesNotMatch(app, /timeline-progress|timeline-state|rundown-live-note|Sedang Berlangsung|Akan Datang/u);
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
-  assert.match(css, /animation: rundown-pulse 1\.6s/u);
+  assert.match(css, /animation: rundown-radar-wave 2\.2s cubic-bezier\(\.2, \.65, \.4, 1\) infinite/u);
   assert.match(css, /prefers-reduced-motion: reduce/u);
   assert.doesNotMatch(css, /\.timeline-item\.is-live \.timeline-card/u);
   assert.match(app, /2026-12-30T00:00:00\+08:00/u);
@@ -73,17 +73,34 @@ test('WO-063 adapts the mobile video player shape to portrait or landscape sourc
   assert.match(html, /app\.js\?v=wo067-final-live-rundown-1/u);
 });
 
-test('WO-067 keeps the simulation panel development-only and applies the approved live pulse styles', () => {
+test('WO-067 keeps the simulation development-only and updates approved status colors and radar styles', () => {
   const root = path.join(__dirname, '..');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const refresh = fs.readFileSync(path.join(root, 'scripts/refresh-wo067-preview.js'), 'utf8');
   assert.match(server, /process\.env\.NODE_ENV === 'development'.*data-development-preview="true"/u);
   assert.match(app, /document\.documentElement\.dataset\.developmentPreview !== 'true'/u);
   assert.match(app, /window\.resolveRundownStates\(rundown, rundownOverride, event\.date/u);
   assert.match(app, /setInterval\(updateRundownState, 1_000\)/u);
-  assert.match(styles, /\.timeline-item\.is-live \.timeline-point\s*\{\s*animation: rundown-pulse 1\.6s ease-in-out infinite/u);
-  assert.match(styles, /50% \{ opacity: \.55; \}/u);
+  assert.match(app, /for \(const value of \[1, 10, 60\]\)/u);
+  assert.match(app, /eventAnchor \+ \(Date\.now\(\) - realAnchor\) \* speed/u);
+  for (const label of ['Play', 'Pause', 'Agenda berikutnya', 'Agenda sebelumnya', 'Ulangi simulasi', 'Gunakan waktu server']) assert.ok(app.includes(`textContent = '${label}'`));
+  assert.match(refresh, /url\.hostname !== '127\.0\.0\.1' \|\| url\.port !== '55433'/u);
+  assert.match(refresh, /url\.pathname = '\/infinity8_wo052_demo'/u);
+  assert.match(refresh, /UPDATE website_content_state SET published = \$1::jsonb/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point\s*\{\s*color: var\(--color-primary\);\s*background: var\(--color-white\);[\s\S]*?opacity: 1;\s*animation: none;/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point::before,[\s\S]*?animation: rundown-radar-wave 2\.2s cubic-bezier\(\.2, \.65, \.4, 1\) infinite;/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point::after\s*\{\s*animation-delay: 1\.1s;/u);
+  assert.match(styles, /from \{ opacity: \.7; transform: scale\(\.95\); \}[\s\S]*?to \{ opacity: 0; transform: scale\(1\.8\); \}/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point\s*\{\s*color: var\(--color-primary\);\s*background: var\(--color-white\);/u);
+  assert.match(styles, /\.timeline-item\.is-completed \.timeline-point\s*\{\s*color: var\(--color-white\);\s*background: var\(--color-primary\);\s*border-color: var\(--color-primary\);/u);
+  assert.match(styles, /transition: transform var\(--motion-normal\) var\(--ease-out\), color 350ms var\(--ease-out\), background-color 350ms var\(--ease-out\), border-color 350ms var\(--ease-out\)/u);
+  assert.doesNotMatch(styles, /\.timeline-item:hover \.timeline-point/u);
   assert.match(styles, /prefers-reduced-motion: reduce/u);
+  assert.match(styles, /\.timeline-item\.is-live \.timeline-point::before,[\s\S]*?animation: none;/u);
   assert.doesNotMatch(styles, /\.timeline-item\.is-completed \.timeline-point\s*\{[^}]*animation:/u);
+  assert.match(app, /window\.setInterval\(\(\) => \{\s*if \(document\.visibilityState === 'visible'\) void loadWebsiteContent\(\);\s*\},\s*15_000\)/u);
+  assert.match(app, /const signature = JSON\.stringify\(candidate\);\s*if \(signature === publishedWebsiteContentSignature\) return;/u);
+  assert.match(app, /const rundownRenderSignature = JSON\.stringify\(\{ eventDate: event\.date, startTime: event\.startTime, rundown: content\.rundown \}\);[\s\S]*?else \{\s*updateRundownState\(\);/u);
 });

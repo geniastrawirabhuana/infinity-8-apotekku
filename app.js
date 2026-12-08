@@ -939,6 +939,8 @@ const gallerySection = document.querySelector('#galeri');
 const rundownTimeline = document.querySelector('#rundown-timeline');
 const rundownDescription = document.querySelector('#rundown-description');
 let publishedWebsiteContent = null;
+let publishedWebsiteContentSignature = '';
+let publishedRundownRenderSignature = '';
 let rundownTimer = 0;
 const approvedAgendaNames = [
   'Registrasi barcode, coffee break, dan pembukaan pameran',
@@ -1031,36 +1033,109 @@ function updateRundownState() {
 
 function installRundownDevelopmentSimulator() {
   if (document.documentElement.dataset.developmentPreview !== 'true') return;
+  let playing = false;
+  let speed = 1;
+  let timer = 0;
+  let realAnchor = 0;
+  let eventAnchor = 0;
+  let playButton;
   const panel = document.createElement('details');
   panel.id = 'rundown-dev-simulator';
+  panel.open = true;
   const heading = document.createElement('summary'); heading.textContent = 'Simulasi rundown (development)';
   const label = document.createElement('label'); label.htmlFor = 'rundown-dev-time'; label.textContent = 'Waktu simulasi WITA';
   const input = document.createElement('input'); input.id = 'rundown-dev-time'; input.type = 'datetime-local'; input.step = '60';
   const controls = document.createElement('div'); controls.className = 'rundown-dev-controls';
-  const apply = document.createElement('button'); apply.type = 'button'; apply.textContent = 'Terapkan waktu';
+  const transport = document.createElement('div'); transport.className = 'rundown-dev-transport';
+  playButton = document.createElement('button'); playButton.type = 'button'; playButton.textContent = 'Play';
+  const speedLabel = document.createElement('label'); speedLabel.htmlFor = 'rundown-dev-speed'; speedLabel.textContent = 'Kecepatan';
+  const speedSelect = document.createElement('select'); speedSelect.id = 'rundown-dev-speed';
+  for (const value of [1, 10, 60]) speedSelect.add(new Option(`${value}x`, String(value)));
+  const previous = document.createElement('button'); previous.type = 'button'; previous.textContent = 'Agenda sebelumnya';
+  const next = document.createElement('button'); next.type = 'button'; next.textContent = 'Agenda berikutnya';
+  const repeat = document.createElement('button'); repeat.type = 'button'; repeat.textContent = 'Ulangi simulasi';
   const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'Gunakan waktu server';
   const getWitaInputValue = (timestamp) => {
     const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(timestamp);
     return parts.replace(' ', 'T');
   };
+  const currentSimulationTime = () => playing
+    ? eventAnchor + (Date.now() - realAnchor) * speed
+    : simulatedWitaTimestamp ?? Date.now() + serverClockOffset;
+  const setSimulationTime = (timestamp, syncInput = true) => {
+    simulatedWitaTimestamp = timestamp;
+    if (playing) { eventAnchor = timestamp; realAnchor = Date.now(); }
+    if (syncInput) input.value = getWitaInputValue(timestamp);
+    updateCountdown();
+    updateRundownState();
+  };
+  const pause = () => {
+    if (playing) setSimulationTime(currentSimulationTime());
+    playing = false;
+    if (timer) window.clearInterval(timer);
+    timer = 0;
+    playButton.textContent = 'Play';
+    playButton.setAttribute('aria-pressed', 'false');
+  };
+  const tick = () => setSimulationTime(currentSimulationTime());
+  const play = () => {
+    if (playing) { pause(); return; }
+    eventAnchor = currentSimulationTime();
+    realAnchor = Date.now();
+    playing = true;
+    playButton.textContent = 'Pause';
+    playButton.setAttribute('aria-pressed', 'true');
+    timer = window.setInterval(tick, 250);
+  };
+  const agendaTimes = () => (publishedWebsiteContent?.rundown || [])
+    .filter((item) => item.visible !== false)
+    .slice().sort((a, b) => a.start.localeCompare(b.start))
+    .map((item) => ({ item, start: Date.parse(`${publishedWebsiteContent.event.date}T${item.start}:00+08:00`), end: Date.parse(`${publishedWebsiteContent.event.date}T${item.end}:00+08:00`) }));
+  const stepAgenda = (direction) => {
+    const agenda = agendaTimes();
+    if (!agenda.length) return;
+    const now = currentSimulationTime();
+    const states = window.resolveRundownStates(publishedWebsiteContent.rundown, publishedWebsiteContent.rundownOverride, publishedWebsiteContent.event.date, now);
+    let index = agenda.findIndex(({ item }) => states.get(item.id) === 'live');
+    if (index < 0) index = direction > 0
+      ? agenda.findIndex(({ start }) => start > now)
+      : agenda.findLastIndex(({ end }) => end <= now);
+    else index += direction;
+    if (index < 0 || index >= agenda.length) return;
+    setSimulationTime(agenda[index].start + 1_000);
+  };
   input.value = localWitaSimulation?.slice(0, 16) || getWitaInputValue(Date.now() + serverClockOffset);
   const applySimulation = () => {
     const timestamp = Date.parse(`${input.value}:00+08:00`);
     if (!Number.isFinite(timestamp)) return;
-    simulatedWitaTimestamp = timestamp;
-    updateCountdown();
-    updateRundownState();
+    setSimulationTime(timestamp);
   };
-  apply.addEventListener('click', applySimulation);
   input.addEventListener('change', applySimulation);
+  playButton.addEventListener('click', play);
+  speedSelect.addEventListener('change', () => {
+    const now = currentSimulationTime();
+    speed = Number(speedSelect.value) || 1;
+    if (playing) { eventAnchor = now; realAnchor = Date.now(); }
+  });
+  previous.addEventListener('click', () => stepAgenda(-1));
+  next.addEventListener('click', () => stepAgenda(1));
+  repeat.addEventListener('click', () => {
+    pause();
+    const first = agendaTimes()[0];
+    if (!first) return;
+    setSimulationTime(first.start - 60_000);
+    play();
+  });
   reset.addEventListener('click', () => {
+    pause();
     simulatedWitaTimestamp = null;
     input.value = getWitaInputValue(Date.now() + serverClockOffset);
     updateCountdown();
     updateRundownState();
   });
-  controls.append(apply, reset);
-  panel.append(heading, label, input, controls);
+  transport.append(playButton, speedLabel, speedSelect);
+  controls.append(previous, next, repeat, reset);
+  panel.append(heading, label, input, transport, controls);
   document.body.append(panel);
   if (localWitaSimulation) applySimulation();
 }
@@ -1098,7 +1173,13 @@ function applyWebsiteContent(content) {
   document.querySelector('.cover-theme').textContent = cover.theme || '';
   document.querySelector('.cover-tagline').textContent = cover.tagline || '';
 
-  renderRundown(content);
+  const rundownRenderSignature = JSON.stringify({ eventDate: event.date, startTime: event.startTime, rundown: content.rundown });
+  if (rundownRenderSignature !== publishedRundownRenderSignature) {
+    publishedRundownRenderSignature = rundownRenderSignature;
+    renderRundown(content);
+  } else {
+    updateRundownState();
+  }
   if (rundownTimer) window.clearInterval(rundownTimer);
   rundownTimer = window.setInterval(updateRundownState, 1_000);
 
@@ -1173,6 +1254,9 @@ async function loadWebsiteContent() {
       const simulated = Date.parse(`${localWitaSimulation.length === 16 ? `${localWitaSimulation}:00` : localWitaSimulation}+08:00`);
       if (Number.isFinite(simulated)) simulatedWitaTimestamp = simulated;
     }
+    const signature = JSON.stringify(candidate);
+    if (signature === publishedWebsiteContentSignature) return;
+    publishedWebsiteContentSignature = signature;
     applyWebsiteContent(candidate);
   } catch {
     // The HTML contains the last approved fallback content. Keep it visible
@@ -1181,4 +1265,7 @@ async function loadWebsiteContent() {
   }
 }
 void loadWebsiteContent();
+window.setInterval(() => {
+  if (document.visibilityState === 'visible') void loadWebsiteContent();
+}, 15_000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void loadWebsiteContent(); });
