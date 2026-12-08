@@ -17,6 +17,8 @@
   let websiteDraft = null;
   let whatsappDefaultTemplate = '';
   let selectedCaption = null;
+  let whatsappWindow = null;
+  let dashboardEvent = null;
   let resetSummary = null;
   let resetScope = '';
   let resetRequiredExports = [];
@@ -93,7 +95,8 @@
     box.textContent = 'Memuat statistik…';
     try {
       const stats = await api('/api/admin/dashboard');
-      const fields = [['Undangan terdaftar', stats.invitations], ['Total orang hadir', stats.attending], ['RSVP hadir', stats.attending_responses], ['Tidak hadir', stats.not_attending],
+      renderAdminCountdown(stats.event);
+      const fields = [['Undangan terdaftar', stats.invitations], ['URL ditandai terkirim', stats.distribution_sent], ['Belum ditandai terkirim', stats.distribution_not_sent], ['Total orang hadir', stats.attending], ['RSVP hadir', stats.attending_responses], ['Tidak hadir', stats.not_attending],
         ['Belum konfirmasi', stats.unconfirmed], ['Konfirmasi', `${stats.confirmationPercent}%`], ['Total ucapan', stats.messages],
         ['Published', stats.published], ['Pending', stats.pending], ['Hidden', stats.hidden], ['Rejected', stats.rejected],
         ['Deleted', stats.deleted], ['Mode publikasi', stats.publication_mode]];
@@ -105,6 +108,50 @@
       }));
     } catch (error) { box.textContent = error.message; }
   }
+
+  const checkpoints = [
+    ['2026-12-09', '2026-12-11', 'Penyebaran Undangan', 'Periode efektif penyebaran undangan.'],
+    ['2026-12-14', '2026-12-15', 'Follow-up Pertama', 'Pelaksanaan follow-up pertama kepada penerima undangan.'],
+    ['2026-12-21', '2026-12-22', 'Follow-up Kedua', 'Pelaksanaan follow-up kedua kepada penerima undangan.'],
+    ['2026-12-25', '2026-12-25', 'Keputusan Final Peserta Eksternal', 'Finalisasi peserta eksternal.'],
+    ['2026-12-25', '2026-12-25', 'Evaluasi Penambahan Peserta InsanKU', 'Pembahasan penambahan peserta dari InsanKU apabila jumlah peserta belum memadai.']
+  ];
+  function witaDateKey(timestamp = Date.now()) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(timestamp));
+    const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return `${value.year}-${value.month}-${value.day}`;
+  }
+  function renderAdminCountdown(event) {
+    const clock = $('#admin-countdown-clock'); const description = $('#admin-countdown-event'); const list = $('#admin-checkpoint-list');
+    if (!clock || !description || !list) return;
+    dashboardEvent = event;
+    description.textContent = event?.name ? `${event.name} · ${event.date || ''} WITA` : 'Jadwal acara belum tersedia pada CMS published.';
+    updateAdminCountdownClock();
+    const today = witaDateKey(); const formatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+    list.replaceChildren(...checkpoints.map(([start, end, title, detail]) => {
+      const state = today < start ? 'upcoming' : today > end ? 'past' : 'current'; const item = document.createElement('article'); item.className = `checkpoint-item checkpoint-${state}`;
+      const marker = document.createElement('span'); marker.className = 'checkpoint-marker'; marker.setAttribute('aria-hidden', 'true');
+      const content = document.createElement('div'); content.className = 'checkpoint-content'; const range = document.createElement('time'); range.className = 'checkpoint-date';
+      const startDate = new Date(`${start}T12:00:00+08:00`); const endDate = new Date(`${end}T12:00:00+08:00`);
+      range.textContent = start === end ? formatter.format(startDate) : `${formatter.format(startDate)} – ${formatter.format(endDate)}`;
+      const badge = document.createElement('span'); badge.className = 'checkpoint-state'; badge.textContent = state === 'upcoming' ? 'Mendatang' : state === 'current' ? 'Sedang berlangsung' : 'Periode berlalu';
+      const heading = document.createElement('h3'); heading.textContent = title; const copy = document.createElement('p'); copy.textContent = detail;
+      content.append(range, badge, heading, copy); item.append(marker, content); return item;
+    }));
+  }
+  function updateAdminCountdownClock() {
+    const clock = $('#admin-countdown-clock'); if (!clock) return;
+    const target = dashboardEvent?.countdownTarget || (dashboardEvent?.date ? `${dashboardEvent.date}T${dashboardEvent.startTime || '00:00'}:00+08:00` : '');
+    const targetTime = target ? Date.parse(target) : NaN;
+    if (!Number.isFinite(targetTime)) { clock.replaceChildren(Object.assign(document.createElement('p'), { className: 'admin-countdown-empty', textContent: 'Waktu acara belum ditentukan.' })); return; }
+    const seconds = Math.max(0, Math.floor((targetTime - Date.now()) / 1000));
+    const values = [['Hari', Math.floor(seconds / 86400)], ['Jam', Math.floor(seconds / 3600) % 24], ['Menit', Math.floor(seconds / 60) % 60], ['Detik', seconds % 60]];
+    clock.replaceChildren(...values.map(([label, value]) => { const unit = document.createElement('div'); unit.className = 'admin-countdown-unit'; const number = document.createElement('strong'); number.textContent = String(value).padStart(2, '0'); const caption = document.createElement('span'); caption.textContent = label; unit.append(number, caption); return unit; }));
+  }
+  window.setInterval(() => {
+    const clock = $('#admin-countdown-clock'); if (!clock || $('#dashboard-overview').hidden) return;
+    updateAdminCountdownClock();
+  }, 1000);
 
   async function loadRsvp() {
     const box = $('#dashboard-rsvp-list'); box.textContent = 'Memuat RSVP…';
@@ -174,7 +221,7 @@
         actionButton('Edit', editDistributionContact);
         actionButton('Preview Caption', (guest) => showDistributionCaption(guest));
         actionButton('Salin Caption', (guest) => copyText(guest.caption || '').then(() => { $('#distribution-status').textContent = 'Caption disalin.'; }), !item.caption);
-        actionButton('Salin URL', (guest) => copyText(guest.invitation_url || '').then(() => { $('#distribution-status').textContent = 'URL disalin.'; }), !item.invitation_url);
+        actionButton('Salin URL', (guest) => copyDistributionUrl(guest, $('#distribution-status')), !item.invitation_url);
         actionButton('Bagikan WhatsApp', (guest) => shareDistribution(guest), !item.share_url);
         actionButton(item.distribution_status === 'sent' ? 'Batalkan Terkirim' : 'Tandai Terkirim', (guest) => setDistributionSent(guest, item.distribution_status !== 'sent'));
         tr.append(checkCell, company, contact, pic, statusCell, actions); return tr;
@@ -239,10 +286,38 @@
     $('#whatsapp-caption-fallback').hidden = !item.caption;
     $('#whatsapp-caption-dialog').showModal();
   }
-  function shareDistribution(item) {
-    const popup = window.open('about:blank', '_blank');
-    if (!popup) { $('#distribution-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
-    popup.opener = null; popup.location.replace(createWhatsAppShareUrl(item.phone_number, item.caption));
+  async function shareDistribution(item) {
+    if (whatsappWindow?.closed) whatsappWindow = null;
+    try {
+      const target = createWhatsAppShareUrl(item.phone_number, item.caption);
+      if (whatsappWindow) whatsappWindow.location.replace(target);
+      else whatsappWindow = window.open(target, 'infinity8-whatsapp');
+      if (!whatsappWindow) { $('#distribution-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return false; }
+      whatsappWindow.opener = null;
+      const marked = await markDistributionActivity(item, 'whatsapp_open', $('#distribution-status'));
+      if (marked) $('#distribution-status').textContent = `Chat WhatsApp dibuka untuk ${item.guest_name}. Tidak ada pesan yang dikirim otomatis.`;
+      return true;
+    } catch (error) { $('#distribution-status').textContent = `Chat WhatsApp gagal dibuka: ${error.message}`; return false; }
+  }
+  async function copyDistributionUrl(item, statusElement) {
+    try {
+      await copyText(item.invitation_url || '');
+      await markDistributionActivity(item, 'copy_url', statusElement, false);
+      statusElement.textContent = `URL undangan ${item.guest_name} berhasil disalin. Status ditandai Terkirim sebagai penanda operasional internal.`;
+    } catch (error) {
+      statusElement.textContent = error.message === 'Clipboard tidak tersedia.' ? 'URL gagal disalin; status undangan tidak diubah.' : `URL disalin, tetapi status belum tersimpan: ${error.message}`;
+    }
+  }
+  async function markDistributionActivity(item, source, statusElement, showFailure = true) {
+    try {
+      await api('/api/admin/distribution/status', { method: 'PATCH', body: JSON.stringify({ ids: [item.id], sent: true, source }) });
+      await Promise.all([loadDistribution(), loadOverview()]);
+      return true;
+    } catch (error) {
+      if (showFailure && statusElement) statusElement.textContent = `Chat WhatsApp terbuka, tetapi status belum tersimpan: ${error.message}`;
+      if (!showFailure) throw error;
+      return false;
+    }
   }
   async function setDistributionSent(item, sent) {
     const question = sent ? `Konfirmasi pesan undangan ${item.guest_name} sudah benar-benar dikirim?` : `Batalkan status terkirim untuk ${item.guest_name}?`;
@@ -299,7 +374,7 @@
         const statusCell = document.createElement('td'); statusCell.append(badge, document.createElement('br'), document.createTextNode(date(item.expires_at)));
         const link = document.createElement('a'); link.href = item.invitation_url; link.textContent = new URL(item.invitation_url).pathname; link.title = item.invitation_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
         const urlCell = document.createElement('td'); urlCell.className = 'short-link-url';
-        const copyUrlButton = document.createElement('button'); copyUrlButton.type = 'button'; copyUrlButton.className = 'table-action'; copyUrlButton.textContent = 'Salin URL'; copyUrlButton.addEventListener('click', async () => { try { await copyText(item.invitation_url); $('#short-links-status').textContent = `URL ${item.guest_id} disalin.`; } catch (error) { $('#short-links-status').textContent = error.message; } });
+      const copyUrlButton = document.createElement('button'); copyUrlButton.type = 'button'; copyUrlButton.className = 'table-action'; copyUrlButton.textContent = 'Salin URL'; copyUrlButton.addEventListener('click', () => { void copyDistributionUrl({ ...item, id: item.guest_uuid }, $('#short-links-status')); });
         urlCell.append(link, copyUrlButton);
         const actions = document.createElement('td');
         const actionMenu = document.createElement('select'); actionMenu.className = 'short-link-action-menu'; actionMenu.setAttribute('aria-label', `Tindakan ${item.guest_name}`); actionMenu.add(new Option('Tindakan…', '')); actionMenu.add(new Option('Edit Nama', 'rename')); actionMenu.add(new Option('Ubah Masa Berlaku', 'expiry')); actionMenu.add(new Option('Hapus', 'delete'));
@@ -313,7 +388,7 @@
         const captionMenu = document.createElement('details'); captionMenu.className = 'caption-action-menu'; const captionToggle = document.createElement('summary'); captionToggle.textContent = 'Caption'; captionMenu.append(captionToggle);
         for (const [label, action] of [['Preview Caption', 'preview'], ['Salin Caption', 'copy'], ['Bagikan WhatsApp', 'share']]) {
           const button = document.createElement('button'); button.type = 'button'; button.className = 'table-action'; button.textContent = label;
-          button.addEventListener('click', (event) => { void handleCaptionAction(item.guest_id, action, event.currentTarget); });
+          button.addEventListener('click', (event) => { void handleCaptionAction(item, action, event.currentTarget); });
           captionMenu.append(button);
         }
         actions.append(captionMenu);
@@ -374,16 +449,16 @@
     $('#short-link-edit-status').textContent = ''; dialog.showModal(); input.focus();
   }
 
-  async function handleCaptionAction(guestId, action, button) {
-    const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
+  async function handleCaptionAction(item, action, button) {
+    const popup = action === 'share' ? (whatsappWindow?.closed ? (whatsappWindow = null) : whatsappWindow) || (whatsappWindow = window.open('about:blank', 'infinity8-whatsapp')) : null;
     if (action === 'share' && !popup) { $('#short-links-status').textContent = 'Browser memblokir tab WhatsApp. Gunakan Salin Caption & Buka Chat Tujuan dari preview.'; return; }
     if (popup) popup.opener = null;
     button.disabled = true;
     try {
-      const result = await loadCaption(guestId);
+      const result = await loadCaption(item.guest_id);
       const invitation = result.invitations[0];
       if (!invitation) throw new Error('Data undangan tidak ditemukan.');
-      selectedCaption = invitation;
+      selectedCaption = { ...invitation, id: item.guest_uuid, guest_id: item.guest_id };
       if (action === 'preview') {
         $('#whatsapp-caption-warning').textContent = invitation.warning || `Caption untuk ${invitation.guest_name}.`;
         $('#whatsapp-caption-body').textContent = invitation.caption || '';
@@ -398,8 +473,12 @@
       } else if (action === 'copy') {
         await copyText(invitation.caption);
         $('#short-links-status').textContent = `Caption ${invitation.guest_name} disalin.`;
-      } else popup.location.replace(createWhatsAppShareUrl(invitation.phone_number, invitation.caption));
-    } catch (error) { popup?.close(); $('#short-links-status').textContent = error.message; }
+      } else {
+        popup.location.replace(createWhatsAppShareUrl(invitation.phone_number, invitation.caption));
+        const marked = await markDistributionActivity({ id: item.guest_uuid, guest_name: invitation.guest_name }, 'whatsapp_open', $('#short-links-status'));
+        if (marked) $('#short-links-status').textContent = `Chat WhatsApp dibuka untuk ${invitation.guest_name}. Tidak ada pesan yang dikirim otomatis.`;
+      }
+    } catch (error) { $('#short-links-status').textContent = error.message; }
     finally { button.disabled = false; }
   }
 
@@ -924,18 +1003,27 @@
     try { await copyText(selectedCaption.caption); $('#whatsapp-caption-warning').textContent = 'Caption berhasil disalin.'; }
     catch { $('#whatsapp-caption-warning').textContent = 'Browser tidak mengizinkan clipboard. Pilih dan salin teks secara manual.'; }
   });
-  $('#whatsapp-caption-share').addEventListener('click', () => {
+  $('#whatsapp-caption-share').addEventListener('click', async () => {
     if (!selectedCaption?.share_url) return;
-    const popup = window.open(createWhatsAppShareUrl(selectedCaption.phone_number, selectedCaption.caption), '_blank');
-    if (!popup) $('#whatsapp-caption-warning').textContent = 'Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.';
-    else popup.opener = null;
+    if (whatsappWindow?.closed) whatsappWindow = null;
+    if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
+    if (!whatsappWindow) { $('#whatsapp-caption-warning').textContent = 'Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
+    try {
+      whatsappWindow.opener = null; whatsappWindow.location.replace(createWhatsAppShareUrl(selectedCaption.phone_number, selectedCaption.caption));
+      const marked = await markDistributionActivity({ id: selectedCaption.id, guest_name: selectedCaption.guest_name }, 'whatsapp_open', $('#whatsapp-caption-warning'));
+      if (marked) $('#whatsapp-caption-warning').textContent = `Chat WhatsApp dibuka untuk ${selectedCaption.guest_name}. Tidak ada pesan yang dikirim otomatis.`;
+    } catch (error) { $('#whatsapp-caption-warning').textContent = `Chat terbuka, tetapi status belum tersimpan: ${error.message}`; }
   });
   $('#whatsapp-caption-fallback')?.addEventListener('click', async () => {
     if (!selectedCaption?.caption) return;
     try {
       await copyText(selectedCaption.caption);
-      window.open(buildWhatsAppUrl(selectedCaption.phone_number), '_blank', 'noopener');
-      $('#whatsapp-caption-warning').textContent = 'Caption disalin. Tempelkan ke composer WhatsApp.';
+      if (whatsappWindow?.closed) whatsappWindow = null;
+      if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
+      if (!whatsappWindow) throw new Error('Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.');
+      whatsappWindow.opener = null; whatsappWindow.location.replace(buildWhatsAppUrl(selectedCaption.phone_number));
+      const marked = await markDistributionActivity({ id: selectedCaption.id, guest_name: selectedCaption.guest_name }, 'whatsapp_open', $('#whatsapp-caption-warning'));
+      if (marked) $('#whatsapp-caption-warning').textContent = `Chat WhatsApp dibuka untuk ${selectedCaption.guest_name}; caption sudah disalin untuk ditempel manual.`;
     } catch (error) { $('#whatsapp-caption-warning').textContent = error.message; }
   });
   document.querySelectorAll('[data-whatsapp-export]').forEach((button) => button.addEventListener('click', async () => {
@@ -1025,11 +1113,13 @@
   });
   $('#distribution-next-send').addEventListener('click', async () => {
     try {
+      if (whatsappWindow?.closed) whatsappWindow = null;
+      if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
+      if (!whatsappWindow) { $('#distribution-status').textContent = 'Browser memblokir tab WhatsApp. Izinkan pop-up lalu coba lagi.'; return; }
       const params = new URLSearchParams({ pic: $('#distribution-pic-filter').value, status: 'not_sent', search: $('#distribution-search').value.trim(), limit: '1' });
       const { invitations } = await api(`/api/admin/distribution?${params}`); const next = invitations[0];
-      if (!next) { $('#distribution-status').textContent = 'Tidak ada undangan belum dikirim untuk filter ini.'; return; }
-      shareDistribution(next);
-      $('#distribution-status').textContent = `Composer WhatsApp dibuka untuk ${next.guest_name}. Konfirmasi status setelah pesan benar-benar dikirim.`;
+      if (!next) { whatsappWindow.document.body.textContent = 'Tidak ada undangan yang menunggu pada filter ini.'; $('#distribution-status').textContent = 'Tidak ada undangan belum dikirim untuk filter ini.'; return; }
+      await shareDistribution(next);
     } catch (error) { $('#distribution-status').textContent = error.message; }
   });
   document.querySelectorAll('[data-distribution-export]').forEach((button) => button.addEventListener('click', async () => {
@@ -1067,6 +1157,7 @@
     show('distribution');
     document.querySelector('#smart-import-file')?.focus();
   });
+  window.addEventListener('manager-distribution-refresh', () => { void loadOverview(); if (!$('#dashboard-distribution').hidden) void loadDistribution(); });
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-admin-view]');
     if (button) {

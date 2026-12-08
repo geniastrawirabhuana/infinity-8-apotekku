@@ -19,6 +19,7 @@
   let csrfToken = '';
   let authGeneration = 0;
   let configurationError = '';
+  let whatsappWindow = null;
 
   const $ = (selector) => document.querySelector(selector);
   const singleForm = $('#single-form');
@@ -672,7 +673,7 @@
       const actions = document.createElement('td');
       actions.className = 'row-actions';
       if (item.invitationUrl) {
-        actions.append(createRowButton('Salin URL', () => copyUrl(item.invitationUrl), isGenerating));
+        actions.append(createRowButton('Salin URL', () => copyUrl(item), isGenerating));
         for (const [label, action] of [['Preview Caption', 'preview'], ['Salin Caption', 'copy'], ['Bagikan WhatsApp', 'share']]) {
           actions.append(createRowButton(label, (event) => { void handleCaptionAction(item, action, event.currentTarget); }, isGenerating));
         }
@@ -686,7 +687,7 @@
   }
 
   async function handleCaptionAction(item, action, button) {
-    const popup = action === 'share' ? window.open('about:blank', '_blank') : null;
+    const popup = action === 'share' ? (whatsappWindow?.closed ? (whatsappWindow = null) : whatsappWindow) || (whatsappWindow = window.open('about:blank', 'infinity8-whatsapp')) : null;
     if (action === 'share' && !popup) { showToast('Browser memblokir tab WhatsApp. Izinkan pop-up atau salin caption secara manual.'); return; }
     if (popup) popup.opener = null;
     button.disabled = true;
@@ -704,13 +705,17 @@
         $('#whatsapp-caption-copy').disabled = !caption.caption;
         $('#whatsapp-caption-share').disabled = !caption.share_url;
         $('#whatsapp-caption-share').dataset.phone = caption.phone_number || '';
+        $('#whatsapp-caption-share').dataset.guestUuid = item.guestUuid || '';
+        $('#whatsapp-caption-share').dataset.guestName = item.guestName || caption.guest_name || '';
         $('#whatsapp-caption-fallback').hidden = !caption.caption;
         $('#whatsapp-caption-dialog').showModal();
       } else if (action === 'copy') { await copyText(caption.caption); showToast('Caption berhasil disalin.'); }
       else {
         popup.location.replace(createWhatsAppShareUrl(caption.phone_number, caption.caption));
+        await markDistributionActivity(item, 'whatsapp_open');
+        showToast(`Chat WhatsApp dibuka untuk ${item.guestName}. Tidak ada pesan yang dikirim otomatis.`);
       }
-    } catch (error) { popup?.close(); showToast(error.message); }
+    } catch (error) { showToast(error.message); }
     finally { button.disabled = false; }
   }
 
@@ -721,8 +726,12 @@
       const phone = $('#whatsapp-caption-share').dataset.phone || '';
       const url = new URL('https://web.whatsapp.com/send');
       if (phone) url.searchParams.set('phone', phone);
-      window.open(url.toString(), '_blank', 'noopener');
-      showToast('Caption disalin. Tempelkan ke composer WhatsApp.');
+      if (whatsappWindow?.closed) whatsappWindow = null;
+      if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
+      if (!whatsappWindow) throw new Error('Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.');
+      whatsappWindow.opener = null; whatsappWindow.location.replace(url.toString());
+      await markDistributionActivity({ guestUuid: $('#whatsapp-caption-share').dataset.guestUuid }, 'whatsapp_open');
+      showToast(`Chat WhatsApp dibuka untuk ${$('#whatsapp-caption-share').dataset.guestName}. Tempelkan caption secara manual.`);
     } catch (error) { showToast(error.message); }
   });
 
@@ -735,12 +744,24 @@
     return url.toString();
   }
 
-  async function copyUrl(url) {
+  async function markDistributionActivity(item, source) {
+    if (!item?.guestUuid) throw new Error('ID undangan tidak tersedia untuk memperbarui status distribusi.');
+    const response = await fetch(Core.adminPath('/api/admin/distribution/status'), { method: 'PATCH', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }, body: JSON.stringify({ ids: [item.guestUuid], sent: true, source }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || 'Status belum tersimpan.');
+    window.dispatchEvent(new Event('manager-distribution-refresh'));
+    return body;
+  }
+
+  async function copyUrl(item) {
     try {
-      await copyText(url);
-      showToast('URL berhasil disalin.');
-    } catch {
-      showToast('Browser tidak mengizinkan penyalinan. Pilih URL secara manual.');
+      await copyText(item.invitationUrl);
+      if (!item.guestUuid) throw new Error('URL disalin, tetapi ID undangan tidak tersedia untuk memperbarui status.');
+      await markDistributionActivity(item, 'copy_url');
+      showToast(`URL berhasil disalin. ${item.guestName} ditandai Terkirim sebagai penanda operasional internal.`);
+      window.dispatchEvent(new Event('manager-distribution-refresh'));
+    } catch (error) {
+      showToast(error.message === 'Clipboard tidak tersedia.' ? 'URL gagal disalin; status undangan tidak diubah.' : error.message || 'Penyalinan gagal.');
     }
   }
 

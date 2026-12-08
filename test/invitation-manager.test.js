@@ -222,7 +222,9 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   const styles = await fs.readFile(require.resolve('../manager/manager.css'), 'utf8');
   const serverSource = await fs.readFile(require.resolve('../scripts/invitation-manager-server.js'), 'utf8');
   const apiSource = await fs.readFile(require.resolve('../lib/invitation-manager-server.js'), 'utf8');
-  assert.match(source, /copyUrl\(item\.invitationUrl\)/u);
+  assert.match(source, /copyUrl\(item\)/u);
+  assert.match(source, /distribution\/status/u);
+  assert.match(source, /infinity8-whatsapp/u);
   assert.match(source, /navigator\.clipboard\.writeText\(value\)/u);
   assert.match(source, /textContent\s*=/u);
   assert.doesNotMatch(source, /localStorage|sessionStorage|innerHTML|INVITATION_TOKEN_SECRET/u);
@@ -239,6 +241,15 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(dashboardSource, /const mutating = !\['GET', 'HEAD'\]\.includes\(method\)/u);
   assert.match(dashboardSource, /mutating \? \{ 'X-CSRF-Token': csrfToken \} : \{\}/u);
   assert.match(dashboardSource, /method: 'DELETE', body: '\{\}'/u);
+  assert.match(dashboardSource, /renderAdminCountdown\(stats\.event\)/u);
+  assert.match(dashboardSource, /Keputusan Final Peserta Eksternal/u);
+  assert.match(dashboardSource, /Evaluasi Penambahan Peserta InsanKU/u);
+  assert.match(dashboardSource, /copyDistributionUrl\(guest, \$\('#distribution-status'\)\)/u);
+  assert.match(dashboardSource, /infinity8-whatsapp/u);
+  assert.match(dashboardSource, /await shareDistribution\(next\)/u);
+  assert.match(dashboardSource, /'whatsapp_open'/u);
+  assert.match(dashboardSource, /'copy_url'/u);
+  assert.match(styles, /\.checkpoint-current/u);
   assert.match(source, /saveButton\.disabled = true/u);
   assert.match(source, /finally \{ saveButton\.disabled = false/u);
   assert.match(html, /class="single-field single-name-field"/u);
