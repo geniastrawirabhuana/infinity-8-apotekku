@@ -206,7 +206,19 @@
         try { await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'PATCH', body: JSON.stringify({ active: !pic.is_active }) }); await loadDistribution(); }
         catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
       });
-      actions.append(edit, toggle); tr.append(name, status, assigned, sent, pending, progress, actions); return tr;
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'table-action table-action-danger'; remove.textContent = 'Hapus';
+      remove.title = pic.total ? 'PIC yang memiliki undangan hanya dapat dinonaktifkan.' : 'Hapus PIC tanpa undangan.';
+      remove.disabled = pic.total > 0;
+      remove.addEventListener('click', async () => {
+        if (!window.confirm(`Hapus PIC ${pic.pic_name} secara permanen? PIC yang memiliki riwayat undangan harus dinonaktifkan.`)) return;
+        remove.disabled = true;
+        try {
+          await api(`/api/admin/distribution/pics/${pic.id}`, { method: 'DELETE' });
+          $('#distribution-pic-master-status').textContent = `PIC ${pic.pic_name} dihapus.`;
+          await loadDistribution();
+        } catch (error) { $('#distribution-pic-master-status').textContent = error.message; remove.disabled = pic.total > 0; }
+      });
+      actions.append(edit, toggle, remove); tr.append(name, status, assigned, sent, pending, progress, actions); return tr;
     });
     const box = $('#distribution-pic-master-list');
     box.replaceChildren(rows.length ? makeTable(['PIC', 'Status', 'Undangan', 'Terkirim', 'Belum dikirim', 'Progress', 'Aksi'], rows) : document.createTextNode('Belum ada PIC terdaftar.'));

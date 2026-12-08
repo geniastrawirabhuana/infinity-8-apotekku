@@ -77,6 +77,13 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.match(await distributionTemplate.text(), /^Nama Perusahaan,PIC,No Telp/u);
     const picMasterA = await request('/api/admin/distribution/pics', 'GET', undefined, cookie);
     let picA = (await picMasterA.json()).pics.find((pic) => pic.pic_name === 'PIC Internal A');
+    const emptyPicName = `PIC Empty ${crypto.randomBytes(4).toString('hex')}`;
+    const emptyPicResponse = await request('/api/admin/distribution/pics', 'POST', { name: emptyPicName }, cookie, csrf);
+    const emptyPic = (await emptyPicResponse.json()).pic;
+    const deletedEmptyPic = await request(`/api/admin/distribution/pics/${emptyPic.id}`, 'DELETE', {}, cookie, csrf);
+    assert.equal(deletedEmptyPic.status, 200);
+    assert.deepEqual(await deletedEmptyPic.json(), { deleted: true, id: emptyPic.id, name: emptyPicName });
+    assert.equal((await request(`/api/admin/distribution/pics/${emptyPic.id}`, 'DELETE', {}, cookie, csrf)).status, 404);
     if (!picA) {
       const createdPic = await request('/api/admin/distribution/pics', 'POST', { name: 'PIC Internal A' }, cookie, csrf);
       picA = (await createdPic.json()).pic;
@@ -112,6 +119,9 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     assert.equal(afterRename.invitations[0].distribution_pic, uniquePicName);
     const disabledPic = await request(`/api/admin/distribution/pics/${picC.id}`, 'PATCH', { active: false }, cookie, csrf);
     assert.equal(disabledPic.status, 200);
+    const deleteAssignedPic = await request(`/api/admin/distribution/pics/${picC.id}`, 'DELETE', {}, cookie, csrf);
+    assert.equal(deleteAssignedPic.status, 409);
+    assert.match((await deleteAssignedPic.json()).error, /riwayat undangan dan tidak dapat dihapus/u);
     const reenabledPic = await request(`/api/admin/distribution/pics/${picC.id}`, 'PATCH', { active: true }, cookie, csrf);
     assert.equal(reenabledPic.status, 200);
     const picStates = (await (await request('/api/admin/distribution/pics', 'GET', undefined, cookie)).json()).pics;

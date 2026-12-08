@@ -20,6 +20,9 @@
 .pic-create-row>.button{grid-column:2;grid-row:2;min-height:42px}
 .pic-create-row>[role="status"]{grid-column:1/-1;min-height:0;margin:0;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .pic-create-row>[role="status"]:not(:empty){padding-top:2px}
+.table-action-danger{color:#a51e30;border-color:#f0c9d0}
+.table-action-danger:hover{color:#8e1728;border-color:#dfaab3;background:#fff5f6}
+.table-action-danger:disabled{color:var(--muted);border-color:var(--line);background:#f7f8fa}
 .bulk-pic-field{margin-top:12px}
 .bulk-pic-field .pic-create-row{margin-bottom:4px}
 @media(max-width:760px){.single-form{gap:13px}.single-name-field .form-row{flex-direction:column;align-items:stretch}.single-name-field .form-row button{width:100%;min-height:44px}.pic-create-row:not([hidden]){grid-template-columns:minmax(0,1fr)}.pic-create-row>label,.pic-create-row>input,.pic-create-row>.button,.pic-create-row>[role="status"]{grid-column:1}.pic-create-row>.button{grid-row:auto;width:100%}}
