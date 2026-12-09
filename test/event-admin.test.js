@@ -28,6 +28,67 @@ test('admin session expires and invalid signed cookie is rejected', () => {
   assert.equal(auth.parseCookie(cookie), null);
 });
 
+test('admin sessions slide on valid activity but expire at the seven day absolute limit', () => {
+  let clock = now;
+  const auth = createManagerAuth({ username: 'sliding-test-admin', passwordHash: hashPassword('synthetic-sliding-password-32'), sessionSecret, now: () => clock });
+  const session = auth.createSession();
+  const cookie = `__Host-infinity8_manager=${session.cookieValue}`;
+  assert.equal(session.expiresAt - session.createdAt, 24 * 60 * 60 * 1000);
+  assert.equal(session.absoluteExpiresAt - session.createdAt, 7 * 24 * 60 * 60 * 1000);
+
+  for (let day = 1; day <= 7; day += 1) {
+    clock = session.createdAt + day * 23 * 60 * 60 * 1000;
+    const active = auth.parseCookie(cookie);
+    assert.ok(active, `session should remain active at simulated hour ${day * 23}`);
+    const refreshed = auth.touchSession(active);
+    assert.ok(refreshed);
+    assert.ok(refreshed.expiresAt <= session.absoluteExpiresAt);
+    assert.equal(refreshed.maxAgeSeconds, Math.ceil((refreshed.expiresAt - clock) / 1000));
+  }
+  clock = session.absoluteExpiresAt;
+  assert.equal(auth.parseCookie(cookie), null, 'activity cannot extend beyond the absolute lifetime');
+
+  let idleClock = now;
+  const idleAuth = createManagerAuth({ username: 'idle-test-admin', passwordHash: hashPassword('synthetic-idle-password-32'), sessionSecret, now: () => idleClock });
+  const idleSession = idleAuth.createSession();
+  idleClock += 24 * 60 * 60 * 1000 - 1;
+  assert.ok(idleAuth.parseCookie(`__Host-infinity8_manager=${idleSession.cookieValue}`));
+  idleClock += 1;
+  assert.equal(idleAuth.parseCookie(`__Host-infinity8_manager=${idleSession.cookieValue}`), null, 'cookie validation alone does not refresh idle timeout');
+});
+
+test('session cookie lifetime is 24 hours, heartbeat does not slide it, valid admin status does', async () => {
+  let clock = now;
+  const username = `sliding-cookie-${crypto.randomBytes(8).toString('hex')}`;
+  const password = 'synthetic-cookie-session-password-32';
+  const server = createPublicInvitationManagerServer({ pool: null, secret, publicBaseUrl: 'http://localhost:3000', username,
+    passwordHash: hashPassword(password), sessionSecret, now: () => clock });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const request = (path, method = 'GET', body, cookie) => fetch(origin + path, { method,
+    headers: { Origin: origin, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  try {
+    const login = await request('/api/auth/login', 'POST', { username, password });
+    assert.equal(login.status, 200);
+    assert.match(login.headers.get('set-cookie'), /Max-Age=86400/u);
+    const cookie = login.headers.get('set-cookie').split(';', 1)[0];
+    clock += 23 * 60 * 60 * 1000;
+    const heartbeat = await request('/api/auth/session', 'GET', undefined, cookie);
+    assert.equal(heartbeat.status, 200);
+    assert.equal(heartbeat.headers.get('set-cookie'), null);
+    const activity = await request('/api/status', 'GET', undefined, cookie);
+    assert.equal(activity.status, 200);
+    assert.match(activity.headers.get('set-cookie'), /Max-Age=86400/u);
+    clock += 24 * 60 * 60 * 1000 - 1;
+    assert.equal((await request('/api/auth/session', 'GET', undefined, cookie)).status, 200);
+    clock += 1;
+    assert.equal((await request('/api/auth/session', 'GET', undefined, cookie)).status, 401);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('administrator credential version invalidates old sessions and accepts only the replacement password', async () => {
   const auth = createManagerAuth({ username: 'rotation-test-admin', passwordHash: hashPassword('synthetic-initial-password-32'), sessionSecret });
   const session = auth.createSession();

@@ -20,6 +20,7 @@
   let whatsappWindow = null;
   let dashboardEvent = null;
   let dashboardEventState = 'loading';
+  let renderedCheckpointDate = '';
   let resetSummary = null;
   let resetScope = '';
   let resetRequiredExports = [];
@@ -149,6 +150,7 @@
     const list = $('#admin-checkpoint-list');
     if (!list) return;
     const today = witaDateKey(); const formatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+    renderedCheckpointDate = today;
     list.replaceChildren(...checkpoints.map(([start, end, title, detail]) => {
       const state = today < start ? 'upcoming' : today > end ? 'past' : 'current'; const item = document.createElement('article'); item.className = `checkpoint-item checkpoint-${state}`;
       const marker = document.createElement('span'); marker.className = 'checkpoint-marker'; marker.setAttribute('aria-hidden', 'true');
@@ -172,6 +174,7 @@
     clock.replaceChildren(...values.map(([label, value]) => { const unit = document.createElement('div'); unit.className = 'admin-countdown-unit'; const number = document.createElement('strong'); number.textContent = String(value).padStart(2, '0'); const caption = document.createElement('span'); caption.textContent = label; unit.append(number, caption); return unit; }));
   }
   window.setInterval(() => {
+    if (witaDateKey() !== renderedCheckpointDate) renderAdminCheckpoints();
     const clock = $('#admin-countdown-clock'); if (!clock || $('#dashboard-overview').hidden) return;
     updateAdminCountdownClock();
   }, 1000);
@@ -231,11 +234,8 @@
       const oldValue = picFilter.value;
       picFilter.replaceChildren(new Option('Semua PIC', 'all'), new Option('Belum Ditugaskan', 'unassigned'), ...distributionPics.map((pic) => new Option(`${pic.pic_name}${pic.is_active ? '' : ' (nonaktif)'}`, pic.id)));
       picFilter.value = [...picFilter.options].some((option) => option.value === oldValue) ? oldValue : 'all';
-      const assign = $('#distribution-pic-assign'); const oldAssign = assign.value;
-      assign.replaceChildren(new Option('Belum Ditugaskan', ''), ...distributionPics.filter((pic) => pic.is_active).map((pic) => new Option(pic.pic_name, pic.id)));
-      assign.value = [...assign.options].some((option) => option.value === oldAssign) ? oldAssign : '';
       const rows = data.invitations.map((item) => {
-        const tr = document.createElement('tr'); const checkCell = document.createElement('td'); const check = document.createElement('input'); check.type = 'checkbox'; check.dataset.distributionId = item.id; check.setAttribute('aria-label', `Pilih ${item.guest_name}`); check.addEventListener('change', updateDistributionSelection); checkCell.append(check);
+        const tr = document.createElement('tr');
         const company = document.createElement('td'); const name = document.createElement('strong'); name.textContent = item.guest_name; const guestId = document.createElement('small'); guestId.textContent = item.guest_id; company.append(name, document.createElement('br'), guestId);
         const contact = cell(item.phone_number ? `+${item.phone_number}` : '—'); const pic = cell(item.distribution_pic || 'Belum Ditugaskan');
         const statusCell = cell(item.distribution_status === 'sent' ? `Terkirim · ${date(item.distribution_sent_at)}` : 'Belum dikirim');
@@ -247,13 +247,14 @@
         actionButton('Salin URL', (guest) => copyDistributionUrl(guest, $('#distribution-status')), !item.invitation_url);
         actionButton('Bagikan WhatsApp', (guest) => shareDistribution(guest), !item.share_url);
         actionButton(item.distribution_status === 'sent' ? 'Batalkan Terkirim' : 'Tandai Terkirim', (guest) => setDistributionSent(guest, item.distribution_status !== 'sent'));
-        tr.append(checkCell, company, contact, pic, statusCell, actions); return tr;
+        tr.append(company, contact, pic, statusCell, actions); return tr;
       });
-      box.replaceChildren(makeTable(['', 'Nama Perusahaan', 'No Telp', 'PIC', 'Status Pengiriman', 'Aksi'], rows));
+      const table = makeTable(['Nama Perusahaan', 'No Telp', 'PIC', 'Status Pengiriman', 'Aksi'], rows);
+      table.classList.add('distribution-table');
+      box.replaceChildren(table);
       if (!rows.length) box.textContent = 'Tidak ada undangan sesuai filter.';
       $('#distribution-next-page').disabled = distributionPage * data.limit >= data.total;
       renderDistributionPics();
-      updateDistributionSelection();
     } catch (error) { box.textContent = error.message; }
   }
 
@@ -296,8 +297,6 @@
     box.replaceChildren(rows.length ? makeTable(['PIC', 'Status', 'Undangan', 'Terkirim', 'Belum dikirim', 'Progress', 'Aksi'], rows) : document.createTextNode('Belum ada PIC terdaftar.'));
   }
 
-  function selectedDistributionIds() { return [...$('#distribution-list').querySelectorAll('[data-distribution-id]:checked')].map((input) => input.dataset.distributionId); }
-  function updateDistributionSelection() { $('#distribution-assign-selected').disabled = selectedDistributionIds().length === 0; }
   function showDistributionCaption(item) {
     selectedCaption = item;
     $('#whatsapp-caption-warning').textContent = item.warning || `Caption untuk ${item.guest_name}.`;
@@ -1125,14 +1124,6 @@
       $('#distribution-pic-master-status').textContent = result.created ? `PIC ${result.pic.pic_name} ditambahkan.` : `PIC ${result.pic.pic_name} sudah terdaftar.`;
       form.reset(); await loadDistribution();
     } catch (error) { $('#distribution-pic-master-status').textContent = error.message; }
-  });
-  $('#distribution-assign-selected').addEventListener('click', async () => {
-    const ids = selectedDistributionIds(); if (!ids.length) return;
-    const picId = $('#distribution-pic-assign').value;
-    const picName = distributionPics.find((pic) => pic.id === picId)?.pic_name || 'Belum Ditugaskan';
-    if (!window.confirm(`Tetapkan ${ids.length} undangan kepada ${picName}?`)) return;
-    try { await api('/api/admin/distribution/assign', { method: 'POST', body: JSON.stringify({ ids, picId }) }); $('#distribution-status').textContent = `Penugasan diperbarui untuk ${ids.length} undangan.`; await loadDistribution(); }
-    catch (error) { $('#distribution-status').textContent = error.message; }
   });
   $('#distribution-next-send').addEventListener('click', async () => {
     try {
