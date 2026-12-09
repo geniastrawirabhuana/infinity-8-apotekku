@@ -625,9 +625,9 @@
   }
 
   function renderInvitations() {
-    const query = $('#search-name').value.trim().toLocaleLowerCase();
+    const query = $('#search-name').value.trim().normalize('NFC').toLocaleLowerCase();
     rowsElement.replaceChildren();
-    const visible = invitations.filter((item) => item.guestName.toLocaleLowerCase().includes(query));
+    const visible = invitations.filter((item) => [item.guestName, item.guestId, item.phoneNumber].some((value) => String(value || '').normalize('NFC').toLocaleLowerCase().includes(query)));
     if (!visible.length) {
       const row = document.createElement('tr');
       row.className = 'empty-row';
@@ -961,7 +961,11 @@
     showToast('CSV diekspor ke perangkat ini. Perlakukan file sebagai data rahasia.');
   });
 
-  $('#search-name').addEventListener('input', renderInvitations);
+  let invitationSearchTimer = 0;
+  const runInvitationSearch = () => { window.clearTimeout(invitationSearchTimer); renderInvitations(); };
+  $('#search-name').addEventListener('input', () => { window.clearTimeout(invitationSearchTimer); invitationSearchTimer = window.setTimeout(renderInvitations, 300); });
+  $('#search-name').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); runInvitationSearch(); } });
+  $('#search-name-button').addEventListener('click', runInvitationSearch);
   window.addEventListener('manager-data-reset', async (event) => {
     if (!['invitations', 'all'].includes(event.detail?.category)) return;
     invitations.splice(0);

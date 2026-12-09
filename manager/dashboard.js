@@ -14,6 +14,9 @@
   let shortLinkPage = 1;
   let distributionPage = 1;
   let distributionPics = [];
+  const requestVersions = new Map();
+  const beginRequest = (key) => { const version = (requestVersions.get(key) || 0) + 1; requestVersions.set(key, version); return version; };
+  const isLatestRequest = (key, version) => requestVersions.get(key) === version;
   let websiteDraft = null;
   let whatsappDefaultTemplate = '';
   let selectedCaption = null;
@@ -181,25 +184,33 @@
   }, 1000);
 
   async function loadRsvp() {
+    const version = beginRequest('rsvp');
     const box = $('#dashboard-rsvp-list'); box.textContent = 'Memuat RSVP…';
     try {
       const params = new URLSearchParams({ page: String(rsvpPage), status: $('#rsvp-filter').value, search: $('#rsvp-search').value, sort: $('#rsvp-sort').value });
-      const { responses } = await api(`/api/admin/rsvp?${params}`);
+      const { responses, duplicateGuestCount = 0 } = await api(`/api/admin/rsvp?${params}`);
+      if (!isLatestRequest('rsvp', version)) return;
+      let duplicateReport = $('#rsvp-duplicate-report');
+      if (!duplicateReport) { duplicateReport = document.createElement('p'); duplicateReport.id = 'rsvp-duplicate-report'; duplicateReport.className = 'field-note'; box.before(duplicateReport); }
+      duplicateReport.textContent = duplicateGuestCount ? `Pemeriksaan read-only: ${duplicateGuestCount} undangan memiliki beberapa RSVP historis. Data tidak diubah.` : 'Pemeriksaan read-only: tidak ada undangan dengan beberapa RSVP historis.';
       const rows = responses.map((item) => {
         const tr = document.createElement('tr');
         tr.append(cell(item.guest_id || 'Langsung'), cell(item.guest_name), cell(item.attendance_status || 'Belum konfirmasi'), cell(item.guest_count ?? '—'), cell(item.invitation_source === 'personal' ? 'Personal' : 'Langsung'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status || '—'));
         return tr;
       });
       box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'Kehadiran', 'Jumlah kehadiran', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
+      if (!rows.length) box.textContent = 'Tidak ada RSVP yang cocok dengan pencarian dan filter.';
       $('#rsvp-next').disabled = responses.length < 25;
-    } catch (error) { box.textContent = error.message; }
+    } catch (error) { if (isLatestRequest('rsvp', version)) box.textContent = error.message; }
   }
 
   async function loadGuests() {
+    const version = beginRequest('guests');
     const box = $('#registered-guests-list'); box.textContent = 'Memuat daftar tamu…';
     try {
       const params = new URLSearchParams({ page: String(guestPage), search: $('#registered-search').value });
       const { guests } = await api(`/api/admin/guests?${params}`);
+      if (!isLatestRequest('guests', version)) return;
       const rows = guests.map((item) => {
         const tr = document.createElement('tr');
         tr.append(cell(item.guest_id), cell(item.guest_name), cell(item.phone_number ? `+${item.phone_number}` : '—'), cell(item.invitation_status), cell(item.attendance_status || 'Belum konfirmasi'), cell(date(item.created_at)));
@@ -217,15 +228,18 @@
       });
       table.tHead.rows[0].cells[0].firstElementChild.addEventListener('change', (event) => { box.querySelectorAll('[data-guest-uuid]').forEach((input) => { input.checked = event.currentTarget.checked; }); updateGuestSelection(); });
       box.replaceChildren(table);
+      if (!guests.length) box.textContent = 'Tidak ada tamu yang cocok dengan pencarian.';
       $('#registered-next').disabled = guests.length < 25;
-    } catch (error) { box.textContent = error.message; }
+    } catch (error) { if (isLatestRequest('guests', version)) box.textContent = error.message; }
   }
 
   async function loadDistribution() {
+    const version = beginRequest('distribution');
     const box = $('#distribution-list'); box.textContent = 'Memuat distribusi undangan…';
     try {
       const params = new URLSearchParams({ page: String(distributionPage), pic: $('#distribution-pic-filter').value, status: $('#distribution-status-filter').value, search: $('#distribution-search').value.trim() });
       const data = await api(`/api/admin/distribution?${params}`);
+      if (!isLatestRequest('distribution', version)) return;
       const stats = data.stats;
       $('#distribution-stats').replaceChildren(...[['Total undangan', stats.total], ['Sudah dikirim', stats.sent], ['Belum dikirim', stats.not_sent], ['Progress', `${stats.total ? Math.round(100 * stats.sent / stats.total) : 0}%`]].map(([label, value]) => {
         const item = document.createElement('div'); const title = document.createElement('span'); title.textContent = label; const numberEl = document.createElement('strong'); numberEl.textContent = String(value); item.append(title, numberEl); return item;
@@ -256,7 +270,7 @@
       if (!rows.length) box.textContent = 'Tidak ada undangan sesuai filter.';
       $('#distribution-next-page').disabled = distributionPage * data.limit >= data.total;
       renderDistributionPics();
-    } catch (error) { box.textContent = error.message; }
+    } catch (error) { if (isLatestRequest('distribution', version)) box.textContent = error.message; }
   }
 
   function renderDistributionPics() {
@@ -395,12 +409,14 @@
   }
 
   async function loadShortLinks() {
+    const version = beginRequest('short-links');
     const box = $('#short-links-list');
     if (!box) return;
     box.textContent = 'Memuat URL undangan…';
     try {
       const params = new URLSearchParams({ page: String(shortLinkPage), search: $('#short-link-search').value });
       const { invitations, total } = await api(`/api/admin/short-links?${params}`);
+      if (!isLatestRequest('short-links', version)) return;
       const rows = invitations.map((item) => {
         const tr = document.createElement('tr');
         const selection = document.createElement('td');
@@ -442,7 +458,7 @@
       if (!rows.length) box.textContent = 'Belum ada short URL yang terdaftar.';
       $('#short-links-next').disabled = shortLinkPage * 25 >= total;
       updateShortLinkSelection();
-    } catch (error) { box.textContent = error.message; }
+    } catch (error) { if (isLatestRequest('short-links', version)) box.textContent = error.message; }
   }
 
   async function loadCaption(guestId = '') {
@@ -574,12 +590,14 @@
   }
 
   async function loadMessages() {
+    const version = beginRequest('messages');
     const box = $('#dashboard-message-list'); box.textContent = 'Memuat ucapan…';
     try {
       const params = new URLSearchParams({ page: String(messagePage), status: $('#message-filter').value, search: $('#message-search').value, sort: $('#message-sort').value });
       if ($('#message-from').value) params.set('from', $('#message-from').value);
       if ($('#message-to').value) params.set('to', $('#message-to').value);
       const { messages } = await api(`/api/admin/guestbook/messages?${params}`);
+      if (!isLatestRequest('messages', version)) return;
       const rows = messages.map((item) => {
         const tr = document.createElement('tr');
         const selection = document.createElement('td');
@@ -597,8 +615,9 @@
         return tr;
       });
       box.replaceChildren(makeTable(['Pilih', 'ID', 'Nama', 'Ucapan', 'Status', 'Waktu', 'Aksi'], rows));
+      if (!messages.length) box.textContent = 'Tidak ada ucapan yang cocok dengan pencarian dan filter.';
       $('#message-next').disabled = messages.length < 25;
-    } catch (error) { box.textContent = error.message; }
+    } catch (error) { if (isLatestRequest('messages', version)) box.textContent = error.message; }
   }
 
   async function loadSettings() {
@@ -1137,8 +1156,17 @@
   $('#distribution-refresh').addEventListener('click', () => { distributionPage = 1; void loadDistribution(); });
   $('#distribution-pic-filter').addEventListener('change', () => { distributionPage = 1; void loadDistribution(); });
   $('#distribution-status-filter').addEventListener('change', () => { distributionPage = 1; void loadDistribution(); });
-  let distributionSearchTimer;
-  $('#distribution-search').addEventListener('input', () => { clearTimeout(distributionSearchTimer); distributionSearchTimer = setTimeout(() => { distributionPage = 1; void loadDistribution(); }, 250); });
+  function bindSearch(inputId, buttonId, resetPage, load, requestKey) {
+    const input = $(`#${inputId}`); const button = buttonId ? $(`#${buttonId}`) : null; let timer = 0;
+    const run = () => { window.clearTimeout(timer); resetPage(); void load(); };
+    input.addEventListener('input', () => { resetPage(); beginRequest(requestKey); window.clearTimeout(timer); timer = window.setTimeout(() => { timer = 0; void load(); }, 300); });
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); run(); } });
+    if (button) button.addEventListener('click', run);
+  }
+  bindSearch('distribution-search', null, () => { distributionPage = 1; }, loadDistribution, 'distribution');
+  bindSearch('registered-search', null, () => { guestPage = 1; }, loadGuests, 'guests');
+  bindSearch('rsvp-search', null, () => { rsvpPage = 1; }, loadRsvp, 'rsvp');
+  bindSearch('message-search', null, () => { messagePage = 1; }, loadMessages, 'messages');
   $('#distribution-next-page').addEventListener('click', () => { distributionPage += 1; void loadDistribution(); });
   $('#distribution-pic-create-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1231,10 +1259,7 @@
   $('#registered-next').addEventListener('click', () => { guestPage += 1; void loadGuests(); });
   $('#short-links-refresh').addEventListener('click', () => { shortLinkPage = 1; void loadShortLinks(); });
   $('#short-links-next').addEventListener('click', () => { shortLinkPage += 1; void loadShortLinks(); });
-  $('#short-link-search').addEventListener('input', () => {
-    window.clearTimeout($('#short-link-search')._searchTimer);
-    $('#short-link-search')._searchTimer = window.setTimeout(() => { shortLinkPage = 1; void loadShortLinks(); }, 180);
-  });
+  bindSearch('short-link-search', null, () => { shortLinkPage = 1; }, loadShortLinks, 'short-links');
   $('#short-links-list').addEventListener('change', updateShortLinkSelection);
   $('#short-links-delete-selected').addEventListener('click', async () => {
     const ids = [...$('#short-links-list').querySelectorAll('[data-short-link-code]:checked')].map((input) => input.dataset.shortLinkUuid);
@@ -1353,21 +1378,26 @@
       const displayRows = preview.rows;
       for (const action of ['ALL', 'NEW', 'UPDATE', 'UNCHANGED', 'CONFLICT', 'INVALID']) category.add(new Option(action === 'ALL' ? 'Semua kategori' : action, action));
       const search = document.createElement('input'); search.id = 'smart-import-search'; search.type = 'search'; search.placeholder = 'Cari nama atau Guest ID'; search.setAttribute('aria-label', 'Cari impor');
+      const searchButton = document.createElement('button'); searchButton.type = 'button'; searchButton.className = 'button button-secondary'; searchButton.textContent = 'Cari';
       const rowsBox = document.createElement('div'); rowsBox.id = 'smart-import-filtered-rows';
       rowsBox.append(...rowElements.filter((element, index) => displayRows[index]));
-      box.replaceChildren(summary, category, search, rowsBox, ...conflictElements);
+      box.replaceChildren(summary, category, search, searchButton, rowsBox, ...conflictElements);
       const applyFilter = () => {
-        const action = category.value; const term = search.value.trim().toLocaleLowerCase();
+        const action = category.value; const term = search.value.trim().normalize('NFC').toLocaleLowerCase();
         for (const [index, element] of [...rowsBox.children].entries()) {
           const row = displayRows[index];
-          element.hidden = (action !== 'ALL' && row.action !== action) || (term && !`${row.name} ${row.guestId || ''}`.toLocaleLowerCase().includes(term));
+          element.hidden = (action !== 'ALL' && row.action !== action) || (term && !`${row.name} ${row.guestId || ''}`.normalize('NFC').toLocaleLowerCase().includes(term));
         }
         for (const select of conflictElements) {
           const row = preview.rows[Number(select.dataset.rowIndex)];
-          select.hidden = (action !== 'ALL' && action !== 'CONFLICT') || (term && !`${row.name} ${row.guestId || ''}`.toLocaleLowerCase().includes(term));
+          select.hidden = (action !== 'ALL' && action !== 'CONFLICT') || (term && !`${row.name} ${row.guestId || ''}`.normalize('NFC').toLocaleLowerCase().includes(term));
         }
       };
-      category.addEventListener('change', applyFilter); search.addEventListener('input', applyFilter);
+      let filterTimer = 0;
+      category.addEventListener('change', applyFilter);
+      search.addEventListener('input', () => { window.clearTimeout(filterTimer); filterTimer = window.setTimeout(applyFilter, 300); });
+      search.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); window.clearTimeout(filterTimer); applyFilter(); } });
+      searchButton.addEventListener('click', () => { window.clearTimeout(filterTimer); applyFilter(); });
       for (const select of conflictElements) select.dataset.rowIndex = String(preview.rows.findIndex((row) => row.rowNumber === Number(select.dataset.conflictRow)));
       $('#smart-import-status').textContent = preview.warnings.length ? `${preview.warnings.length} perubahan nomor mengembalikan status distribusi menjadi Belum Dikirim.` : 'Periksa preview sebelum konfirmasi.';
       $('#smart-import-confirm').disabled = false;
@@ -1433,9 +1463,13 @@
     } catch (error) { $('#smart-import-status').textContent = error.message; button.disabled = false; }
   });
   $('#rsvp-filter').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
+  $('#rsvp-sort').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-next').addEventListener('click', () => { rsvpPage += 1; void loadRsvp(); });
   $('#message-refresh').addEventListener('click', () => { messagePage = 1; void loadMessages(); });
   $('#message-filter').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
+  $('#message-sort').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
+  $('#message-from').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
+  $('#message-to').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
   $('#message-next').addEventListener('click', () => { messagePage += 1; void loadMessages(); });
   document.querySelectorAll('[data-bulk-status]').forEach((button) => button.addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('#dashboard-message-list input[type=checkbox]:checked')].map((input) => input.value);

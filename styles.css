@@ -1416,6 +1416,10 @@ form select:disabled {
 #rsvp-status.is-error::before { content: "!"; font-weight: 800; }
 #rsvp-status.is-loading { color: var(--color-muted); }
 #rsvp-status.is-loading::before { content: "…"; }
+.rsvp-one-time-state { display: grid; justify-items: center; gap: .75rem; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid #bbf7d0; border-radius: var(--radius-md); background: #f0fdf4; color: #166534; text-align: center; }
+.rsvp-one-time-state[hidden], #rsvp-form[hidden] { display: none; }
+.rsvp-one-time-check { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: #16a34a; color: #fff; font-size: 1.6rem; font-weight: 800; }
+.rsvp-one-time-state > strong { font-size: 1.2rem; }
 
 form .button {
   justify-self: start;

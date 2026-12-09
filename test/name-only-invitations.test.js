@@ -68,6 +68,25 @@ test('personal URL SSR resolves its recipient with private cache headers and mar
   assert.match(html, /data-invitation-code="egar" data-invitation-type="name"/u);
   assert.match(html, /id="cover-guest-name">Egar Example</u);
   assert.match(html, /id="rsvp-name"[^>]*value="Egar Example"[^>]*readonly aria-readonly="true"/u);
+  assert.match(html, /<form id="rsvp-form" hidden>/u);
+});
+
+test('RSVP availability for a guessed name URL exposes only whether it remains usable', async (t) => {
+  const now = Date.UTC(2026, 11, 7);
+  const pool = { async query(sql) {
+    if (sql.includes('SELECT g.id, g.guest_id, g.guest_name')) return { rows: [{ id: '11111111-1111-4111-8111-111111111111', guest_id: 'G001', guest_name: 'Private Guest', is_name_slug: true }] };
+    if (sql.includes('SELECT EXISTS')) return { rows: [{ submitted: true }] };
+    throw new Error('Unexpected public RSVP status query.');
+  } };
+  const server = createAppServer({ pool, now: () => now });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/rsvp/status?code=private-guest`);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { available: false });
+  assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
+  assert.doesNotMatch(JSON.stringify(body), /Private Guest|G001|attending|guestCount|message/u);
 });
 
 test('unknown and deleted invitation slugs render branded 404, never the public invitation', async (t) => {

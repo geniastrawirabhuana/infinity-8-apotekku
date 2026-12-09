@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createEventPool } = require('./lib/event-db');
 const { clientAddress } = require('./lib/client-address');
-const { DEFAULT_CONFIG, myRsvp, myRsvpByShortCode, publicMessages, readSettings, resolveInvitation, submitRsvp } = require('./lib/event-public-api');
+const { DEFAULT_CONFIG, myRsvp, myRsvpByShortCode, publicMessages, readSettings, resolveInvitation, rsvpAvailability, submitRsvp } = require('./lib/event-public-api');
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 8192;
@@ -296,7 +296,7 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
       return;
     }
 
-    if (pathname === '/api/website-content' || pathname === '/api/guestbook/config' || pathname === '/api/guestbook/messages' || pathname === '/api/rsvp/me' || pathname === '/api/rsvp') {
+    if (pathname === '/api/website-content' || pathname === '/api/guestbook/config' || pathname === '/api/guestbook/messages' || pathname === '/api/rsvp/me' || pathname === '/api/rsvp/status' || pathname === '/api/rsvp') {
       if (!pool) {
         sendJson(response, 503, { error: 'Layanan sementara tidak tersedia.', config: pathname === '/api/guestbook/config' ? DEFAULT_CONFIG : undefined });
         request.resume();
@@ -319,6 +319,20 @@ function createAppServer({ secret = process.env.INVITATION_TOKEN_SECRET || '', n
         } else if (pathname === '/api/guestbook/messages') {
           const cursor = new URL(request.url, 'http://localhost').searchParams.get('cursor');
           sendJson(response, 200, await publicMessages(pool, cursor));
+        } else if (pathname === '/api/rsvp/status') {
+          if (!allowRsvp(requestAddress(request))) {
+            sendJson(response, 429, { error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
+            request.resume();
+            return;
+          }
+          const auth = String(request.headers.authorization || '');
+          const token = /^Bearer ([A-Za-z\d._-]{1,4096})$/.exec(auth)?.[1];
+          const code = new URL(request.url, 'http://localhost').searchParams.get('code');
+          if ((!token && !code) || (token && code)) sendJson(response, 401, { error: 'Undangan tidak valid.' });
+          else {
+            const state = await rsvpAvailability(pool, { token, code }, secret, now());
+            sendJson(response, state.statusCode || 200, state);
+          }
         } else if (pathname === '/api/rsvp/me') {
           const auth = String(request.headers.authorization || '');
           const token = /^Bearer ([A-Za-z\d._-]{1,4096})$/.exec(auth)?.[1];

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#CB0D28">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/infinity/04_Ikon_Sederhana/Infinity_ikon_merah.svg">
   <title>INFINITY 8 · ApotekKU</title>
-  <link rel="stylesheet" href="/styles.css?v=wo067-final-live-rundown-1">
+  <link rel="stylesheet" href="/styles.css?v=wo071-global-rsvp-1">
 </head>
 
 <body>
@@ -138,7 +138,8 @@
           <p>Merupakan kehormatan bagi kami atas kehadiran dan doa terbaik Anda.</p>
         </div>
         <div class="rsvp-wrap">
-          <form id="rsvp-form">
+          <div id="rsvp-one-time-state" class="rsvp-one-time-state" role="status" aria-live="polite" hidden></div>
+          <form id="rsvp-form" hidden>
             <label>Nama tamu/perusahaan<input id="rsvp-name" name="name" maxlength="80" placeholder="Masukkan nama tamu/perusahaan" autocomplete="name" required></label>
             <label>Status kehadiran<select id="attendance" name="attendance" required>
                 <option value="">Pilih status kehadiran</option>
@@ -152,6 +153,7 @@
             <label id="guestbook-message-label">Ucapan &amp; Doa untuk ApotekKU <span class="optional-label">(opsional)</span><textarea id="rsvp-message" name="message" rows="4" maxlength="500"
                 placeholder="Tuliskan doa dan harapan terbaik Anda untuk ApotekKU..."></textarea></label>
             <p class="form-note" id="message-counter">0 / 500 karakter</p>
+            <p class="form-note" id="rsvp-one-time-note">Konfirmasi kehadiran hanya dapat dilakukan satu kali untuk setiap undangan personal.</p>
             <p class="form-note">Status kehadiran Anda hanya dapat dilihat oleh panitia dan Anda sendiri. Nama dan ucapan yang dipublikasikan dapat dilihat oleh pengunjung undangan.</p>
             <p class="form-note config-note" id="whatsapp-config-note" role="status" aria-live="polite"></p>
             <button class="button button-primary" id="rsvp-submit" type="submit" disabled>Kirim Konfirmasi &amp; Ucapan <span>→</span></button>
@@ -229,7 +231,7 @@
       </a>
     </nav>
   <script src="/lib/rundown-state.js?v=wo067-rundown-state-1"></script>
-  <script src="/app.js?v=wo067-final-live-rundown-1"></script>
+  <script src="/app.js?v=wo071-global-rsvp-1"></script>
 </body>
 
 </html>

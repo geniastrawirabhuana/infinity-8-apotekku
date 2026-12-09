@@ -466,7 +466,7 @@ const setGuestName = (name) => {
   document.querySelector('#invitation-resolution-status').hidden = true;
   document.querySelector('#invitation-resolution-note').hidden = true;
   resolvedGuest = true;
-  if (rsvpReady) rsvpSubmit.disabled = false;
+  if (rsvpReady) rsvpSubmit.disabled = rsvpAlreadySubmitted || (personalRsvp && !rsvpAvailabilityReady);
 };
 
 async function resolveGuestFromToken(token) {
@@ -504,7 +504,7 @@ async function resolveGuestFromToken(token) {
     if (!name || Array.from(name).length > 80) throw new Error('Personal invitation name is invalid.');
     setGuestName(name);
     openInvitationButton.disabled = false;
-    void loadMyRsvp();
+    void loadRsvpAvailability();
   } catch {
     if (!resolvedGuest && !controller.signal.aborted) {
       resolutionStatus.textContent = 'Tautan personal tidak valid atau tidak dapat dimuat. Anda masih dapat membuka undangan umum.';
@@ -660,12 +660,18 @@ const messageLabel = document.querySelector('#guestbook-message-label');
 const messageCounter = document.querySelector('#message-counter');
 const rsvpStatus = document.querySelector('#rsvp-status');
 const rsvpSubmit = document.querySelector('#rsvp-submit');
+const rsvpOneTimeState = document.querySelector('#rsvp-one-time-state');
 const whatsappConfigNote = document.querySelector('#whatsapp-config-note');
 const guestbookList = document.querySelector('#guestbook-list');
 const guestbookTotal = document.querySelector('#guestbook-total');
 const guestbookMore = document.querySelector('#guestbook-more');
 const guestbookLoading = document.querySelector('#guestbook-loading');
 let rsvpReady = false;
+const personalRsvp = Boolean(invitationToken || invitationCode);
+form.hidden = personalRsvp;
+let rsvpAvailabilityReady = !personalRsvp;
+let rsvpAlreadySubmitted = false;
+document.querySelector('#rsvp-one-time-note').hidden = !personalRsvp;
 let maxAttendanceCount = 25;
 let savedGuestCount = null;
 function populateGuestCountOptions(preferredValue = '') {
@@ -717,7 +723,12 @@ function createClientUuid() {
 }
 let idempotencyKey = createClientUuid();
 const submissionId = createClientUuid();
-if (invitationCode && invitationType !== 'name') void loadMyRsvp();
+if (personalRsvp) {
+  form.hidden = true;
+  rsvpOneTimeState.hidden = false;
+  rsvpOneTimeState.textContent = 'Memeriksa status konfirmasi undangan…';
+}
+if (invitationCode) void loadRsvpAvailability();
 let guestbookCursor = null;
 let guestbookBusy = false;
 let guestbookDone = false;
@@ -744,6 +755,45 @@ async function loadMyRsvp() {
   } catch { /* The invitation remains readable while RSVP is unavailable. */ }
 }
 
+function showRsvpUsedState() {
+  rsvpAlreadySubmitted = true;
+  rsvpAvailabilityReady = true;
+  form.hidden = true;
+  rsvpOneTimeState.hidden = false;
+  const icon = document.createElement('span'); icon.className = 'rsvp-one-time-check'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '✓';
+  const title = document.createElement('strong'); title.textContent = 'Konfirmasi Telah Tercatat';
+  const copy = document.createElement('span'); copy.textContent = 'Terima kasih atas konfirmasi kehadiran Anda. Undangan ini telah digunakan untuk mengisi RSVP.';
+  const contact = document.createElement('span'); contact.textContent = 'Apabila terdapat perubahan konfirmasi, silakan menghubungi panitia.';
+  rsvpOneTimeState.replaceChildren(icon, title, copy, contact);
+}
+
+async function loadRsvpAvailability() {
+  if (!personalRsvp) return;
+  form.hidden = true;
+  rsvpAvailabilityReady = false;
+  rsvpOneTimeState.hidden = false;
+  rsvpOneTimeState.textContent = 'Memeriksa status konfirmasi undangan…';
+  try {
+    const url = new URL('/api/rsvp/status', location.origin);
+    if (invitationCode) url.searchParams.set('code', invitationCode);
+    const response = await fetch(url, { headers: { ...(invitationToken ? { Authorization: `Bearer ${invitationToken}` } : {}) }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new Error('Status RSVP belum dapat diperiksa.');
+    const state = await response.json();
+    rsvpAvailabilityReady = true;
+    if (state.available !== true) { showRsvpUsedState(); return; }
+    rsvpAlreadySubmitted = false;
+    rsvpOneTimeState.hidden = true;
+    form.hidden = false;
+    rsvpSubmit.disabled = !rsvpReady;
+  } catch {
+    rsvpOneTimeState.replaceChildren();
+    const message = document.createElement('span'); message.textContent = 'Status RSVP belum dapat diperiksa. Formulir tetap terkunci sampai koneksi berhasil.';
+    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'button button-outline'; retry.textContent = 'Coba lagi';
+    retry.addEventListener('click', () => { void loadRsvpAvailability(); });
+    rsvpOneTimeState.append(message, retry);
+  }
+}
+
 async function loadGuestbookConfig() {
   try {
     const response = await fetch('/api/guestbook/config', { cache: 'no-store' });
@@ -757,7 +807,7 @@ async function loadGuestbookConfig() {
     messageCounter.hidden = !config.guestbookEnabled;
     messageInput.disabled = !config.guestbookEnabled;
     messageCounter.textContent = `0 / ${messageInput.maxLength} karakter`;
-    rsvpSubmit.disabled = false;
+    rsvpSubmit.disabled = rsvpAlreadySubmitted || !rsvpAvailabilityReady;
     setRsvpStatus('');
     if (!config.guestbookEnabled && messageInput.value) setRsvpStatus('Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.', 'loading');
   } catch {
@@ -894,7 +944,7 @@ function setRsvpStatus(message, state = '') {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!rsvpReady) {
+  if (!rsvpReady || (personalRsvp && (!rsvpAvailabilityReady || rsvpAlreadySubmitted))) {
     setRsvpStatus('Konfirmasi belum dapat disimpan. Silakan coba lagi nanti.', 'error');
     return;
   }
@@ -913,13 +963,15 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json();
     if (!response.ok || !result.saved) {
+      if (response.status === 409 && result.code === 'RSVP_ALREADY_SUBMITTED') { showRsvpUsedState(); return; }
       setRsvpStatus(result.error || 'Konfirmasi belum tersimpan. Silakan coba lagi.', 'error');
       return;
     }
     idempotencyKey = createClientUuid();
     messageInput.value = '';
     messageInput.dispatchEvent(new Event('input'));
-    setRsvpStatus(result.publication === 'published'
+    if (personalRsvp) showRsvpUsedState();
+    else setRsvpStatus(result.publication === 'published'
       ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan dan ucapan Anda telah ditampilkan.'
       : result.publication === 'pending'
         ? 'Terima kasih! Konfirmasi kehadiran Anda telah tersimpan. Ucapan Anda akan ditampilkan setelah mendapat persetujuan panitia.'
@@ -928,7 +980,7 @@ form.addEventListener('submit', async (event) => {
   } catch {
     setRsvpStatus('Konfirmasi belum tersimpan. Silakan coba lagi atau hubungi panitia.', 'error');
   } finally {
-    rsvpSubmit.disabled = false;
+    rsvpSubmit.disabled = rsvpAlreadySubmitted || !rsvpReady || (personalRsvp && !rsvpAvailabilityReady);
   }
 });
 
