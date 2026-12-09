@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>INFINITY 8 — Event Management Dashboard</title>
-  <link rel="stylesheet" href="manager.css?v=wo070-default-dashboard-3">
+  <link rel="stylesheet" href="manager.css?v=wo070-initialization-hotfix-1">
   <script src="manager-core.js?v=wo062-dynamic-expiry-1" defer></script>
-  <script src="manager.js?v=wo070-default-dashboard-3" defer></script>
-  <script src="dashboard.js?v=wo070-default-dashboard-3" defer></script>
+  <script src="manager.js?v=wo070-initialization-hotfix-1" defer></script>
+  <script src="dashboard.js?v=wo070-initialization-hotfix-1" defer></script>
 </head>
 <body>
   <main class="manager-shell">
@@ -48,7 +48,7 @@
         <div id="admin-countdown-clock" class="admin-countdown-clock" aria-live="off" aria-label="Countdown acara"></div>
       </section>
       <section class="panel admin-checkpoints" aria-labelledby="admin-checkpoints-title"><div class="panel-heading"><div><span class="admin-countdown-kicker">PERENCANAAN PANITIA</span><h2 id="admin-checkpoints-title">Checkpoint kepanitiaan</h2><p>Agenda berdasarkan periode kalender WITA. Status waktu tidak menandakan pekerjaan telah selesai.</p></div></div><div id="admin-checkpoint-list" class="checkpoint-timeline"></div></section>
-      <section id="dashboard-overview-stats" class="panel"><h2>Ringkasan dashboard</h2><div id="dashboard-stats" class="dashboard-stats" aria-live="polite"></div><p id="dashboard-completeness" class="field-note">Rekap hanya mencakup undangan yang terdaftar.</p></section>
+      <section id="dashboard-overview-stats" class="panel"><h2>Ringkasan dashboard</h2><div id="dashboard-stats" class="dashboard-stats" aria-live="polite"></div><p id="dashboard-status" role="status" aria-live="polite">Menunggu sesi administrator.</p><button id="dashboard-retry" class="button button-secondary" type="button" hidden>Coba muat ulang dashboard</button><p id="dashboard-completeness" class="field-note">Rekap hanya mencakup undangan yang terdaftar.</p></section>
     </div>
     <div id="dashboard-invitations" hidden>
     <aside class="session-notice" role="status">

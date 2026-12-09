@@ -242,6 +242,15 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(dashboardSource, /mutating \? \{ 'X-CSRF-Token': csrfToken \} : \{\}/u);
   assert.match(dashboardSource, /method: 'DELETE', body: '\{\}'/u);
   assert.match(dashboardSource, /renderAdminCountdown\(stats\.event\)/u);
+  assert.doesNotMatch(dashboardSource, /registry-import-(?:file|confirm|preview|status)/u);
+  assert.match(html, /<div id="dashboard-overview"[^>]*>/u);
+  assert.doesNotMatch(html.match(/<div id="dashboard-overview"[^>]*>/u)?.[0] || '', /\bhidden\b/u);
+  assert.match(html, /<div id="dashboard-invitations" hidden>/u);
+  assert.match(html, /id="dashboard-status" role="status"/u);
+  assert.match(html, /id="dashboard-retry"[^>]*hidden/u);
+  assert.match(dashboardSource, /renderAdminCheckpoints\(\);\s*updateAdminCountdownClock\(\);\s*show\('overview'\);/u);
+  assert.match(dashboardSource, /window\.addEventListener\('manager-authenticated'/u);
+  assert.match(dashboardSource, /\$\('#dashboard-retry'\)\.addEventListener\('click'/u);
   assert.match(dashboardSource, /Keputusan Final Peserta Eksternal/u);
   assert.match(dashboardSource, /Evaluasi Penambahan Peserta InsanKU/u);
   assert.match(dashboardSource, /copyDistributionUrl\(guest, \$\('#distribution-status'\)\)/u);

@@ -14,12 +14,12 @@
   let shortLinkPage = 1;
   let distributionPage = 1;
   let distributionPics = [];
-  let registryCsv = '';
   let websiteDraft = null;
   let whatsappDefaultTemplate = '';
   let selectedCaption = null;
   let whatsappWindow = null;
   let dashboardEvent = null;
+  let dashboardEventState = 'loading';
   let resetSummary = null;
   let resetScope = '';
   let resetRequiredExports = [];
@@ -93,7 +93,10 @@
 
   async function loadOverview() {
     const box = $('#dashboard-stats');
-    box.textContent = 'Memuat statistik…';
+    const status = $('#dashboard-status');
+    const retry = $('#dashboard-retry');
+    status.textContent = 'Memuat statistik dan jadwal acara dari CMS published…';
+    retry.hidden = true;
     try {
       const stats = await api('/api/admin/dashboard');
       renderAdminCountdown(stats.event);
@@ -107,7 +110,12 @@
         const number = document.createElement('strong'); number.textContent = String(value);
         item.append(text, number); return item;
       }));
-    } catch (error) { box.textContent = error.message; }
+      status.textContent = 'Statistik dashboard berhasil diperbarui.';
+    } catch (error) {
+      renderAdminCountdownError();
+      status.textContent = `Statistik dashboard gagal dimuat: ${error.message}`;
+      retry.hidden = false;
+    }
   }
 
   const checkpoints = [
@@ -123,11 +131,23 @@
     return `${value.year}-${value.month}-${value.day}`;
   }
   function renderAdminCountdown(event) {
-    const clock = $('#admin-countdown-clock'); const description = $('#admin-countdown-event'); const list = $('#admin-checkpoint-list');
-    if (!clock || !description || !list) return;
+    const description = $('#admin-countdown-event');
+    if (!description) return;
     dashboardEvent = event;
+    dashboardEventState = 'ready';
     description.textContent = event?.name ? `${event.name} · ${event.date || ''} WITA` : 'Jadwal acara belum tersedia pada CMS published.';
     updateAdminCountdownClock();
+  }
+  function renderAdminCountdownError() {
+    dashboardEvent = null;
+    dashboardEventState = 'error';
+    const description = $('#admin-countdown-event');
+    if (description) description.textContent = 'Jadwal acara gagal dimuat. Coba muat ulang dashboard.';
+    updateAdminCountdownClock();
+  }
+  function renderAdminCheckpoints() {
+    const list = $('#admin-checkpoint-list');
+    if (!list) return;
     const today = witaDateKey(); const formatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
     list.replaceChildren(...checkpoints.map(([start, end, title, detail]) => {
       const state = today < start ? 'upcoming' : today > end ? 'past' : 'current'; const item = document.createElement('article'); item.className = `checkpoint-item checkpoint-${state}`;
@@ -142,6 +162,8 @@
   }
   function updateAdminCountdownClock() {
     const clock = $('#admin-countdown-clock'); if (!clock) return;
+    if (dashboardEventState === 'loading') { clock.replaceChildren(Object.assign(document.createElement('p'), { className: 'admin-countdown-empty', textContent: 'Memuat waktu acara…' })); return; }
+    if (dashboardEventState === 'error') { clock.replaceChildren(Object.assign(document.createElement('p'), { className: 'admin-countdown-empty', textContent: 'Jadwal gagal dimuat.' })); return; }
     const target = dashboardEvent?.countdownTarget || (dashboardEvent?.date ? `${dashboardEvent.date}T${dashboardEvent.startTime || '00:00'}:00+08:00` : '');
     const targetTime = target ? Date.parse(target) : NaN;
     if (!Number.isFinite(targetTime)) { clock.replaceChildren(Object.assign(document.createElement('p'), { className: 'admin-countdown-empty', textContent: 'Waktu acara belum ditentukan.' })); return; }
@@ -1241,30 +1263,6 @@
     } catch (error) { $('#short-links-status').textContent = error.message; }
     finally { updateShortLinkSelection(); }
   });
-  $('#registry-import-file').addEventListener('change', async (event) => {
-    registryCsv = '';
-    $('#registry-import-confirm').disabled = true;
-    const preview = $('#registry-import-preview'); preview.replaceChildren();
-    const file = event.target.files[0];
-    if (!file) return;
-    if (file.size > 100_000) { $('#registry-import-status').textContent = 'CSV terlalu besar.'; return; }
-    try {
-      const source = await file.text();
-      const rows = window.InvitationManagerCore.parseCsv(source);
-      const legacy = rows[0]?.length === 3 && rows[0][0].trim() === 'guestId' && rows[0][1].trim() === 'guestName' && rows[0][2].trim() === 'invitationUrl';
-      const entries = legacy ? rows.slice(1).map((row) => ({ guestId: row[0], originalName: row[1], guestName: window.InvitationManagerCore.normalizeGuestName(row[1]).name, changed: row[1] !== window.InvitationManagerCore.normalizeGuestName(row[1]).name }))
-        : window.InvitationManagerCore.previewImport(source);
-      if (legacy && (entries.length < 1 || entries.length > 150 || new Set(entries.map((entry) => entry.guestId)).size !== entries.length || entries.some((entry) => !entry.guestId))) throw new Error('ID duplikat atau jumlah data tidak valid.');
-      for (const entry of entries) {
-        const row = document.createElement('p');
-        row.textContent = `${entry.guestId} — ${entry.guestName}${entry.changed ? ` (asal: ${entry.originalName})` : ''}${legacy ? ' · tautan lama disertakan' : ''}`;
-        preview.append(row);
-      }
-      registryCsv = source;
-      $('#registry-import-status').textContent = `${entries.length} data siap diperiksa. ${legacy ? 'Token lama akan dipetakan setelah validasi server.' : 'Tanpa URL, token lama belum terhubung.'}`;
-      $('#registry-import-confirm').disabled = false;
-    } catch (error) { $('#registry-import-status').textContent = error.message; }
-  });
   let smartImportPayload = null;
   let smartImportCurrentPreview = null;
   $('#smart-import-file').addEventListener('change', async (event) => {
@@ -1418,17 +1416,6 @@
       await Promise.all([loadGuests(), loadDistribution(), loadShortLinks()]);
     } catch (error) { $('#smart-import-status').textContent = error.message; button.disabled = false; }
   });
-  $('#registry-import-confirm').addEventListener('click', async () => {
-    if (!registryCsv || !window.confirm('Impor daftar yang telah diperiksa ke registry persisten?')) return;
-    const button = $('#registry-import-confirm'); button.disabled = true;
-    try {
-      const result = await api('/api/admin/guests/import', { method: 'POST', body: JSON.stringify({ csv: registryCsv }) });
-      $('#registry-import-status').textContent = `${result.imported} data diimpor. ${result.warning || ''}`;
-      registryCsv = '';
-      $('#registry-import-preview').replaceChildren();
-      await loadGuests();
-    } catch (error) { $('#registry-import-status').textContent = error.message; button.disabled = false; }
-  });
   $('#rsvp-filter').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-next').addEventListener('click', () => { rsvpPage += 1; void loadRsvp(); });
   $('#message-refresh').addEventListener('click', () => { messagePage = 1; void loadMessages(); });
@@ -1535,16 +1522,14 @@
     } catch (error) { window.alert(error.message); }
   }));
   window.addEventListener('manager-authenticated', (event) => { csrfToken = event.detail.csrfToken; managerAuthenticated = true; show('overview'); });
+  $('#dashboard-retry').addEventListener('click', () => { void loadOverview(); });
   window.addEventListener('manager-logged-out', () => { csrfToken = ''; managerAuthenticated = false; });
   window.addEventListener('manager-data-reset', () => {
     rsvpPage = 1; messagePage = 1; auditPage = 1; guestPage = 1;
-    registryCsv = '';
-    $('#registry-import-confirm').disabled = true;
-    $('#registry-import-file').value = '';
-    $('#registry-import-preview').replaceChildren();
-    $('#registry-import-status').textContent = '';
   });
   // Establish a safe landing view before the asynchronous session check completes.
   // Authenticated data is loaded only after manager-authenticated arrives.
+  renderAdminCheckpoints();
+  updateAdminCountdownClock();
   show('overview');
 })();

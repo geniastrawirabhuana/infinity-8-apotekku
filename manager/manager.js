@@ -980,7 +980,6 @@
     $('#search-name').value = '';
     $('#bulk-preview').replaceChildren();
     $('#import-preview').replaceChildren();
-    $('#registry-import-preview').replaceChildren();
     $('#registered-search').value = '';
     renderInvitations();
     await loadConfig();
