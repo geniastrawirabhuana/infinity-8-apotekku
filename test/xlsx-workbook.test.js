@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SheetJS = require('xlsx');
 const { buildXlsx, parseExcelGuestCsv, parseXlsxGuestCsv } = require('../lib/xlsx-workbook');
+const { buildNamespaceXlsx } = require('./helpers/namespace-xlsx-fixture');
 
 function excelFile(bookType, rows) {
   const workbook = SheetJS.utils.book_new();
@@ -32,6 +33,28 @@ test('Excel import accepts company, PIC and phone template with 150 rows', () =>
   assert.equal(preview.length, 150);
   assert.equal(preview[0].phoneNumber, '6281234560000');
   assert.equal(preview[0].distributionPic, 'PIC 1');
+});
+
+test('XLSX import supports prefixed XML namespaces, reordered relationships, absolute worksheet targets, shared and inline strings', () => {
+  const rows = [['Nama Perusahaan', 'PIC', 'No Telp'], ...Array.from({ length: 111 }, (_, index) => [
+    `Perusahaan Uji ${String(index + 1).padStart(3, '0')}`,
+    `PIC ${index % 4 + 1}`,
+    `081234${String(index + 1).padStart(6, '0')}`
+  ])];
+  const workbook = buildNamespaceXlsx(rows);
+  const csv = parseExcelGuestCsv(workbook, '.xlsx');
+  assert.match(csv, /^"guestName","distributionPic","guestPhone"\r\n/u);
+  const manager = require('../lib/invitation-manager-core');
+  const preview = manager.previewImport(csv);
+  assert.equal(preview.length, 111);
+  assert.equal(preview[0].guestName, 'Perusahaan Uji 001');
+  assert.equal(preview[0].distributionPic, 'PIC 1');
+  assert.equal(preview[0].phoneNumber, '6281234000001');
+  assert.equal(preview[110].guestName, 'Perusahaan Uji 111');
+  assert.equal(preview[110].phoneNumber, '6281234000111');
+  assert.equal(parseXlsxGuestCsv(workbook), csv);
+  assert.equal(parseXlsxGuestCsv(buildNamespaceXlsx(rows, { worksheetTarget: 'worksheets/sheet1.xml' })), csv);
+  assert.throws(() => parseXlsxGuestCsv(buildNamespaceXlsx(rows, { worksheetTarget: '../../../../outside.xml' })), /jalur yang tidak valid/u);
 });
 
 test('Excel import rejects formula cells, unsupported extensions, and files above the upload limit', () => {

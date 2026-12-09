@@ -7,6 +7,7 @@ const { createEventPool } = require('../lib/event-db');
 const { createPublicInvitationManagerServer } = require('../lib/invitation-manager-public-server');
 const { createManagerAuth, hashPassword } = require('../lib/invitation-manager-auth');
 const { buildXlsx } = require('../lib/xlsx-workbook');
+const { buildNamespaceXlsx } = require('./helpers/namespace-xlsx-fixture');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const secret = crypto.randomBytes(32).toString('hex');
@@ -159,6 +160,28 @@ test('WO-069 smart import is idempotent, non-destructive, transactional and isol
     assert.equal(xlsxResponse.status, 200);
     const xlsxCsv = (await xlsxResponse.json()).csvText;
     assert.equal((await preview(xlsxCsv)).counts.NEW, 1);
+
+    const compatibilityRows = (await pool.query(`SELECT guest_name,distribution_pic,phone_number FROM guests
+      WHERE guest_name LIKE 'WO069 Guest %' ORDER BY guest_id LIMIT 111`)).rows;
+    assert.equal(compatibilityRows.length, 111);
+    const invitationCountBeforeCompatibilityImport = (await pool.query("SELECT count(*)::int AS n FROM guests WHERE invitation_status <> 'void'")).rows[0].n;
+    const compatibilityXlsx = buildNamespaceXlsx([['Nama Perusahaan', 'PIC', 'No Telp'], ...compatibilityRows.map((row) => [row.guest_name, row.distribution_pic, row.phone_number])]);
+    const smartXlsxResponse = await request('/api/admin/guests/import-preview', 'POST', { xlsxBase64: compatibilityXlsx.toString('base64'), fileExtension: '.xlsx', smartDistribution: true }, cookie, csrf);
+    assert.equal(smartXlsxResponse.status, 200, await smartXlsxResponse.clone().text());
+    const smartXlsxCsv = (await smartXlsxResponse.json()).csvText;
+    const compatibilityPreview = await preview(smartXlsxCsv);
+    assert.equal(compatibilityPreview.counts.UNCHANGED, 111);
+    const compatibilityImport = await confirm(smartXlsxCsv, compatibilityPreview);
+    assert.equal(compatibilityImport.status, 200, await compatibilityImport.clone().text());
+    const compatibilityReport = await compatibilityImport.json();
+    assert.equal(compatibilityReport.created.length, 0);
+    assert.equal(compatibilityReport.updated.length, 0);
+    assert.equal(compatibilityReport.unchanged.length, 111);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM guests WHERE invitation_status <> 'void'")).rows[0].n, invitationCountBeforeCompatibilityImport);
+    const afterCompatibilityImport = (await pool.query(`SELECT g.guest_id,(SELECT code FROM invitation_short_links WHERE guest_ref=g.id AND is_primary) AS code
+      FROM guests g WHERE g.id=$1`, [generated.guestUuid])).rows[0];
+    assert.equal(afterCompatibilityImport.guest_id, before.guest_id);
+    assert.equal(afterCompatibilityImport.code, before.code);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
