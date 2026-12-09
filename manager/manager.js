@@ -712,8 +712,17 @@
         $('#whatsapp-caption-share').dataset.guestUuid = item.guestUuid || '';
         $('#whatsapp-caption-share').dataset.guestName = item.guestName || caption.guest_name || '';
         $('#whatsapp-caption-fallback').hidden = !caption.caption;
+        window.dispatchEvent(new CustomEvent('manager-caption-preview', { detail: {
+          id: item.guestUuid || '', guest_name: caption.guest_name || item.guestName || '', caption: caption.caption || '',
+          phone_number: caption.phone_number || '', share_url: caption.share_url || ''
+        } }));
         $('#whatsapp-caption-dialog').showModal();
-      } else if (action === 'copy') { await copyText(caption.caption); showToast('Caption berhasil disalin.'); }
+      } else if (action === 'copy') {
+        await copyText(caption.caption);
+        try { await markDistributionActivity(item, 'copy_caption'); }
+        catch (error) { showToast(`Caption berhasil disalin, tetapi status Terkirim gagal disimpan: ${error.message}`); return; }
+        showToast('Caption berhasil disalin. Undangan otomatis ditandai Terkirim.');
+      }
       else {
         popup.location.replace(createWhatsAppShareUrl(caption.phone_number, caption.caption));
         await markDistributionActivity(item, 'whatsapp_open');
@@ -722,22 +731,6 @@
     } catch (error) { showToast(error.message); }
     finally { button.disabled = false; }
   }
-
-  $('#whatsapp-caption-fallback')?.addEventListener('click', async () => {
-    try {
-      const body = $('#whatsapp-caption-body').textContent;
-      await copyText(body);
-      const phone = $('#whatsapp-caption-share').dataset.phone || '';
-      const url = new URL('https://web.whatsapp.com/send');
-      if (phone) url.searchParams.set('phone', phone);
-      if (whatsappWindow?.closed) whatsappWindow = null;
-      if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
-      if (!whatsappWindow) throw new Error('Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.');
-      whatsappWindow.opener = null; whatsappWindow.location.replace(url.toString());
-      await markDistributionActivity({ guestUuid: $('#whatsapp-caption-share').dataset.guestUuid }, 'whatsapp_open');
-      showToast(`Chat WhatsApp dibuka untuk ${$('#whatsapp-caption-share').dataset.guestName}. Tempelkan caption secara manual.`);
-    } catch (error) { showToast(error.message); }
-  });
 
   function createWhatsAppShareUrl(phone, caption) {
     const url = new URL('https://web.whatsapp.com/send');

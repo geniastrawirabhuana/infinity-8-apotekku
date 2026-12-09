@@ -17,6 +17,7 @@
   let websiteDraft = null;
   let whatsappDefaultTemplate = '';
   let selectedCaption = null;
+  window.addEventListener('manager-caption-preview', (event) => { selectedCaption = event.detail || null; });
   let whatsappWindow = null;
   let dashboardEvent = null;
   let dashboardEventState = 'loading';
@@ -243,7 +244,7 @@
         const actionButton = (label, handler, disabled = false) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'table-action'; button.textContent = label; button.disabled = disabled; button.addEventListener('click', () => { void handler(item, button); }); actions.append(button); };
         actionButton('Edit', editDistributionContact);
         actionButton('Preview Caption', (guest) => showDistributionCaption(guest));
-        actionButton('Salin Caption', (guest) => copyText(guest.caption || '').then(() => { $('#distribution-status').textContent = 'Caption disalin.'; }), !item.caption);
+        actionButton('Salin Caption', copyDistributionCaption, !item.caption);
         actionButton('Salin URL', (guest) => copyDistributionUrl(guest, $('#distribution-status')), !item.invitation_url);
         actionButton('Bagikan WhatsApp', (guest) => shareDistribution(guest), !item.share_url);
         actionButton(item.distribution_status === 'sent' ? 'Batalkan Terkirim' : 'Tandai Terkirim', (guest) => setDistributionSent(guest, item.distribution_status !== 'sent'));
@@ -330,13 +331,28 @@
       statusElement.textContent = error.message === 'Clipboard tidak tersedia.' ? 'URL gagal disalin; status undangan tidak diubah.' : `URL disalin, tetapi status belum tersimpan: ${error.message}`;
     }
   }
+  async function copyDistributionCaption(item, button) {
+    const status = $('#distribution-status');
+    try {
+      await copyText(item.caption || '');
+    } catch (error) {
+      status.textContent = 'Caption gagal disalin; status undangan tidak diubah.';
+      return;
+    }
+    try {
+      await markDistributionActivity(item, 'copy_caption', status, false);
+      status.textContent = 'Caption berhasil disalin. Undangan otomatis ditandai Terkirim.';
+    } catch (error) {
+      status.textContent = `Caption berhasil disalin, tetapi status Terkirim gagal disimpan: ${error.message}`;
+    }
+  }
   async function markDistributionActivity(item, source, statusElement, showFailure = true) {
     try {
       await api('/api/admin/distribution/status', { method: 'PATCH', body: JSON.stringify({ ids: [item.id], sent: true, source }) });
       await Promise.all([loadDistribution(), loadOverview()]);
       return true;
     } catch (error) {
-      if (showFailure && statusElement) statusElement.textContent = `Chat WhatsApp terbuka, tetapi status belum tersimpan: ${error.message}`;
+      if (showFailure && statusElement) statusElement.textContent = `${source === 'copy_caption' ? 'Caption berhasil disalin' : 'Chat WhatsApp terbuka'}, tetapi status Terkirim belum tersimpan: ${error.message}`;
       if (!showFailure) throw error;
       return false;
     }
@@ -350,7 +366,7 @@
   function editDistributionContact(item) {
     const dialog = $('#short-link-edit-dialog'); const fields = $('#short-link-edit-fields'); fields.replaceChildren();
     $('#short-link-edit-title').textContent = `Distribusi · ${item.guest_name}`;
-    for (const [name, labelText, value, maxLength] of [['phoneNumber', 'No Telp WhatsApp', item.phone_number || '', 18]]) {
+    for (const [name, labelText, value, maxLength] of [['phoneNumber', 'No Telp WhatsApp', item.phone_number ? `+${item.phone_number}` : '', 18]]) {
       const label = document.createElement('label'); label.textContent = labelText; const input = document.createElement('input'); input.name = name; input.value = value; input.maxLength = maxLength; if (name === 'phoneNumber') input.inputMode = 'tel'; label.append(input); fields.append(label);
     }
     const picLabel = document.createElement('label'); picLabel.textContent = 'PIC distribusi internal';
@@ -494,7 +510,10 @@
         throw new Error(invitation.warning || 'URL undangan belum siap untuk dibagikan.');
       } else if (action === 'copy') {
         await copyText(invitation.caption);
-        $('#short-links-status').textContent = `Caption ${invitation.guest_name} disalin.`;
+        try {
+          await markDistributionActivity({ id: item.guest_uuid, guest_name: invitation.guest_name }, 'copy_caption', $('#short-links-status'), false);
+          $('#short-links-status').textContent = 'Caption berhasil disalin. Undangan otomatis ditandai Terkirim.';
+        } catch (error) { $('#short-links-status').textContent = `Caption berhasil disalin, tetapi status Terkirim gagal disimpan: ${error.message}`; }
       } else {
         popup.location.replace(createWhatsAppShareUrl(invitation.phone_number, invitation.caption));
         const marked = await markDistributionActivity({ id: item.guest_uuid, guest_name: invitation.guest_name }, 'whatsapp_open', $('#short-links-status'));
@@ -1022,8 +1041,12 @@
   $('#whatsapp-caption-close').addEventListener('click', () => $('#whatsapp-caption-dialog').close());
   $('#whatsapp-caption-copy').addEventListener('click', async () => {
     if (!selectedCaption?.caption) return;
-    try { await copyText(selectedCaption.caption); $('#whatsapp-caption-warning').textContent = 'Caption berhasil disalin.'; }
-    catch { $('#whatsapp-caption-warning').textContent = 'Browser tidak mengizinkan clipboard. Pilih dan salin teks secara manual.'; }
+    try { await copyText(selectedCaption.caption); }
+    catch { $('#whatsapp-caption-warning').textContent = 'Browser tidak mengizinkan clipboard. Status undangan tidak diubah; pilih dan salin teks secara manual.'; return; }
+    try {
+      await markDistributionActivity({ id: selectedCaption.id, guest_name: selectedCaption.guest_name }, 'copy_caption', $('#whatsapp-caption-warning'), false);
+      $('#whatsapp-caption-warning').textContent = 'Caption berhasil disalin. Undangan otomatis ditandai Terkirim.';
+    } catch (error) { $('#whatsapp-caption-warning').textContent = `Caption berhasil disalin, tetapi status Terkirim gagal disimpan: ${error.message}`; }
   });
   $('#whatsapp-caption-share').addEventListener('click', async () => {
     if (!selectedCaption?.share_url) return;
@@ -1038,15 +1061,17 @@
   });
   $('#whatsapp-caption-fallback')?.addEventListener('click', async () => {
     if (!selectedCaption?.caption) return;
+    try { await copyText(selectedCaption.caption); }
+    catch { $('#whatsapp-caption-warning').textContent = 'Browser tidak mengizinkan clipboard. Status undangan tidak diubah; salin teks secara manual.'; return; }
     try {
-      await copyText(selectedCaption.caption);
+      try { await markDistributionActivity({ id: selectedCaption.id, guest_name: selectedCaption.guest_name }, 'copy_caption', $('#whatsapp-caption-warning'), false); }
+      catch (error) { $('#whatsapp-caption-warning').textContent = `Caption berhasil disalin, tetapi status Terkirim gagal disimpan: ${error.message}`; return; }
       if (whatsappWindow?.closed) whatsappWindow = null;
       if (!whatsappWindow) whatsappWindow = window.open('about:blank', 'infinity8-whatsapp');
       if (!whatsappWindow) throw new Error('Browser memblokir WhatsApp. Izinkan pop-up lalu coba lagi.');
       whatsappWindow.opener = null; whatsappWindow.location.replace(buildWhatsAppUrl(selectedCaption.phone_number));
-      const marked = await markDistributionActivity({ id: selectedCaption.id, guest_name: selectedCaption.guest_name }, 'whatsapp_open', $('#whatsapp-caption-warning'));
-      if (marked) $('#whatsapp-caption-warning').textContent = `Chat WhatsApp dibuka untuk ${selectedCaption.guest_name}; caption sudah disalin untuk ditempel manual.`;
-    } catch (error) { $('#whatsapp-caption-warning').textContent = error.message; }
+      $('#whatsapp-caption-warning').textContent = `Caption berhasil disalin dan undangan ditandai Terkirim. Chat WhatsApp dibuka untuk ${selectedCaption.guest_name}; tempelkan caption secara manual.`;
+    } catch (error) { $('#whatsapp-caption-warning').textContent = `Caption berhasil disalin dan undangan ditandai Terkirim, tetapi WhatsApp gagal dibuka: ${error.message}`; }
   });
   document.querySelectorAll('[data-whatsapp-export]').forEach((button) => button.addEventListener('click', async () => {
     button.disabled = true;

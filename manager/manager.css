@@ -79,3 +79,9 @@
 @keyframes admin-checkpoint-radar-wave{0%{transform:scale(0.95);opacity:.7}100%{transform:scale(1.8);opacity:0}}
 @media(max-width:760px){.dashboard-table .distribution-table td:first-child::before{content:attr(data-label)}}
 @media(prefers-reduced-motion:reduce){.checkpoint-current .checkpoint-marker::before,.checkpoint-current .checkpoint-marker::after{animation:none;display:none}}
+/* WO-070.5: visible outline waves stay above the solid marker and outside timeline clipping. */
+.admin-checkpoints,.checkpoint-timeline,.checkpoint-item{overflow:visible}
+.checkpoint-marker{z-index:0;overflow:visible}
+.checkpoint-current .checkpoint-marker{isolation:auto;box-shadow:none}
+.checkpoint-current .checkpoint-marker::before,.checkpoint-current .checkpoint-marker::after{inset:-2px;z-index:1;box-sizing:border-box;border:2px solid var(--red);background:transparent}
+@keyframes admin-checkpoint-radar-wave{0%{transform:scale(.95);opacity:.7}100%{transform:scale(2.8);opacity:0}}

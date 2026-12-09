@@ -61,6 +61,7 @@ function buildNamespaceXlsx(rows, { worksheetTarget = '/xl/worksheets/sheet1.xml
     const number = rowIndex + 1;
     const cells = row.map((value, columnIndex) => {
       const reference = `${String.fromCharCode(65 + columnIndex)}${number}`;
+      if (typeof value === 'number') return `<x:c r="${reference}"><x:v>${value}</x:v></x:c>`;
       if (rowIndex === 0 || columnIndex === 1) return `<x:c r="${reference}" t="s"><x:v>${stringIndices.get(String(value))}</x:v></x:c>`;
       return `<x:c t="inlineStr" r="${reference}"><x:is><x:t xml:space="preserve">${xmlEscape(value)}</x:t></x:is></x:c>`;
     }).join('');

@@ -87,10 +87,13 @@ test('manager imports two-column and one-column CSV with quotes, commas, BOM, CR
 });
 
 test('manager accepts common company and phone headers and normalizes recipient WhatsApp numbers', () => {
+  for (const value of ['081234567890', '81234567890', '6281234567890', '+6281234567890', '0812-3456-7890', '(0812) 3456 7890']) assert.equal(normalizeGuestPhone(value), '6281234567890');
   assert.equal(normalizeGuestPhone('0813 1234-5678'), '6281312345678');
   assert.equal(normalizeGuestPhone('+62 (813) 1234 5678'), '6281312345678');
   assert.equal(normalizeGuestPhone(''), '');
   assert.throws(() => normalizeGuestPhone('08-ABC'), /tidak valid/u);
+  assert.throws(() => normalizeGuestPhone('006281234567890'), /tidak valid/u);
+  assert.equal(normalizeGuestPhone('+1 (415) 555-2671'), '14155552671');
   const imported = previewImport('Nama Tamu/Perusahaan,No Telp\r\nRatih Dyantari,0813-1234-5678\r\nPT ApotekKU,6281234567890');
   assert.deepEqual(imported.map(({ guestName, guestId, phoneNumber }) => ({ guestName, guestId, phoneNumber })), [
     { guestId: 'G001', guestName: 'Ratih Dyantari', phoneNumber: '6281312345678' },
@@ -224,6 +227,8 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   const apiSource = await fs.readFile(require.resolve('../lib/invitation-manager-server.js'), 'utf8');
   const eventAdminApiSource = await fs.readFile(require.resolve('../lib/event-admin-api.js'), 'utf8');
   assert.match(source, /copyUrl\(item\)/u);
+  assert.match(source, /markDistributionActivity\(item, 'copy_caption'\)/u);
+  assert.match(source, /manager-caption-preview/u);
   assert.match(source, /distribution\/status/u);
   assert.match(source, /infinity8-whatsapp/u);
   assert.match(source, /navigator\.clipboard\.writeText\(value\)/u);
@@ -262,7 +267,9 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(styles, /admin-checkpoint-radar-wave 2\.2s cubic-bezier\(0\.2, 0\.65, 0\.4, 1\) infinite/u);
   assert.match(styles, /animation-delay:1\.1s/u);
   assert.match(styles, /scale\(0\.95\)/u);
-  assert.match(styles, /scale\(1\.8\)/u);
+  assert.match(styles, /scale\(2\.8\)/u);
+  assert.match(styles, /z-index:1;box-sizing:border-box;border:2px solid var\(--red\);background:transparent/u);
+  assert.match(styles, /admin-checkpoints,\.checkpoint-timeline,\.checkpoint-item\{overflow:visible\}/u);
   assert.match(styles, /prefers-reduced-motion:reduce\)\{\.checkpoint-current \.checkpoint-marker::before/u);
   assert.match(dashboardSource, /witaDateKey\(\) !== renderedCheckpointDate\) renderAdminCheckpoints\(\)/u);
   assert.match(dashboardSource, /renderAdminCheckpoints\(\);\s*updateAdminCountdownClock\(\);\s*show\('overview'\);/u);
@@ -271,6 +278,9 @@ test('manager frontend keeps names and tokens only in memory and copies the sele
   assert.match(dashboardSource, /Keputusan Final Peserta Eksternal/u);
   assert.match(dashboardSource, /Evaluasi Penambahan Peserta InsanKU/u);
   assert.match(dashboardSource, /copyDistributionUrl\(guest, \$\('#distribution-status'\)\)/u);
+  assert.match(dashboardSource, /actionButton\('Salin Caption', copyDistributionCaption/u);
+  assert.match(dashboardSource, /markDistributionActivity\(item, 'copy_caption'/u);
+  assert.match(dashboardSource, /markDistributionActivity\(\{ id: selectedCaption\.id, guest_name: selectedCaption\.guest_name \}, 'copy_caption'/u);
   assert.match(dashboardSource, /infinity8-whatsapp/u);
   assert.match(dashboardSource, /await shareDistribution\(next\)/u);
   assert.match(dashboardSource, /'whatsapp_open'/u);

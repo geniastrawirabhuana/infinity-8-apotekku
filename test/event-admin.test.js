@@ -9,7 +9,7 @@ const { createManagerAuth, hashPassword } = require('../lib/invitation-manager-a
 const { resolveInvitation, submitRsvp } = require('../lib/event-public-api');
 const { issueInvitationV1 } = require('../lib/invitations');
 const { createAppServer } = require('../server');
-const { buildXlsx } = require('../lib/xlsx-workbook');
+const { buildXlsx, readZipEntries } = require('../lib/xlsx-workbook');
 const SheetJS = require('xlsx');
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -204,16 +204,22 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     const distributionCsv = await request(`/api/admin/distribution/export?format=csv&pic=${picC.id}`, 'GET', undefined, cookie);
     assert.match(await distributionCsv.text(), new RegExp(uniquePicName, 'u'));
     const distributionXlsx = await request(`/api/admin/distribution/export?format=xlsx&pic=${picC.id}`, 'GET', undefined, cookie);
-    const distributionWorkbook = SheetJS.read(Buffer.from(await distributionXlsx.arrayBuffer()));
+    const distributionBuffer = Buffer.from(await distributionXlsx.arrayBuffer());
+    const distributionWorkbook = SheetJS.read(distributionBuffer);
     assert.deepEqual(SheetJS.utils.sheet_to_json(distributionWorkbook.Sheets[distributionWorkbook.SheetNames[0]], { header: 1 })[0], ['Guest ID', 'Nama Perusahaan', 'PIC', 'No Telp', 'URL Undangan', 'Status Pengiriman', 'Waktu Terkirim']);
+    assert.equal(distributionWorkbook.Sheets[distributionWorkbook.SheetNames[0]].D2.t, 's');
+    assert.match(readZipEntries(distributionBuffer).get('xl/worksheets/sheet1.xml'), /<c r="D2" t="inlineStr"/u);
     const unmarked = await request('/api/admin/distribution/status', 'PATCH', { ids: [generatedInvitation.guestUuid], sent: false }, cookie, csrf);
     assert.equal((await unmarked.json()).updated, 1);
-    for (const [index, source] of ['copy_url', 'whatsapp_open'].entries()) {
+    let activitySentAt;
+    for (const [index, source] of ['copy_url', 'copy_caption', 'whatsapp_open'].entries()) {
       const activity = await request('/api/admin/distribution/status', 'PATCH', { ids: [generatedInvitation.guestUuid], sent: true, source }, cookie, csrf);
       assert.equal((await activity.json()).updated, index === 0 ? 1 : 0);
+      if (index === 0) activitySentAt = (await pool.query('SELECT distribution_sent_at FROM guests WHERE id=$1', [generatedInvitation.guestUuid])).rows[0].distribution_sent_at;
+      else assert.equal((await pool.query('SELECT distribution_sent_at FROM guests WHERE id=$1', [generatedInvitation.guestUuid])).rows[0].distribution_sent_at.toISOString(), activitySentAt.toISOString());
     }
-    const activityAudit = await pool.query("SELECT action FROM admin_audit_logs WHERE target_id=$1::uuid AND action IN ('distribution_url_copied','distribution_whatsapp_opened') ORDER BY action", [generatedInvitation.guestUuid]);
-    assert.deepEqual(activityAudit.rows.map((row) => row.action), ['distribution_url_copied', 'distribution_whatsapp_opened']);
+    const activityAudit = await pool.query("SELECT action FROM admin_audit_logs WHERE target_id=$1::uuid AND action IN ('distribution_url_copied','distribution_caption_copied','distribution_whatsapp_opened') ORDER BY action", [generatedInvitation.guestUuid]);
+    assert.deepEqual(activityAudit.rows.map((row) => row.action), ['distribution_caption_copied', 'distribution_url_copied', 'distribution_whatsapp_opened']);
     const publicResolution = await resolveInvitation(pool, { code: invitationCode }, secret, now);
     assert.equal(JSON.stringify(publicResolution).includes('PIC Internal C'), false);
     const duplicateImport = await request('/api/admin/guests/import', 'POST', { csv: 'guestId,guestName\nG001,Another Synthetic\n' }, cookie, csrf);

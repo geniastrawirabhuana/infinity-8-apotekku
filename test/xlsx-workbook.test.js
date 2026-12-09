@@ -57,6 +57,15 @@ test('XLSX import supports prefixed XML namespaces, reordered relationships, abs
   assert.throws(() => parseXlsxGuestCsv(buildNamespaceXlsx(rows, { worksheetTarget: '../../../../outside.xml' })), /jalur yang tidak valid/u);
 });
 
+test('XLSX import reads numeric cells and preserves text phone cells including leading zeroes', () => {
+  const workbook = buildNamespaceXlsx([['Nama Perusahaan', 'PIC', 'No Telp'], ['Klinik Uji 08', 'PIC Numerik', 81234567890], ['Klinik Uji Teks', 'PIC Teks', '081234567890']]);
+  const rows = require('../lib/invitation-manager-core').previewImport(parseExcelGuestCsv(workbook, '.xlsx'));
+  assert.equal(rows[0].guestName, 'Klinik Uji 08');
+  assert.equal(rows[0].distributionPic, 'PIC Numerik');
+  assert.equal(rows[0].phoneNumber, '6281234567890');
+  assert.equal(rows[1].phoneNumber, '6281234567890');
+});
+
 test('Excel import rejects formula cells, unsupported extensions, and files above the upload limit', () => {
   const formula = SheetJS.utils.aoa_to_sheet([['Nama Penerima'], ['PT Contoh']]);
   formula.A2 = { t: 's', f: 'CONCAT("PT ","Contoh")', v: 'PT Contoh' };

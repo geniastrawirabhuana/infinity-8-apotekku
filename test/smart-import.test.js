@@ -115,6 +115,13 @@ test('WO-069 smart import is idempotent, non-destructive, transactional and isol
       (SELECT expires_at FROM invitation_short_links WHERE guest_ref=g.id AND is_primary) AS expires_at FROM guests g WHERE g.id=$1`, [generated.guestUuid])).rows[0];
     assert.equal(after.phone_number, '6289876543210'); assert.equal(after.distribution_status, 'not_sent'); assert.equal(after.distribution_sent_at, null);
     assert.equal(after.id, before.id); assert.equal(after.guest_id, before.guest_id); assert.equal(after.code, before.code); assert.equal(after.expires_at.toISOString(), before.expires_at.toISOString());
+    await pool.query("UPDATE guests SET distribution_status='sent',distribution_sent_at=now() WHERE id=$1", [generated.guestUuid]);
+    const formatOnlySentAt = (await pool.query('SELECT distribution_sent_at FROM guests WHERE id=$1', [generated.guestUuid])).rows[0].distribution_sent_at;
+    const formatOnlyCsv = 'Nama Perusahaan,PIC,No Telp\nWO069 Guest 001,PIC Changed,+62 (898) 7654-3210\n';
+    const formatOnlyPreview = await preview(formatOnlyCsv); assert.equal(formatOnlyPreview.counts.UNCHANGED, 1);
+    const formatOnlyConfirm = await confirm(formatOnlyCsv, formatOnlyPreview); assert.equal(formatOnlyConfirm.status, 200, await formatOnlyConfirm.clone().text());
+    const formatOnlyAfter = (await pool.query('SELECT phone_number,distribution_status,distribution_sent_at FROM guests WHERE id=$1', [generated.guestUuid])).rows[0];
+    assert.equal(formatOnlyAfter.phone_number, '6289876543210'); assert.equal(formatOnlyAfter.distribution_status, 'sent'); assert.equal(formatOnlyAfter.distribution_sent_at.toISOString(), formatOnlySentAt.toISOString());
     assert.equal((await pool.query('SELECT guest_count FROM rsvp_responses WHERE guest_ref=$1', [generated.guestUuid])).rows[0].guest_count, 2);
     assert.equal((await pool.query("SELECT message FROM guestbook_messages WHERE guest_ref=$1 AND message='WO069 preservation'", [generated.guestUuid])).rowCount, 1);
 

@@ -83,6 +83,12 @@ test('WhatsApp shares target the recipient phone, or opens the recipient chooser
   assert.doesNotMatch(generic.caption, /Narahubung:/u);
 });
 
+test('WhatsApp share phone is normalized to international digits without a plus sign', () => {
+  const [row] = prepareInvitationRows([{ guest_id: 'G010', guest_name: 'PT Nomor', phone_number: '0812-3456-7890', invitation_status: 'created', invitation_url: 'https://infinity8.apotekku.com/u/pt-nomor', expires_at: '2027-01-01T00:00:00Z' }], content, Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(row.phone_number, '6281234567890');
+  assert.equal(new URL(row.share_url).searchParams.get('phone'), '6281234567890');
+});
+
 test('WhatsApp template normalizes Markdown escaped line breaks into clean message lines', () => {
   const rendered = renderWhatsAppCaption('Tanggal: *{tanggal_acara}*\\\nJam: *{jam_mulai}*', content, {
     guest_name: 'Tamu Contoh', invitation_url: 'https://infinity8.apotekku.com/u/tamu-contoh'
