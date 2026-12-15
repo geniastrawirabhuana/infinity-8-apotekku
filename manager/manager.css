@@ -85,3 +85,10 @@
 .checkpoint-current .checkpoint-marker{isolation:auto;box-shadow:none}
 .checkpoint-current .checkpoint-marker::before,.checkpoint-current .checkpoint-marker::after{inset:-2px;z-index:1;box-sizing:border-box;border:2px solid var(--red);background:transparent}
 @keyframes admin-checkpoint-radar-wave{0%{transform:scale(.95);opacity:.7}100%{transform:scale(2.8);opacity:0}}
+
+/* RSVP table pagination. */
+.rsvp-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.rsvp-pagination .field-note{margin:0}
+.rsvp-pagination .button{margin-left:auto;white-space:nowrap}
+.rsvp-pagination[hidden]{display:none}
+@media(max-width:480px){.rsvp-pagination{flex-wrap:wrap}.rsvp-pagination .button{width:100%}}

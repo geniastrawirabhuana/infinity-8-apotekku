@@ -187,21 +187,27 @@
     const version = beginRequest('rsvp');
     const box = $('#dashboard-rsvp-list'); box.textContent = 'Memuat RSVP…';
     try {
-      const params = new URLSearchParams({ page: String(rsvpPage), status: $('#rsvp-filter').value, search: $('#rsvp-search').value, sort: $('#rsvp-sort').value });
-      const { responses, duplicateGuestCount = 0 } = await api(`/api/admin/rsvp?${params}`);
+      const params = new URLSearchParams({ page: String(rsvpPage), status: $('#rsvp-filter').value, pic: $('#rsvp-pic-filter').value, search: $('#rsvp-search').value, sort: $('#rsvp-sort').value });
+      const [{ responses, duplicateGuestCount = 0 }, { pics }] = await Promise.all([api(`/api/admin/rsvp?${params}`), api('/api/admin/distribution/pics')]);
       if (!isLatestRequest('rsvp', version)) return;
+      const picFilter = $('#rsvp-pic-filter');
+      const selectedPic = picFilter.value;
+      picFilter.replaceChildren(new Option('Semua PIC', 'all'), new Option('Belum Ditugaskan', 'unassigned'), ...pics.map((pic) => new Option(`${pic.pic_name}${pic.is_active ? '' : ' (nonaktif)'}`, pic.id)));
+      picFilter.value = [...picFilter.options].some((option) => option.value === selectedPic) ? selectedPic : 'all';
       let duplicateReport = $('#rsvp-duplicate-report');
       if (!duplicateReport) { duplicateReport = document.createElement('p'); duplicateReport.id = 'rsvp-duplicate-report'; duplicateReport.className = 'field-note'; box.before(duplicateReport); }
       duplicateReport.textContent = duplicateGuestCount ? `Pemeriksaan read-only: ${duplicateGuestCount} undangan memiliki beberapa RSVP historis. Data tidak diubah.` : 'Pemeriksaan read-only: tidak ada undangan dengan beberapa RSVP historis.';
       const rows = responses.map((item) => {
         const tr = document.createElement('tr');
-        tr.append(cell(item.guest_id || 'Langsung'), cell(item.guest_name), cell(item.attendance_status || 'Belum konfirmasi'), cell(item.guest_count ?? '—'), cell(item.invitation_source === 'personal' ? 'Personal' : 'Langsung'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status || '—'));
+        tr.append(cell(item.guest_id || 'Langsung'), cell(item.guest_name), cell(item.distribution_pic || 'Belum Ditugaskan'), cell(item.attendance_status || 'Belum konfirmasi'), cell(item.guest_count ?? '—'), cell(item.invitation_source === 'personal' ? 'Personal' : 'Langsung'), cell(date(item.updated_at)), cell(item.message_count), cell(item.invitation_status || '—'));
         return tr;
       });
-      box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'Kehadiran', 'Jumlah kehadiran', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
+      box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'PIC', 'Kehadiran', 'Jumlah kehadiran', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
       if (!rows.length) box.textContent = 'Tidak ada RSVP yang cocok dengan pencarian dan filter.';
-      $('#rsvp-next').disabled = responses.length < 25;
-    } catch (error) { if (isLatestRequest('rsvp', version)) box.textContent = error.message; }
+      $('#rsvp-page-summary').textContent = `Halaman ${rsvpPage} · ${responses.length} data`;
+      $('#rsvp-next').hidden = responses.length < 25;
+      $('#rsvp-pagination').hidden = !rows.length;
+    } catch (error) { if (isLatestRequest('rsvp', version)) { box.textContent = error.message; $('#rsvp-pagination').hidden = true; } }
   }
 
   async function loadGuests() {
@@ -1463,6 +1469,7 @@
     } catch (error) { $('#smart-import-status').textContent = error.message; button.disabled = false; }
   });
   $('#rsvp-filter').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
+  $('#rsvp-pic-filter').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-sort').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-next').addEventListener('click', () => { rsvpPage += 1; void loadRsvp(); });
   $('#message-refresh').addEventListener('click', () => { messagePage = 1; void loadMessages(); });
