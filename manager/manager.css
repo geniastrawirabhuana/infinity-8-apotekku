@@ -89,6 +89,8 @@
 /* RSVP table pagination. */
 .rsvp-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .rsvp-pagination .field-note{margin:0}
-.rsvp-pagination .button{margin-left:auto;white-space:nowrap}
+.rsvp-pagination-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
+.rsvp-pagination .button{white-space:nowrap}
+.rsvp-pagination .button[hidden]{display:none}
 .rsvp-pagination[hidden]{display:none}
-@media(max-width:480px){.rsvp-pagination{flex-wrap:wrap}.rsvp-pagination .button{width:100%}}
+@media(max-width:480px){.rsvp-pagination{flex-wrap:wrap}.rsvp-pagination-actions{width:100%;margin-left:0}.rsvp-pagination .button{flex:1 1 auto}}

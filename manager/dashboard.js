@@ -205,8 +205,9 @@
       box.replaceChildren(makeTable(['ID', 'Nama pengisi', 'PIC', 'Kehadiran', 'Jumlah kehadiran', 'Sumber', 'Terakhir', 'Ucapan', 'Undangan'], rows));
       if (!rows.length) box.textContent = 'Tidak ada RSVP yang cocok dengan pencarian dan filter.';
       $('#rsvp-page-summary').textContent = `Halaman ${rsvpPage} · ${responses.length} data`;
+      $('#rsvp-prev').hidden = rsvpPage === 1;
       $('#rsvp-next').hidden = responses.length < 25;
-      $('#rsvp-pagination').hidden = !rows.length;
+      $('#rsvp-pagination').hidden = !rows.length && rsvpPage === 1;
     } catch (error) { if (isLatestRequest('rsvp', version)) { box.textContent = error.message; $('#rsvp-pagination').hidden = true; } }
   }
 
@@ -1472,6 +1473,7 @@
   $('#rsvp-pic-filter').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-sort').addEventListener('change', () => { rsvpPage = 1; void loadRsvp(); });
   $('#rsvp-next').addEventListener('click', () => { rsvpPage += 1; void loadRsvp(); });
+  $('#rsvp-prev').addEventListener('click', () => { if (rsvpPage > 1) { rsvpPage -= 1; void loadRsvp(); } });
   $('#message-refresh').addEventListener('click', () => { messagePage = 1; void loadMessages(); });
   $('#message-filter').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
   $('#message-sort').addEventListener('change', () => { messagePage = 1; void loadMessages(); });
