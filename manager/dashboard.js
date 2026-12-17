@@ -105,8 +105,8 @@
     try {
       const stats = await api('/api/admin/dashboard');
       renderAdminCountdown(stats.event);
-      const fields = [['Undangan terdaftar', stats.invitations], ['URL ditandai terkirim', stats.distribution_sent], ['Belum ditandai terkirim', stats.distribution_not_sent], ['Total orang hadir', stats.attending], ['RSVP hadir', stats.attending_responses], ['Tidak hadir', stats.not_attending],
-        ['Belum konfirmasi', stats.unconfirmed], ['Konfirmasi', `${stats.confirmationPercent}%`], ['Total ucapan', stats.messages],
+      const fields = [['Undangan terdaftar', stats.invitations], ['URL ditandai terkirim', stats.distribution_sent], ['Belum ditandai terkirim', stats.distribution_not_sent],
+        ['Konfirmasi', `${stats.confirmationPercent}%`], ['Total ucapan', stats.messages],
         ['Published', stats.published], ['Pending', stats.pending], ['Hidden', stats.hidden], ['Rejected', stats.rejected],
         ['Deleted', stats.deleted], ['Mode publikasi', stats.publication_mode]];
       box.replaceChildren(...fields.map(([label, value]) => {
