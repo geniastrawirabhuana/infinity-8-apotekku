@@ -374,6 +374,10 @@ test('WO-044 admin authentication, registry, settings, moderation, export and au
     await pool.query("INSERT INTO rsvp_responses (guest_ref, submitter_name, invitation_source, attendance_status, guest_count) VALUES ($1, 'Historical Duplicate', 'personal', 'attending', 1)", [generatedInvitation.guestUuid]);
     const duplicateReport = await (await request('/api/admin/rsvp?search=G001', 'GET', undefined, cookie)).json();
     assert.equal(duplicateReport.duplicateGuestCount, 1);
+    assert.equal(duplicateReport.stats.attending_responses, 2);
+    assert.equal(duplicateReport.stats.not_attending, 1);
+    assert.equal(duplicateReport.stats.unconfirmed, 2);
+    assert.equal(duplicateReport.stats.total_attending_guests, 6);
     assert.equal((await pool.query('SELECT count(*)::int AS count FROM rsvp_responses WHERE guest_ref = $1', [generatedInvitation.guestUuid])).rows[0].count, 2);
     const messageByGuestId = await (await request('/api/admin/guestbook/messages?search=G001', 'GET', undefined, cookie)).json();
     assert.equal(messageByGuestId.messages[0].guest_id, 'G001');

@@ -188,8 +188,20 @@
     const box = $('#dashboard-rsvp-list'); box.textContent = 'Memuat RSVP…';
     try {
       const params = new URLSearchParams({ page: String(rsvpPage), status: $('#rsvp-filter').value, pic: $('#rsvp-pic-filter').value, search: $('#rsvp-search').value, sort: $('#rsvp-sort').value });
-      const [{ responses, duplicateGuestCount = 0 }, { pics }] = await Promise.all([api(`/api/admin/rsvp?${params}`), api('/api/admin/distribution/pics')]);
+      const [{ responses, duplicateGuestCount = 0, stats = {} }, { pics }] = await Promise.all([api(`/api/admin/rsvp?${params}`), api('/api/admin/distribution/pics')]);
       if (!isLatestRequest('rsvp', version)) return;
+      $('#rsvp-stats').replaceChildren(...[
+        ['Hadir', Number(stats.attending_responses || 0)],
+        ['Tidak Hadir', Number(stats.not_attending || 0)],
+        ['Belum Konfirmasi', Number(stats.unconfirmed || 0)],
+        ['Total Jumlah Kehadiran', `${Number(stats.total_attending_guests || 0)} orang`]
+      ].map(([label, value]) => {
+        const item = document.createElement('div');
+        const title = document.createElement('span'); title.textContent = label;
+        const count = document.createElement('strong'); count.textContent = String(value);
+        item.append(title, count);
+        return item;
+      }));
       const picFilter = $('#rsvp-pic-filter');
       const selectedPic = picFilter.value;
       picFilter.replaceChildren(new Option('Semua PIC', 'all'), new Option('Belum Ditugaskan', 'unassigned'), ...pics.map((pic) => new Option(`${pic.pic_name}${pic.is_active ? '' : ' (nonaktif)'}`, pic.id)));
