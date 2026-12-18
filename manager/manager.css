@@ -94,3 +94,39 @@
 .rsvp-pagination .button[hidden]{display:none}
 .rsvp-pagination[hidden]{display:none}
 @media(max-width:480px){.rsvp-pagination{flex-wrap:wrap}.rsvp-pagination-actions{width:100%;margin-left:0}.rsvp-pagination .button{flex:1 1 auto}}
+
+/* Tidy admin settings & website content forms. */
+.settings-tabs{flex-wrap:wrap;gap:6px;margin:0 0 20px;padding:5px}
+.settings-tabs button{min-height:38px;padding:8px 14px}
+#website-content-form>fieldset{margin:0 0 18px;padding:20px;border:1px solid var(--line);border-radius:11px;background:#fafbfc}
+#website-content-form>fieldset>legend{padding:0 8px;font-size:13px;font-weight:750;color:var(--ink)}
+#website-content-form fieldset .form-grid{align-items:start;gap:14px 16px}
+#website-content-form .form-grid label{gap:6px;font-size:13px}
+#website-content-form .form-grid input:not([type=checkbox]),#website-content-form .form-grid select{min-height:44px}
+#website-content-form .form-grid textarea,#website-content-form>fieldset>label textarea{resize:vertical;line-height:1.55}
+#website-content-form .form-grid label:has(textarea){grid-column:1/-1}
+#website-content-form .form-grid .checkbox-label{grid-column:1/-1;min-height:44px;padding:10px 13px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:600}
+#website-content-form .form-grid .checkbox-label input{width:16px;height:16px;margin:0;accent-color:var(--red)}
+#website-content-form .content-editor-row{margin:0 0 14px;padding:18px;border:1px solid var(--line);border-radius:10px;background:#fff}
+#website-content-form .content-editor-row legend{padding:0 7px;font-size:12px;font-weight:750;color:#4a4e5a}
+#website-content-form .content-editor-row .toolbar{margin:14px 0 0}
+#website-content-form .content-editor-row>.button{margin-top:14px}
+#website-rundown-add{margin:4px 0 18px}
+#website-gallery-add,#website-footer-link-add,#website-whatsapp-preview{margin-top:14px}
+#website-content-form>fieldset>label:has(textarea){display:grid;gap:7px;margin-top:10px}
+#website-content-form>fieldset>label textarea[data-content-path="whatsappInvitation.template"]{min-height:220px}
+#website-content-form>.toolbar{margin:18px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+#website-content-status{min-height:20px;margin:8px 0 0;font-weight:600}
+#dashboard-settings>h2{margin-bottom:18px}
+#dashboard-settings-form{gap:14px 16px;padding:18px;border:1px solid var(--line);border-radius:11px;background:#fafbfc}
+#dashboard-settings-form select,#dashboard-settings-form input{min-height:44px}
+#invitation-expiry-form>.button{margin-top:8px}
+.expiry-scope label{font-weight:500}
+@media(max-width:760px){
+  .settings-tabs{flex-wrap:nowrap}
+  #website-content-form>fieldset{padding:15px}
+  #website-content-form .content-editor-row{padding:14px}
+  #website-content-form>.toolbar{display:grid;grid-template-columns:1fr}
+  #website-content-form>.toolbar .button{width:100%}
+  #dashboard-settings-form{padding:14px}
+}
