@@ -668,8 +668,8 @@ const guestbookMore = document.querySelector('#guestbook-more');
 const guestbookLoading = document.querySelector('#guestbook-loading');
 let rsvpReady = false;
 const personalRsvp = Boolean(invitationToken || invitationCode);
-form.hidden = personalRsvp;
-let rsvpAvailabilityReady = !personalRsvp;
+form.hidden = true;
+let rsvpAvailabilityReady = false;
 let rsvpAlreadySubmitted = false;
 document.querySelector('#rsvp-one-time-note').hidden = !personalRsvp;
 let maxAttendanceCount = 25;
@@ -727,6 +727,14 @@ if (personalRsvp) {
   form.hidden = true;
   rsvpOneTimeState.hidden = false;
   rsvpOneTimeState.textContent = 'Memeriksa status konfirmasi undangan…';
+} else {
+  form.hidden = true;
+  rsvpOneTimeState.hidden = false;
+  const title = document.createElement('strong');
+  title.textContent = 'Khusus Tamu Undangan';
+  const copy = document.createElement('span');
+  copy.textContent = 'Konfirmasi kehadiran hanya dapat diisi melalui tautan undangan personal yang Anda terima.';
+  rsvpOneTimeState.replaceChildren(title, copy);
 }
 if (invitationCode) void loadRsvpAvailability();
 let guestbookCursor = null;
@@ -807,7 +815,7 @@ async function loadGuestbookConfig() {
     messageCounter.hidden = !config.guestbookEnabled;
     messageInput.disabled = !config.guestbookEnabled;
     messageCounter.textContent = `0 / ${messageInput.maxLength} karakter`;
-    rsvpSubmit.disabled = rsvpAlreadySubmitted || !rsvpAvailabilityReady;
+    rsvpSubmit.disabled = !personalRsvp || rsvpAlreadySubmitted || !rsvpAvailabilityReady;
     setRsvpStatus('');
     if (!config.guestbookEnabled && messageInput.value) setRsvpStatus('Pengiriman ucapan sedang dinonaktifkan. Teks ucapan Anda tidak akan dikirim; RSVP tetap tersedia.', 'loading');
   } catch {
@@ -944,7 +952,7 @@ function setRsvpStatus(message, state = '') {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!rsvpReady || (personalRsvp && (!rsvpAvailabilityReady || rsvpAlreadySubmitted))) {
+  if (!personalRsvp || !rsvpReady || !rsvpAvailabilityReady || rsvpAlreadySubmitted) {
     setRsvpStatus('Konfirmasi belum dapat disimpan. Silakan coba lagi nanti.', 'error');
     return;
   }
@@ -980,7 +988,7 @@ form.addEventListener('submit', async (event) => {
   } catch {
     setRsvpStatus('Konfirmasi belum tersimpan. Silakan coba lagi atau hubungi panitia.', 'error');
   } finally {
-    rsvpSubmit.disabled = rsvpAlreadySubmitted || !rsvpReady || (personalRsvp && !rsvpAvailabilityReady);
+    rsvpSubmit.disabled = !personalRsvp || rsvpAlreadySubmitted || !rsvpReady || !rsvpAvailabilityReady;
   }
 });
 
