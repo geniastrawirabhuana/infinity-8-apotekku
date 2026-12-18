@@ -978,40 +978,40 @@ a {
   margin: 0 auto;
 }
 
-.timeline::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 116px;
-  width: 1px;
-  background: linear-gradient(var(--color-primary), rgb(203 13 40 / 12%));
-  content: "";
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform var(--motion-cinematic) var(--ease-cinematic);
-}
-
-.rundown-section.is-visible .timeline::before {
-  transform: scaleY(1);
-}
-
 .timeline-item {
   position: relative;
   display: grid;
-  grid-template-columns: 88px 56px minmax(0, 1fr);
+  grid-template-columns: 96px 44px minmax(0, 1fr);
   align-items: start;
-  gap: 0.6rem;
-  min-height: 108px;
-  padding-bottom: 1.5rem;
+  gap: 0.75rem;
+  min-height: 0;
+  padding-bottom: .95rem;
+}
+
+.timeline-item:not(:last-child)::before {
+  position: absolute;
+  top: calc(.75rem + 18px);
+  bottom: calc(-.75rem - 18px);
+  left: calc(96px + .75rem + 22px);
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgb(203 13 40 / 22%);
+  content: "";
+  pointer-events: none;
+}
+
+.timeline-item:last-child {
+  padding-bottom: 0;
 }
 
 .timeline-time {
   align-self: start;
   width: auto;
-  margin-top: 1.05rem;
+  margin-top: 1.2rem;
   color: var(--color-muted);
-  font-size: clamp(.78rem, 1.5vw, .94rem);
+  font-size: clamp(.78rem, 1.5vw, .92rem);
   font-weight: 750;
+  font-variant-numeric: tabular-nums;
   line-height: 1.3;
   letter-spacing: .015em;
   white-space: nowrap;
@@ -1023,8 +1023,10 @@ a {
   position: relative;
   isolation: isolate;
   display: grid;
+  justify-self: center;
   width: 36px;
   height: 36px;
+  margin-top: .75rem;
   place-items: center;
   color: var(--color-primary);
   background: var(--color-white);
@@ -1085,21 +1087,34 @@ a {
 .timeline-item[data-state="live"] > .timeline-card::before {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: .35rem;
-  margin-bottom: .5rem;
-  padding: .2rem .6rem;
+  margin-bottom: .4rem;
+  padding: .16rem .55rem;
   border-radius: 999px;
   background: var(--color-primary);
   color: var(--color-white);
-  font-size: .7rem;
+  font-size: .65rem;
   font-weight: 800;
   letter-spacing: .06em;
   text-transform: uppercase;
   content: '● LIVE · Sedang berlangsung';
 }
 
+.timeline-item[data-state="completed"] > .timeline-time {
+  color: var(--color-muted);
+  opacity: .78;
+}
+
+.timeline-item[data-state="completed"] > .timeline-point {
+  opacity: .48;
+}
+
 .timeline-item[data-state="completed"] > .timeline-card {
-  opacity: .72;
+  background: rgb(255 255 255 / 72%);
+  border-color: rgb(231 225 226 / 85%);
+  box-shadow: none;
+  opacity: .78;
 }
 
 @keyframes rundown-radar-wave {
@@ -1151,21 +1166,24 @@ a {
 }
 
 .timeline-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  min-height: 64px;
-  padding: 1rem 1.25rem;
+  min-height: 56px;
+  padding: .9rem 1.2rem;
   background: var(--color-white);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 8px 22px rgb(29 15 18 / 5%);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgb(29 15 18 / 4%);
 }
 
 .timeline-card h3 {
   margin: 0;
   color: var(--color-dark);
-  font-size: clamp(.98rem, 1.8vw, 1.12rem);
+  font-size: clamp(.95rem, 1.8vw, 1.08rem);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .timeline-card p {
@@ -1873,13 +1891,15 @@ form .button {
     width: min(140px, 42vw);
   }
 
-  .timeline::before {
-    left: 91px;
+  .timeline-item {
+    grid-template-columns: 74px 40px minmax(0, 1fr);
+    gap: .45rem;
   }
 
-  .timeline-item {
-    grid-template-columns: 74px 46px minmax(0, 1fr);
-    gap: .4rem;
+  .timeline-item:not(:last-child)::before {
+    top: calc(.8rem + 15px);
+    bottom: calc(-.8rem - 15px);
+    left: calc(74px + .45rem + 20px);
   }
 
   .timeline-time {
@@ -1890,10 +1910,11 @@ form .button {
   .timeline-point {
     width: 30px;
     height: 30px;
+    margin-top: .8rem;
   }
 
   .timeline-card {
-    padding: .8rem .7rem;
+    padding: .85rem .9rem;
   }
 
   .footer-meta {

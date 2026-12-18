@@ -1057,7 +1057,7 @@ function renderRundown(content) {
     const point = document.createElement('span');
     point.className = 'timeline-point';
     point.setAttribute('aria-hidden', 'true');
-    point.textContent = item.icon || '◆';
+    point.textContent = '◇';
     const body = document.createElement('div');
     body.className = 'timeline-card';
     const title = document.createElement('h3');
@@ -1088,6 +1088,8 @@ function updateRundownState() {
     row.dataset.state = state;
     row.classList.toggle('is-live', state === 'live');
     row.classList.toggle('is-completed', state === 'completed');
+    const point = row.querySelector('.timeline-point');
+    if (point) point.textContent = state === 'upcoming' ? '◇' : '◆';
   }
 }
 
